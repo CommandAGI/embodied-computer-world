@@ -157,3 +157,61 @@ def test_zero_floating_grounded_workstation_in_core_kernel() -> None:
         text=True,
     )
     assert json.loads(out.strip())["ok"] is True
+
+
+def test_all_eight_workplace_suite_environments_zero_floating() -> None:
+    """Verify all 8 professional & social workplace environments in core/workplace-suite.js pass grounding audit."""
+    import json
+    import subprocess
+    from pathlib import Path
+
+    from embodied_computer_world import WORKPLACE_PRESETS
+
+    repo = Path(__file__).resolve().parent.parent
+    out = subprocess.check_output(
+        [
+            "node",
+            "-e",
+            (
+                "Promise.all(["
+                "  import('./core/packages/domain/world/workplace-suite.js'),"
+                "  import('./core/packages/domain/world/office-workstation.js')"
+                "]).then(([suite, wsMod]) => {"
+                "  const results = {};"
+                "  for (const p of suite.WORKPLACE_PRESETS) {"
+                "    const env = suite.buildWorkplaceEnvironment({ preset: p, seed: 42, includeHumans: true });"
+                "    const a = wsMod.auditWorkstationGrounding(env.bodies);"
+                "    if (!a.ok) throw Error(p + ': ' + JSON.stringify(a.violations));"
+                "    results[p] = { bodies: env.bodies.length, humans: env.humans.length };"
+                "  }"
+                "  console.log(JSON.stringify(results));"
+                "});"
+            ),
+        ],
+        cwd=str(repo),
+        text=True,
+    )
+    res = json.loads(out.strip())
+    assert set(res.keys()) == set(WORKPLACE_PRESETS)
+    for preset in WORKPLACE_PRESETS:
+        assert res[preset]["bodies"] >= 100
+        assert res[preset]["humans"] >= 2
+
+
+def test_env_workplace_preset_and_human_operator_support() -> None:
+    """Verify EmbodiedComputerEnv supports env_preset selection & human-avatar operator baseline cleanly."""
+    env = EmbodiedComputerEnv(
+        robot="franka-emika-panda",
+        env_preset="trading_desk",
+        include_humans=False,
+        render_width=80,
+        render_height=60,
+        use_real_meshes=False,
+    )
+    try:
+        obs, info = env.reset(seed=7)
+        assert info["env_preset"] == "trading_desk"
+        assert info["grounding_ok"] is True
+        assert obs["image"].shape == (60, 80, 3)
+    finally:
+        env.close()

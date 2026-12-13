@@ -300,6 +300,7 @@ oakFloorTex.repeat.set(6, 6);
 const fabricTex = makeFabricTexture();
 
 const objectsById = new Map();
+const skinnedEntries = [];
 let screenMesh = null;
 let screenTex = null;
 let screenCanvas = null;
@@ -329,13 +330,57 @@ function srgbColor(arr) {
   return c;
 }
 
+function b64ToFloat32(b64) {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Float32Array(bytes.buffer);
+}
+
+function b64ToUint8(b64) {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes;
+}
+
+function qmat3([x, y, z, w]) {
+  return [
+    1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w),
+    2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w),
+    2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y),
+  ];
+}
+
 function makeMaterialForBody(spec) {
   const id = spec.id;
   const col = srgbColor(spec.color);
-  if (id === 'floor') return new THREE.MeshStandardMaterial({ map: oakFloorTex, roughness: 0.62, metalness: 0.04 });
-  if (id === 'desk') return new THREE.MeshStandardMaterial({ map: oakDeskTex, roughness: 0.48, metalness: 0.05 });
+  if (id === 'floor') {
+    if (window.__envTheme === 'warehouse' || window.__envTheme === 'factory') {
+      return new THREE.MeshStandardMaterial({ color: col, roughness: 0.78, metalness: 0.06 });
+    }
+    if (window.__envTheme === 'datacenter' || window.__envTheme === 'wet_lab' || window.__envTheme === 'trading') {
+      return new THREE.MeshStandardMaterial({ color: col, roughness: 0.42, metalness: 0.14 });
+    }
+    return new THREE.MeshStandardMaterial({ map: oakFloorTex, roughness: 0.62, metalness: 0.04 });
+  }
+  if (id === 'desk') {
+    if (window.__envTheme === 'wet_lab' || window.__envTheme === 'datacenter' || window.__envTheme === 'warehouse' || window.__envTheme === 'factory') {
+      return new THREE.MeshStandardMaterial({ color: col, roughness: 0.36, metalness: 0.32 });
+    }
+    if (window.__envTheme === 'trading') {
+      return new THREE.MeshStandardMaterial({ map: oakDeskTex, color: 0x7c6252, roughness: 0.40, metalness: 0.08 });
+    }
+    return new THREE.MeshStandardMaterial({ map: oakDeskTex, roughness: 0.48, metalness: 0.05 });
+  }
   if (id === 'mousepad') return new THREE.MeshStandardMaterial({ map: fabricTex, roughness: 0.88, metalness: 0.02 });
-  if (id === 'back-wall' || id === 'side-wall-r') return new THREE.MeshStandardMaterial({ color: col, roughness: 0.92, metalness: 0.0 });
+  if (id === 'back-wall' || id === 'side-wall-r' || id === 'side-wall-l') return new THREE.MeshStandardMaterial({ color: col, roughness: 0.90, metalness: 0.0 });
+  if (id.startsWith('led-') || id.startsWith('beacon-')) {
+    return new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 1.4, roughness: 0.2, metalness: 0.1 });
+  }
+  if (id.startsWith('glass-') || id.includes('sash')) {
+    return new THREE.MeshStandardMaterial({ color: col, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.28 });
+  }
   if (id === 'mon-base' || id === 'mon-neck') return new THREE.MeshStandardMaterial({ color: col, roughness: 0.28, metalness: 0.78 });
   if (id === 'kb-case' || id === 'pc-tower') return new THREE.MeshStandardMaterial({ color: col, roughness: 0.36, metalness: 0.55 });
   if (id === 'mouse' || id === 'mouse-lmb' || id === 'mouse-rmb') return new THREE.MeshStandardMaterial({ color: col, roughness: 0.35, metalness: 0.12 });
@@ -351,11 +396,42 @@ function makeMaterialForBody(spec) {
 }
 
 window.initScene = (payload) => {
-  // Clear previous scene items
+  // Clear previous scene items & skinned humans
   for (const obj of objectsById.values()) scene.remove(obj);
   objectsById.clear();
+  for (const sk of skinnedEntries) {
+    for (const m of sk.meshes) {
+      scene.remove(m.mesh);
+      m.geom.dispose();
+    }
+  }
+  skinnedEntries.length = 0;
   if (dustInstanced) { scene.remove(dustInstanced); dustInstanced = null; }
   if (cableLine) { scene.remove(cableLine); cableLine = null; }
+
+  window.__envTheme = payload.envTheme || 'modern_office';
+  // Adjust background/lighting tint subtly for dark datacenter / warm studio / bright lab
+  if (window.__envTheme === 'datacenter') {
+    scene.background = new THREE.Color(0x101724);
+    scene.fog = new THREE.Fog(0x101724, 6.0, 15.0);
+    hemi.intensity = 0.82;
+    fillLight.intensity = 0.90;
+  } else if (window.__envTheme === 'trading') {
+    scene.background = new THREE.Color(0x161c28);
+    scene.fog = new THREE.Fog(0x161c28, 6.0, 15.0);
+    hemi.intensity = 0.80;
+    fillLight.intensity = 0.85;
+  } else if (window.__envTheme === 'wet_lab') {
+    scene.background = new THREE.Color(0xdce6ee);
+    scene.fog = new THREE.Fog(0xdce6ee, 6.5, 16.0);
+    hemi.intensity = 0.88;
+    fillLight.intensity = 0.70;
+  } else {
+    scene.background = new THREE.Color(0x1b1f27);
+    scene.fog = new THREE.Fog(0x1b1f27, 6.0, 15.0);
+    hemi.intensity = 0.72;
+    fillLight.intensity = 0.72;
+  }
 
   cableAnchor = payload.cableAnchor || [0.25, 0.70, 0.746];
   const keyMeta = payload.keyMeta || {};
@@ -474,7 +550,48 @@ window.initScene = (payload) => {
   dustInstanced.count = 0;
   scene.add(dustInstanced);
 
-  return { ok: true, count: objectsById.size };
+  // Load REAL CommandAGI skinned human avatars (`human-avatar` via `skinnedLook`) for zero-transfer LBS skinning!
+  for (const skSpec of payload.skinned || []) {
+    const skMeshes = [];
+    for (const ms of skSpec.meshes) {
+      const rest = b64ToFloat32(ms.restB64); // mm
+      const restNormals = b64ToFloat32(ms.restNormalsB64);
+      const index = b64ToUint8(ms.indexB64);
+      const weight = b64ToFloat32(ms.weightB64);
+      const colorsRaw = b64ToFloat32(ms.colorsB64);
+      // Convert sRGB vertex colors -> linear for Three.js r152+ MeshStandardMaterial
+      const colorsLin = new Float32Array(colorsRaw.length);
+      const tmpC = new THREE.Color();
+      for (let i = 0; i < colorsRaw.length; i += 3) {
+        tmpC.setRGB(colorsRaw[i], colorsRaw[i + 1], colorsRaw[i + 2], THREE.SRGBColorSpace);
+        colorsLin[i] = tmpC.r; colorsLin[i + 1] = tmpC.g; colorsLin[i + 2] = tmpC.b;
+      }
+      const posM = new Float32Array(rest.length);
+      const nrm = new Float32Array(restNormals.length);
+      for (let i = 0; i < rest.length; i++) posM[i] = rest[i] / 1000;
+      nrm.set(restNormals);
+      const geom = new THREE.BufferGeometry();
+      const posAttr = new THREE.BufferAttribute(posM, 3);
+      const nrmAttr = new THREE.BufferAttribute(nrm, 3);
+      geom.setAttribute('position', posAttr);
+      geom.setAttribute('normal', nrmAttr);
+      geom.setAttribute('color', new THREE.BufferAttribute(colorsLin, 3));
+      const mat = new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        roughness: ms.material?.roughness ?? 0.68,
+        metalness: ms.material?.metallic ?? 0.04,
+      });
+      const mesh = new THREE.Mesh(geom, mat);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.frustumCulled = false;
+      scene.add(mesh);
+      skMeshes.push({ mesh, geom, posAttr, nrmAttr, rest, restNormals, index, weight });
+    }
+    skinnedEntries.push({ unit: skSpec.unit, slots: skSpec.slots, start: skSpec.start, meshes: skMeshes });
+  }
+
+  return { ok: true, count: objectsById.size, skinned: skinnedEntries.length };
 };
 
 window.updateScreenBase64 = (b64Png) => new Promise((resolve) => {
@@ -522,6 +639,65 @@ window.renderFrame = ({ poses, dust, cameraSpec, width, height, hideIds = [] }) 
     if (pose) {
       obj.position.set(pose.p[0], pose.p[1], pose.p[2]);
       obj.quaternion.set(pose.q[0], pose.q[1], pose.q[2], pose.q[3]);
+    }
+  }
+
+  // Real-time Linear Blend Skinning for all MakeHuman CC0 human avatars directly from their 17 body poses!
+  for (const sk of skinnedEntries) {
+    const n = sk.slots.length;
+    const M = new Float64Array(n * 12);
+    for (let j = 0; j < n; j++) {
+      const now = poses[sk.slots[j]];
+      const s0 = sk.start[j];
+      if (!now) {
+        M.set([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], j * 12);
+        continue;
+      }
+      const R1 = qmat3(now.q), R0 = qmat3(s0.q);
+      const R00 = R1[0]*R0[0] + R1[1]*R0[1] + R1[2]*R0[2];
+      const R01 = R1[0]*R0[3] + R1[1]*R0[4] + R1[2]*R0[5];
+      const R02 = R1[0]*R0[6] + R1[1]*R0[7] + R1[2]*R0[8];
+      const R10 = R1[3]*R0[0] + R1[4]*R0[1] + R1[5]*R0[2];
+      const R11 = R1[3]*R0[3] + R1[4]*R0[4] + R1[5]*R0[5];
+      const R12 = R1[3]*R0[6] + R1[4]*R0[7] + R1[5]*R0[8];
+      const R20 = R1[6]*R0[0] + R1[7]*R0[1] + R1[8]*R0[2];
+      const R21 = R1[6]*R0[3] + R1[7]*R0[4] + R1[8]*R0[5];
+      const R22 = R1[6]*R0[6] + R1[7]*R0[7] + R1[8]*R0[8];
+      const p0x = s0.p[0]*1000, p0y = s0.p[1]*1000, p0z = s0.p[2]*1000;
+      const o = j * 12;
+      M[o]   = R00; M[o+1] = R01; M[o+2] = R02;
+      M[o+3] = R10; M[o+4] = R11; M[o+5] = R12;
+      M[o+6] = R20; M[o+7] = R21; M[o+8] = R22;
+      M[o+9]  = now.p[0]*1000 - (R00*p0x + R01*p0y + R02*p0z);
+      M[o+10] = now.p[1]*1000 - (R10*p0x + R11*p0y + R12*p0z);
+      M[o+11] = now.p[2]*1000 - (R20*p0x + R21*p0y + R22*p0z);
+    }
+    for (const sm of sk.meshes) {
+      sm.mesh.visible = !hidden.has(sk.unit);
+      if (!sm.mesh.visible) continue;
+      const rest = sm.rest, rn = sm.restNormals, idx = sm.index, wt = sm.weight;
+      const dstP = sm.posAttr.array, dstN = sm.nrmAttr.array;
+      for (let i = 0, v = 0; v < rest.length; i += 4, v += 3) {
+        const x = rest[v], y = rest[v+1], z = rest[v+2];
+        const a = rn[v], b = rn[v+1], c = rn[v+2];
+        let px = 0, py = 0, pz = 0, nx = 0, ny = 0, nz = 0;
+        for (let k = 0; k < 4; k++) {
+          const w = wt[i + k];
+          if (!w) continue;
+          const o = idx[i + k] * 12;
+          px += w * (M[o]*x + M[o+1]*y + M[o+2]*z + M[o+9]);
+          py += w * (M[o+3]*x + M[o+4]*y + M[o+5]*z + M[o+10]);
+          pz += w * (M[o+6]*x + M[o+7]*y + M[o+8]*z + M[o+11]);
+          nx += w * (M[o]*a + M[o+1]*b + M[o+2]*c);
+          ny += w * (M[o+3]*a + M[o+4]*b + M[o+5]*c);
+          nz += w * (M[o+6]*a + M[o+7]*b + M[o+8]*c);
+        }
+        dstP[v] = px * 0.001; dstP[v+1] = py * 0.001; dstP[v+2] = pz * 0.001;
+        const nl = Math.hypot(nx, ny, nz) || 1;
+        dstN[v] = nx / nl; dstN[v+1] = ny / nl; dstN[v+2] = nz / nl;
+      }
+      sm.posAttr.needsUpdate = true;
+      sm.nrmAttr.needsUpdate = true;
     }
   }
 

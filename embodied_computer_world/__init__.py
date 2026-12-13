@@ -25,7 +25,7 @@ from .computer_backend import (
     PeripheralEvent,
 )
 from .demo_policy import ControllerStepTrace, HumanoidCoordinateFrameController
-from .env import EmbodiedComputerEnv, RealismConfig
+from .env import WORKPLACE_PRESETS, EmbodiedComputerEnv, RealismConfig
 from .real_os_backend import DockerLinuxDesktopBackend, is_docker_linux_desktop_available
 from .robot_meshes import compile_real_robot_meshes
 from .sim_client import CommandAGISimClient
@@ -70,6 +70,7 @@ __all__ = [
     "RobotSpec",
     "ShellCommandTask",
     "TypeTextTask",
+    "WORKPLACE_PRESETS",
     "compile_real_robot_meshes",
     "export_workstation_tsx",
     "fetch_upstream_mjcf",

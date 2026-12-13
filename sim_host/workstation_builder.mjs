@@ -14,7 +14,7 @@
 
 import {
   DESK, KEYBOARD, MOUSEPAD, MOUSE, MONITOR,
-  buildGroundedOfficeWorkstation, auditWorkstationGrounding,
+  buildWorkplaceEnvironment, auditWorkstationGrounding,
 } from './keyboard_layout.mjs';
 
 const safeId = (s, maxLen = 44) => {
@@ -505,14 +505,23 @@ function buildCatalogRobot(spec) {
  */
 export function buildWorkstationScene({
   robotSpec = { slug: 'unitree-g1', name: 'Unitree G1', category: 'humanoid', dof: 29 },
+  envPreset = 'modern_office',
+  includeHumans = false,
   seed = 42,
   dustIntensity = 0.65,
   frictionVariance = 1.0,
   dustParticleCount = 130,
   hz = 240,
 } = {}) {
-  // Single source of truth: 100% grounded modern office workstation from CommandAGI shared sim kernel!
-  const ws = buildGroundedOfficeWorkstation({ seed, dustIntensity, frictionVariance, dustParticleCount });
+  // Single source of truth: 100% grounded professional/social workplace environment from CommandAGI shared sim kernel!
+  const ws = buildWorkplaceEnvironment({
+    preset: envPreset,
+    seed,
+    dustIntensity,
+    frictionVariance,
+    dustParticleCount,
+    includeHumans,
+  });
   const grounding = auditWorkstationGrounding(ws.bodies);
   if (!grounding.ok) {
     throw Error(`Workstation grounding violation: ${JSON.stringify(grounding.violations)}`);
@@ -559,6 +568,9 @@ export function buildWorkstationScene({
     keys,
     robot,
     grounding,
+    humans: ws.humans ?? [],
+    humanPolicies: ws.humanPolicies ?? [],
+    workplaceMeta: ws.meta ?? { preset: envPreset, theme: 'modern_office' },
     meta: {
       desk: DESK,
       keyboard: KEYBOARD,

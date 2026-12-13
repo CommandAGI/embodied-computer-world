@@ -134,16 +134,40 @@ export class WebGLStudioRenderer {
   }
 
   /**
-   * Upload all scene bodies (using real per-link GLB `bodyLooks` from CommandAGI `nodeLooks` whenever present!)
-   * PLUS any native CommandAGI `scene.robots` GLB chains (`robotLooks` from `robotLook`) into Three.js PBR WebGL.
+   * Upload all scene bodies (using real per-link GLB `bodyLooks` from CommandAGI `nodeLooks` whenever present!),
+   * native CommandAGI `scene.robots` GLB chains (`robotLooks`), AND real skinned MakeHuman avatars (`skinnedLooks`)
+   * into the Three.js PBR WebGL studio!
    */
-  async loadScene({ scene, bodyLooks = null, robotLooks = null, keys = [], skipBodyIds = null }) {
+  async loadScene({ scene, bodyLooks = null, robotLooks = null, skinnedLooks = null, keys = [], skipBodyIds = null, envTheme = 'modern_office' }) {
     const keyMeta = {};
     for (const k of keys) keyMeta[k.bodyId] = { legend: k.legend, dustLevel: k.dustLevel };
 
+    const skip = new Set(skipBodyIds || []);
+    const skinned = [];
+    if (skinnedLooks?.length) {
+      const toB64 = ta => Buffer.from(ta.buffer, ta.byteOffset, ta.byteLength).toString('base64');
+      for (const sk of skinnedLooks) {
+        for (const sid of sk.slots) skip.add(sid);
+        skinned.push({
+          unit: sk.unit,
+          slots: sk.slots,
+          start: sk.start,
+          meshes: sk.meshes.map(m => ({
+            name: m.name,
+            restB64: toB64(m.rest),
+            restNormalsB64: toB64(m.restNormals),
+            indexB64: toB64(m.index),
+            weightB64: toB64(m.weight),
+            colorsB64: toB64(m.colors),
+            material: m.material || null,
+          })),
+        });
+      }
+    }
+
     const items = [];
     for (const b of scene.bodies ?? []) {
-      if (skipBodyIds && skipBodyIds.has(b.id)) continue;
+      if (skip.has(b.id)) continue;
       const pieces = bodyLooks?.get?.(b.id);
       if (pieces?.length) {
         items.push({
@@ -195,6 +219,8 @@ export class WebGLStudioRenderer {
 
     const payload = {
       items,
+      skinned,
+      envTheme,
       keyMeta,
       cableAnchor: OFFICE_MOUSE.cableAnchor,
       maxDust: 200,

@@ -53,6 +53,18 @@ _KEY_TO_KEYSYM: dict[str, str] = {
 }
 
 
+WORKPLACE_PRESETS: tuple[str, ...] = (
+    "modern_office",
+    "warehouse_dispatch",
+    "trading_desk",
+    "wet_lab_clinic",
+    "datacenter_noc",
+    "factory_cnc_cell",
+    "creative_studio",
+    "social_coworking",
+)
+
+
 @dataclass
 class RealismConfig:
     """Real-world physical, visual, sensory, and acoustic difficulty parameters."""
@@ -93,11 +105,33 @@ class EmbodiedComputerEnv(gym.Env):
         allow_mesh_download: bool = False,
         renderer: str = "software",
         use_real_g1: bool = True,
+        env_preset: str = "modern_office",
+        include_humans: bool = False,
         render_mode: str | None = "rgb_array",
     ) -> None:
         super().__init__()
         self.catalog = RobotCatalog.load()
-        self.robot_spec: RobotSpec = self.catalog.get(robot)
+        if str(robot).lower() in ("human-avatar", "human"):
+            self.robot_spec = RobotSpec(
+                id="human-avatar",
+                name="Human Operator (MakeHuman CC0)",
+                manufacturer="MakeHuman CC0",
+                model_number="MakeHuman-CC0-1.0",
+                category="human",
+                dof=17,
+                floating="humanoid",
+                fidelity="skinned-glb",
+                dimensions_mm=(480.0, 320.0, 1720.0),
+                driver_format="humanoid",
+                product_url=None,
+                source={"license": "CC0-1.0"},
+                upstream_mjcf=None,
+                kinematics=None,
+            )
+        else:
+            self.robot_spec = self.catalog.get(robot)
+        self.env_preset = str(env_preset)
+        self.include_humans = bool(include_humans)
         self.task: ComputerTask = task if task is not None else TypeTextTask("hello")
         if computer == "linux" or (computer == "auto" and is_docker_linux_desktop_available()):
             self.computer: ComputerBackend = DockerLinuxDesktopBackend()
@@ -179,6 +213,8 @@ class EmbodiedComputerEnv(gym.Env):
                 "with_depth": True,
                 "renderer": self.renderer,
                 "use_real_g1": self.use_real_g1,
+                "env_preset": self.env_preset,
+                "include_humans": self.include_humans,
             }
         )
 
@@ -188,6 +224,7 @@ class EmbodiedComputerEnv(gym.Env):
         self.robot_type: str = str(init_res.get("robot_type", self.robot_spec.category))
         self.real_body_robot: bool = bool(init_res.get("real_body_robot", False))
         self.grounding_ok: bool = bool(init_res.get("grounding_ok", True))
+        self.humans_count: int = int(init_res.get("humans_count", 0))
 
         # Action space: normalized joint deltas/positions OR 3D target deltas for IK
         if action_mode == "ee_ik_delta":
@@ -423,6 +460,8 @@ class EmbodiedComputerEnv(gym.Env):
             "robot_category": self.robot_spec.category,
             "real_body_robot": bool(res.get("real_body_robot", self.real_body_robot)),
             "grounding_ok": bool(res.get("grounding_ok", self.grounding_ok)),
+            "env_preset": str(res.get("env_preset", self.env_preset)),
+            "humans_count": int(res.get("humans_count", self.humans_count)),
             "step": self._step_count,
             "sim_time": float(res.get("sim_time", 0.0)),
             "ee_pos": list(res.get("ee_pos", [0.0, 0.0, 0.0])),

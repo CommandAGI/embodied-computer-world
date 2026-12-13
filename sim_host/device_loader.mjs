@@ -168,7 +168,7 @@ export function loadLocalCommandAGIDevice(deviceSlug, devicesRoot = findDevicesR
   if (fs.existsSync(glbPath)) {
     const buf = fs.readFileSync(glbPath);
     const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
-    glbMeshes = parseGLB(ab);
+    glbMeshes = parseGLB(ab, deviceSlug === 'human-avatar' ? { scenes: 'all' } : undefined);
   }
 
   // Locate walk.onnx (unitree-g1-dex3 shares unitree-g1's locomotion policy)

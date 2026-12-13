@@ -503,6 +503,33 @@ export function resolveCamera({ cameraName, engine, frame, robot, realG1 = null 
       isEgocentric: false,
     };
   }
+  if (cameraName === 'wide_studio') {
+    const atM = [-1.62, -1.62, 1.72], lookM = [0.02, 0.45, 0.98];
+    return {
+      camera: { at: scale3(atM, 1000), look_at: scale3(lookM, 1000), up: [0, 0, 1], fov_deg: 50 },
+      cameraM: { at: atM, look_at: lookM, up: [0, 0, 1], fov_deg: 50 },
+      excludeBodyId: null,
+      isEgocentric: false,
+    };
+  }
+  if (cameraName === 'hero_wide') {
+    const atM = [-1.36, -1.36, 1.66], lookM = [0.02, 0.36, 1.00];
+    return {
+      camera: { at: scale3(atM, 1000), look_at: scale3(lookM, 1000), up: [0, 0, 1], fov_deg: 48 },
+      cameraM: { at: atM, look_at: lookM, up: [0, 0, 1], fov_deg: 48 },
+      excludeBodyId: null,
+      isEgocentric: false,
+    };
+  }
+  if (cameraName === 'social_cam') {
+    const atM = [1.52, -1.48, 1.56], lookM = [-0.04, 0.34, 0.90];
+    return {
+      camera: { at: scale3(atM, 1000), look_at: scale3(lookM, 1000), up: [0, 0, 1], fov_deg: 48 },
+      cameraM: { at: atM, look_at: lookM, up: [0, 0, 1], fov_deg: 48 },
+      excludeBodyId: null,
+      isEgocentric: false,
+    };
+  }
   // Default: desk_overview — cinematic 3/4 studio view showing the full grounded robot & office workstation!
   const atM = [-0.95, -0.58, 1.38], lookM = [0.04, 0.42, 0.78];
   return {

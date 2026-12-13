@@ -15,3 +15,10 @@ export {
   buildGroundedOfficeWorkstation,
   auditWorkstationGrounding,
 } from '../core/packages/domain/world/office-workstation.js';
+
+export {
+  WORKPLACE_PRESETS,
+  WORKPLACE_METADATA,
+  HUMAN_LOOKS,
+  buildWorkplaceEnvironment,
+} from '../core/packages/domain/world/workplace-suite.js';
