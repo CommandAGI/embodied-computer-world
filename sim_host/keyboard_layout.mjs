@@ -22,3 +22,11 @@ export {
   HUMAN_LOOKS,
   buildWorkplaceEnvironment,
 } from '../core/packages/domain/world/workplace-suite.js';
+
+export {
+  createDomainMechanisms,
+} from '../core/packages/domain/world/interactive-mechanisms.js';
+
+export {
+  CausalityAuditor,
+} from '../core/packages/domain/world/physical-mechanics.js';

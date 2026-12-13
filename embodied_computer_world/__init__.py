@@ -6,6 +6,18 @@ mouse, elastic monitor wobble, RealSense D435i depth, and 3D stereo binaural hea
 """
 
 from .acoustics import BinauralAcousticSynthesizer, write_stereo_wav
+from .benchmarks import (
+    BENCHMARK_SPLITS,
+    BenchmarkMetrics,
+    ComputerWorkflowEvaluator,
+    DomainRandomizer,
+    ElectronicsAssemblyEvaluator,
+    EverydayManipulationEvaluator,
+    PianoPerformanceEvaluator,
+    ScientificExperimentEvaluator,
+    UnifiedEmbodiedBenchmarkSuite,
+    WrittenExamEvaluator,
+)
 from .catalog import (
     RobotCatalog,
     RobotSpec,
@@ -26,6 +38,14 @@ from .computer_backend import (
 )
 from .demo_policy import ControllerStepTrace, HumanoidCoordinateFrameController
 from .env import WORKPLACE_PRESETS, EmbodiedComputerEnv, RealismConfig
+from .multiscale import (
+    FIDELITY_PROFILES,
+    FidelityProfile,
+    ParallelEmbodiedVecEnv,
+    benchmark_pareto_curve,
+    get_fidelity_profile,
+    make_env_for_profile,
+)
 from .real_os_backend import DockerLinuxDesktopBackend, is_docker_linux_desktop_available
 from .robot_meshes import compile_real_robot_meshes
 from .sim_client import CommandAGISimClient
@@ -45,6 +65,8 @@ from .tasks import (
 __version__ = "0.2.0"
 
 __all__ = [
+    "BENCHMARK_SPLITS",
+    "BenchmarkMetrics",
     "BinauralAcousticSynthesizer",
     "BuiltInDesktopBackend",
     "CalculatorTask",
@@ -57,27 +79,41 @@ __all__ = [
     "ComputaCoSteppedBackend",
     "ComputerBackend",
     "ComputerTask",
+    "ComputerWorkflowEvaluator",
     "ControllerStepTrace",
     "DockerLinuxDesktopBackend",
+    "DomainRandomizer",
+    "ElectronicsAssemblyEvaluator",
     "EmbodiedComputerEnv",
+    "EverydayManipulationEvaluator",
+    "FIDELITY_PROFILES",
+    "FidelityProfile",
     "FormFillTask",
     "HumanoidCoordinateFrameController",
     "MultiStepDesktopTask",
     "OSWorldTaskAdapter",
+    "ParallelEmbodiedVecEnv",
     "PeripheralEvent",
+    "PianoPerformanceEvaluator",
     "RealismConfig",
     "RobotCatalog",
     "RobotSpec",
+    "ScientificExperimentEvaluator",
     "ShellCommandTask",
     "TypeTextTask",
+    "UnifiedEmbodiedBenchmarkSuite",
     "WORKPLACE_PRESETS",
+    "WrittenExamEvaluator",
+    "benchmark_pareto_curve",
     "compile_real_robot_meshes",
     "export_workstation_tsx",
     "fetch_upstream_mjcf",
+    "get_fidelity_profile",
     "get_robot",
     "is_docker_linux_desktop_available",
     "list_robots",
     "load_catalog",
+    "make_env_for_profile",
     "search_robots",
     "write_stereo_wav",
 ]

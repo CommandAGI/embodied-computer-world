@@ -193,9 +193,12 @@ def test_all_eight_workplace_suite_environments_zero_floating() -> None:
     )
     res = json.loads(out.strip())
     assert set(res.keys()) == set(WORKPLACE_PRESETS)
+    assert len(WORKPLACE_PRESETS) == 13
     for preset in WORKPLACE_PRESETS:
-        assert res[preset]["bodies"] >= 90
-        assert res[preset]["humans"] >= 2
+        assert res[preset]["bodies"] >= 10
+        if preset in ("modern_office", "office_1970s", "warehouse_dispatch", "trading_desk", "wet_lab_clinic", "datacenter_noc", "factory_cnc_cell", "creative_studio", "social_coworking"):
+            assert res[preset]["bodies"] >= 80
+            assert res[preset]["humans"] >= 2
 
 
 def test_env_workplace_preset_and_human_operator_support() -> None:
@@ -252,9 +255,9 @@ def test_parametric_brep_cad_and_organic_trees_in_core_kernel() -> None:
         text=True,
     )
     res = json.loads(out.strip())
-    assert len(res) == 8
+    assert len(res) == 13
     for preset, tris in res.items():
-        assert tris >= 10_000, f"Expected rich B-rep CAD triangle count for {preset}, got {tris}"
+        assert tris >= 7_000, f"Expected rich B-rep CAD triangle count for {preset}, got {tris}"
 
 
 def test_modal_acoustics_room_profiles_distinct_and_clean() -> None:

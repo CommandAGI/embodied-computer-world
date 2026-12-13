@@ -177,13 +177,17 @@ function drawTexturedMonitorQuad({
   data, depth, width, height, view,
   monitorPose, screenRgb, screenW, screenH,
   glareStrength = 0.16, smudgeStrength = 0.08,
+  monitorSpec = null,
 }) {
   if (!screenRgb || !monitorPose) return;
 
   const { p, q } = monitorPose;
-  const hw = MONITOR.screenWidth / 2;
-  const hh = MONITOR.screenHeight / 2;
-  const frontY = -(MONITOR.depth / 2 + 0.0018);
+  const monW = monitorSpec?.width ?? MONITOR.screenWidth;
+  const monH = monitorSpec?.height ?? MONITOR.screenHeight;
+  const monD = monitorSpec?.depth ?? MONITOR.depth;
+  const hw = monW / 2;
+  const hh = monH / 2;
+  const frontY = -(monD / 2 + 0.0018);
 
   const toWorldMm = (lx, ly, lz) => {
     const r = rotq(q, [lx, ly, lz]);
@@ -452,7 +456,7 @@ export function boundCadToBodyLooks(boundCad) {
   return out;
 }
 
-export function resolveCamera({ cameraName, engine, frame, robot, realG1 = null }) {
+export function resolveCamera({ cameraName, engine, frame, robot, realG1 = null, cameraPresets = null }) {
   if (cameraName === 'head_cam') {
     if (realG1) {
       const ep = eyePose({
@@ -491,6 +495,20 @@ export function resolveCamera({ cameraName, engine, frame, robot, realG1 = null 
         cameraM: { at: atM, look_at: add3(atM, fwd), up, fov_deg: mount.fovDeg ?? 66 },
         excludeBodyId: mount.bodyId,
         isEgocentric: true,
+      };
+    }
+  }
+  if (cameraPresets && cameraPresets[cameraName]) {
+    const preset = cameraPresets[cameraName];
+    const atM = preset.eye || preset.at;
+    const lookM = preset.target || preset.look_at;
+    const fov = preset.fovDeg ?? preset.fov_deg ?? 46;
+    if (atM && lookM) {
+      return {
+        camera: { at: scale3(atM, 1000), look_at: scale3(lookM, 1000), up: [0, 0, 1], fov_deg: fov },
+        cameraM: { at: atM, look_at: lookM, up: [0, 0, 1], fov_deg: fov },
+        excludeBodyId: null,
+        isEgocentric: false,
       };
     }
   }
@@ -550,6 +568,8 @@ export function renderWorkstationView({
   bodyLooks = null,
   robotLooks = null,
   realG1 = null,
+  cameraPresets = null,
+  monitorSpec = null,
   cameraName = 'head_cam',
   width = 320,
   height = 240,
@@ -563,7 +583,7 @@ export function renderWorkstationView({
   glareStrength = 0.16,
   smudgeStrength = 0.08,
 }) {
-  const { camera, excludeBodyId, isEgocentric } = resolveCamera({ cameraName, engine, frame, robot, realG1 });
+  const { camera, excludeBodyId, isEgocentric } = resolveCamera({ cameraName, engine, frame, robot, realG1, cameraPresets });
   const looks = {};
   if (robotLooks && engine.scene?.robots?.length) {
     for (const r of engine.scene.robots) {
@@ -601,7 +621,7 @@ export function renderWorkstationView({
   if (screenRgb && screenW > 0 && screenH > 0) {
     drawTexturedMonitorQuad({
       data: rendered.data, depth: rendered.depth, width, height, view,
-      monitorPose, screenRgb, screenW, screenH, glareStrength, smudgeStrength,
+      monitorPose, screenRgb, screenW, screenH, glareStrength, smudgeStrength, monitorSpec,
     });
   }
 

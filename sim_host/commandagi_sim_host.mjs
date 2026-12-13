@@ -24,11 +24,12 @@ import { UPPER_MOTORS } from '../core/packages/domain/world/g1.js';
 import { createG1ComputerReach } from '../core/packages/domain/world/g1-computer-reach.js';
 import { robotModel, forward } from '../core/packages/domain/world/sim-robots.js';
 import { robotLook, skinnedLook } from '../core/packages/domain/world/sim-mesh.js';
-import { buildWorkstationScene } from './workstation_builder.mjs';
+import { buildWorkstationScene, buildGuardedHandContacts, deriveMonitorSpec } from './workstation_builder.mjs';
 import { renderWorkstationView, bindRealMeshBundle, boundCadToBodyLooks, resolveCamera } from './workstation_renderer.mjs';
 import {
   DESK, KEYBOARD, MOUSEPAD, MOUSE, mousepadFrictionAt, mulberry32,
   buildWorkplaceEnvironment, auditWorkstationGrounding, HUMAN_LOOKS,
+  createDomainMechanisms, CausalityAuditor,
 } from './keyboard_layout.mjs';
 import { loadLocalCommandAGIDevice } from './device_loader.mjs';
 import { WebGLStudioRenderer, findChromeBinary } from './webgl_renderer.mjs';
@@ -96,6 +97,16 @@ class CommandAGISimSession {
     this.humanUnits = [];
     this.envTheme = 'modern_office';
     this.acousticProfile = 'office';
+    this.hasComputer = true;
+    this.interactiveSpec = {};
+    this.furnitureSpec = null;
+    this.cameraPresets = null;
+    this.monitorSpec = null;
+    this.mechanisms = null;
+    this.auditor = null;
+    this._prevPianoEventCount = 0;
+    this._lastRoomLightIntensity = null;
+    this._lastLedSig = null;
     this.selfCollisionCount = 0;
     this.fatFingerEvents = 0;
     this.realG1 = null;
@@ -261,6 +272,11 @@ class CommandAGISimSession {
       if (!grounding.ok) throw Error(`Workstation grounding violation: ${JSON.stringify(grounding.violations)}`);
       this.envTheme = ws.meta?.theme || 'modern_office';
       this.acousticProfile = ws.meta?.acousticProfile || 'office';
+      this.hasComputer = ws.hasComputer !== false;
+      this.interactiveSpec = ws.interactiveSpec || {};
+      this.furnitureSpec = ws.furnitureSpec || null;
+      this.cameraPresets = ws.cameraPresets || null;
+      this.monitorSpec = deriveMonitorSpec(ws);
 
       const operator = {
         id: 'op-human',
@@ -343,8 +359,18 @@ class CommandAGISimSession {
       if (!grounding.ok) throw Error(`Workstation grounding violation: ${JSON.stringify(grounding.violations)}`);
       this.envTheme = ws.meta?.theme || 'modern_office';
       this.acousticProfile = ws.meta?.acousticProfile || 'office';
+      this.hasComputer = ws.hasComputer !== false;
+      this.interactiveSpec = ws.interactiveSpec || {};
+      this.furnitureSpec = ws.furnitureSpec || null;
+      this.cameraPresets = ws.cameraPresets || null;
+      this.monitorSpec = deriveMonitorSpec(ws);
 
-      const placement = { at: [0.0, 0.04, 0.0], yaw: Math.PI / 2 };
+      const standY = this.config.envPreset === 'piano_conservatory'
+        ? -0.10
+        : this.config.envPreset === 'everyday_manipulation'
+          ? -0.08
+          : 0.04;
+      const placement = { at: [0.0, standY, 0.0], yaw: Math.PI / 2 };
       const keyBodyIds = ws.keys.map(k => k.bodyId);
       const handBodies = localDev.slug.includes('dex3')
         ? [
@@ -373,12 +399,9 @@ class CommandAGISimSession {
         constraints: ws.constraints,
         contacts: [
           ...ws.contacts,
-          { id: 'hand-keys', a: handBodies, b: keyBodyIds, friction: 0.85, restitution: 0.06, report: ['count', 'normal', 'slip', 'point'] },
-          { id: 'hand-desk', a: handBodies, b: ['desk', 'mousepad'], friction: 0.65, restitution: 0.12, report: ['count', 'normal', 'slip', 'point'] },
-          { id: 'hand-kbcase', a: handBodies, b: ['kb-case'], friction: 0.70, restitution: 0.14, report: ['count', 'normal', 'slip', 'point'] },
-          { id: 'hand-mouse', a: handBodies, b: ['mouse', 'mouse-lmb', 'mouse-rmb'], friction: 0.88, restitution: 0.08, report: ['count', 'normal', 'slip', 'point'] },
+          ...buildGuardedHandContacts(ws.bodies, handBodies, keyBodyIds),
         ],
-        particles: ws.particles.map(p => ({ ...p, collide: [...(p.collide ?? []), ...handBodies] })),
+        particles: (ws.particles || []).map(p => ({ ...p, collide: [...(p.collide ?? []), ...handBodies] })),
         robots: [
           { id: 'g1', device: localDev.definition.id, at: placement.at, yaw: placement.yaw },
           ...extras.humanRobots,
@@ -455,6 +478,11 @@ class CommandAGISimSession {
       if (!grounding.ok) throw Error(`Workstation grounding violation: ${JSON.stringify(grounding.violations)}`);
       this.envTheme = ws.meta?.theme || 'modern_office';
       this.acousticProfile = ws.meta?.acousticProfile || 'office';
+      this.hasComputer = ws.hasComputer !== false;
+      this.interactiveSpec = ws.interactiveSpec || {};
+      this.furnitureSpec = ws.furnitureSpec || null;
+      this.cameraPresets = ws.cameraPresets || null;
+      this.monitorSpec = deriveMonitorSpec(ws);
 
       const isDualArm = nativeBoltedDev.slug.includes('deskassistant') || nativeModel.joints.length >= 14;
       const dims = nativeBoltedDev.definition.model?.dimensions_mm || [300, 500, 600];
@@ -489,7 +517,7 @@ class CommandAGISimSession {
         : isCompact
           ? [0.36, 0.28]
           : [0.24, 0.05];
-      const supportZ = DESK.topZ;
+      const supportZ = ws.furnitureSpec?.topZ ?? ws.furnitureSpec?.keybedTopZ ?? DESK.topZ;
       const mountPos = [
         desiredBaseXY[0] - baseOffX,
         desiredBaseXY[1] - baseOffY,
@@ -615,6 +643,11 @@ class CommandAGISimSession {
       });
       this.envTheme = this.built.workplaceMeta?.theme || 'modern_office';
       this.acousticProfile = this.built.workplaceMeta?.acousticProfile || 'office';
+      this.hasComputer = this.built.hasComputer !== false;
+      this.interactiveSpec = this.built.interactiveSpec || {};
+      this.furnitureSpec = this.built.furnitureSpec || null;
+      this.cameraPresets = this.built.cameraPresets || null;
+      this.monitorSpec = this.built.monitorSpec ?? null;
       const extras = buildHumanExtras({ humans: this.built.humans, humanPolicies: this.built.humanPolicies });
       if (extras.humanRobots.length && this.humanDev) {
         this.built.scene.robots = extras.humanRobots;
@@ -692,6 +725,18 @@ class CommandAGISimSession {
       }
     }
 
+    // Instantiate domain mechanisms & runtime causality auditor for this episode (across ALL 4 branches!)
+    const mechSpec = {
+      ...(this.interactiveSpec || {}),
+      exam: this.interactiveSpec?.exam ?? (this.interactiveSpec?.paperSheet ? { rect: this.interactiveSpec.paperSheet } : {}),
+    };
+    this.mechanisms = createDomainMechanisms(this.config.envPreset, mechSpec);
+    this.auditor = new CausalityAuditor();
+    this.auditor.declareReset(null, 'episode_reset');
+    this._prevPianoEventCount = 0;
+    this._lastRoomLightIntensity = null;
+    this._lastLedSig = null;
+
     // Upload scene into WebGLStudioRenderer if WebGL PBR mode is active!
     if (this.webgl) {
       const skipIds = new Set();
@@ -709,15 +754,24 @@ class CommandAGISimSession {
         keys: this.built.keys,
         skipBodyIds: skipIds.size ? skipIds : null,
         envTheme: this.envTheme,
+        hasComputer: this.hasComputer,
+        monitorSpec: this.monitorSpec,
+        paperSheet: this.interactiveSpec?.paperSheet ?? null,
+        interactiveSpec: this.interactiveSpec,
       });
-      if (this.screenRgbB64 && this.screenW && this.screenH) {
+      if (this.hasComputer && this.screenRgbB64 && this.screenW && this.screenH) {
         await this.webgl.updateScreenRgbBase64(this.screenRgbB64, this.screenW, this.screenH);
         this.screenDirtyWebgl = false;
       }
     }
 
     const frame = this.engine.frame();
-    const mp = bodyPose(this.engine.layout, frame, 'mouse');
+    // Seed initial post-settle mechanism state & dynamic body positions in CausalityAuditor
+    this._stepDomainMechanisms(frame, 1 / this.config.controlHz, []);
+    this._auditDynamicBodies(frame, 1 / this.config.controlHz);
+    await this._syncDynamicVisualsToWebgl({ force: true });
+
+    const mp = this.hasComputer ? bodyPose(this.engine.layout, frame, 'mouse') : null;
     this.prevMouseXY = mp ? [mp.p[0], mp.p[1]] : [MOUSE.startX, MOUSE.startY];
 
     return this._buildStepResponse({
@@ -888,6 +942,7 @@ class CommandAGISimSession {
    *  2. Physical braided USB cable elastic pullback force & restoring yaw torque from MOUSE.cableAnchor
    */
   _applyMouseRealism(dt) {
+    if (!this.hasComputer) return;
     const mouseEntry = this.engine.bodies.get('mouse');
     if (!mouseEntry) return;
     const rb = mouseEntry.rb;
@@ -961,61 +1016,65 @@ class CommandAGISimSession {
    * Read CommandAGI's reported contacts and emit real collision/scrape acoustic events + monitor shake!
    */
   _processContactsAndPeripherals(frame, peripheralEvents, acousticEvents, dtStep) {
-    // 1. Keycap physical press / bottom-out / release + dusty stem rub
-    for (const k of this.built.keys) {
-      const pose = bodyPose(this.engine.layout, frame, k.bodyId);
-      if (!pose) continue;
-      const depression = Math.max(0, k.center[2] - pose.p[2]); // metres
-      const wasDown = this.pressedKeys.has(k.name);
-      const wasBottom = this.keyBottomed.has(k.name);
+    // 1. Keycap physical press / bottom-out / release + dusty stem rub (computer presets only)
+    if (this.hasComputer && this.built.keys?.length) {
+      for (const k of this.built.keys) {
+        const pose = bodyPose(this.engine.layout, frame, k.bodyId);
+        if (!pose) continue;
+        const depression = Math.max(0, k.center[2] - pose.p[2]); // metres
+        const wasDown = this.pressedKeys.has(k.name);
+        const wasBottom = this.keyBottomed.has(k.name);
 
-      if (!wasDown && depression >= k.actuateM) {
-        this.pressedKeys.add(k.name);
-        if (this.pressedKeys.size >= 2) this.fatFingerEvents += 1;
-        peripheralEvents.push({ type: 'key_down', key: k.name });
-        acousticEvents.push({
-          kind: 'key_click',
-          key: k.name,
-          sound_class: k.soundClass,
-          pos: [pose.p[0], pose.p[1], pose.p[2]],
-          impulse: 0.35 + 0.45 * (depression / KEYBOARD.keyTravel),
-          dust_level: k.dustLevel,
-        });
-        // Dust puff & tiny gradual cleaning from keystroke
-        if (k.dustLevel > 0.12) {
-          this._kickDustAt(pose.p, 0.055 * k.dustLevel, 0.055);
-          k.dustLevel = Math.max(0.05, k.dustLevel - 0.025);
+        if (!wasDown && depression >= k.actuateM) {
+          this.pressedKeys.add(k.name);
+          if (this.pressedKeys.size >= 2) this.fatFingerEvents += 1;
+          peripheralEvents.push({ type: 'key_down', key: k.name });
+          acousticEvents.push({
+            kind: 'key_click',
+            key: k.name,
+            sound_class: k.soundClass,
+            pos: [pose.p[0], pose.p[1], pose.p[2]],
+            impulse: 0.35 + 0.45 * (depression / KEYBOARD.keyTravel),
+            dust_level: k.dustLevel,
+          });
+          // Dust puff & tiny gradual cleaning from keystroke
+          if (k.dustLevel > 0.12) {
+            this._kickDustAt(pose.p, 0.055 * k.dustLevel, 0.055);
+            k.dustLevel = Math.max(0.05, k.dustLevel - 0.025);
+          }
+        } else if (wasDown && depression <= k.releaseM) {
+          this.pressedKeys.delete(k.name);
+          this.keyBottomed.delete(k.name);
+          peripheralEvents.push({ type: 'key_up', key: k.name });
+          acousticEvents.push({
+            kind: 'key_release',
+            key: k.name,
+            sound_class: k.soundClass,
+            pos: [pose.p[0], pose.p[1], pose.p[2]],
+            impulse: 0.22,
+            dust_level: k.dustLevel,
+          });
         }
-      } else if (wasDown && depression <= k.releaseM) {
-        this.pressedKeys.delete(k.name);
-        this.keyBottomed.delete(k.name);
-        peripheralEvents.push({ type: 'key_up', key: k.name });
-        acousticEvents.push({
-          kind: 'key_release',
-          key: k.name,
-          sound_class: k.soundClass,
-          pos: [pose.p[0], pose.p[1], pose.p[2]],
-          impulse: 0.22,
-          dust_level: k.dustLevel,
-        });
-      }
 
-      if (!wasBottom && depression >= KEYBOARD.keyTravel * 0.82) {
-        this.keyBottomed.add(k.name);
-        acousticEvents.push({
-          kind: 'key_bottom_out',
-          key: k.name,
-          sound_class: k.soundClass,
-          pos: [pose.p[0], pose.p[1], pose.p[2]],
-          impulse: 0.72,
-          dust_level: k.dustLevel,
-        });
+        if (!wasBottom && depression >= KEYBOARD.keyTravel * 0.82) {
+          this.keyBottomed.add(k.name);
+          acousticEvents.push({
+            kind: 'key_bottom_out',
+            key: k.name,
+            sound_class: k.soundClass,
+            pos: [pose.p[0], pose.p[1], pose.p[2]],
+            impulse: 0.72,
+            dust_level: k.dustLevel,
+          });
+        }
       }
     }
 
     // 2. Dynamic 6-DoF optical mouse tracking with 2.5 mm LOD cutoff + tilt cutoff + LMB/RMB switches
-    const mp = bodyPose(this.engine.layout, frame, 'mouse');
-    let mouseState = { x: MOUSE.startX, y: MOUSE.startY, yaw: 0, lift_mm: 0, tracking: true, local_friction: 0.25 };
+    const mp = this.hasComputer ? bodyPose(this.engine.layout, frame, 'mouse') : null;
+    let mouseState = this.hasComputer
+      ? { x: MOUSE.startX, y: MOUSE.startY, yaw: 0, lift_mm: 0, tracking: true, local_friction: 0.25 }
+      : { x: 0.0, y: 0.0, yaw: 0.0, lift_mm: 0.0, tracking: false, local_friction: 0.25 };
     if (mp) {
       const liftM = Math.max(0, (mp.p[2] - MOUSE.halfZ) - MOUSEPAD.topZ);
       const upVec = rotq(mp.q, [0, 0, 1]);
@@ -1121,6 +1180,8 @@ class CommandAGISimSession {
           this._kickDustAt(pt, 0.07 * impulse, 0.07);
         } else if (c.id === 'hand-mouse' && deltaN > 2.5) {
           acousticEvents.push({ kind: 'mouse_bump', pos: pt, impulse: impulse * 0.6, slip });
+        } else if (c.id === 'hand-piano-body' || c.id === 'hand-exam-notebook' || c.id === 'hand-breadboard' || c.id === 'hand-cabinet') {
+          acousticEvents.push({ kind: 'desk_impact', pos: pt, impulse: impulse * 0.7, slip });
         } else if (c.id === 'robot-self-collision' && deltaN > 0.5) {
           this.selfCollisionCount += 1;
         }
@@ -1128,6 +1189,186 @@ class CommandAGISimSession {
     }
 
     return mouseState;
+  }
+
+  /**
+   * Step physically coupled domain mechanisms (`piano`, `exam`, `electronics`, `lab`, `everyday`)
+   * directly from live SimEngine rigid-body poses, joint states, and contact forces!
+   */
+  _stepDomainMechanisms(frame, dtStep, acousticEvents) {
+    if (!this.mechanisms) return;
+
+    const bodyMap = new Map();
+    const pianoKeyRestById = new Map();
+    if (Array.isArray(this.interactiveSpec?.pianoKeys)) {
+      for (const pk of this.interactiveSpec.pianoKeys) {
+        pianoKeyRestById.set(pk.bodyId, pk.center[2]);
+      }
+    }
+
+    for (const b of this.engine.scene.bodies ?? []) {
+      const pose = bodyPose(this.engine.layout, frame, b.id);
+      if (!pose) continue;
+      const ent = this.engine.bodies.get(b.id);
+      const lv = ent?.rb ? ent.rb.linvel() : null;
+      const entry = {
+        pos: pose.p,
+        quat: pose.q,
+        vel: lv ? [lv.x, lv.y, lv.z] : [0, 0, 0],
+      };
+      if (pianoKeyRestById.has(b.id)) {
+        entry.restZ = pianoKeyRestById.get(b.id);
+      }
+      bodyMap.set(b.id, entry);
+
+      // Seamless aliases between `workplace-suite.js` body IDs and `interactive-mechanisms.js`
+      if (b.id.startsWith('pkey-')) {
+        bodyMap.set(`piano-key-${b.id.slice(5)}`, entry);
+      } else if (b.id === 'bb-tact-switch') {
+        bodyMap.set('tactile-switch', entry);
+      } else if (b.id === 'breadboard-circuit') {
+        bodyMap.set('breadboard', entry);
+      } else if (b.id === 'm3-fastener-block') {
+        bodyMap.set('m3-fastener', entry);
+      } else if (b.id === 'light-switch-toggle') {
+        const jv = this.engine.jointValues?.get?.('j-light-switch');
+        if (jv) {
+          entry.toggleAngleRad = this.engine.jointState(jv).th;
+        }
+        bodyMap.set('wall-light-switch', entry);
+      } else if (b.id === 'cabinet-door') {
+        const jv = this.engine.jointValues?.get?.('j-cabinet-door');
+        if (jv) {
+          entry.angleRad = Math.abs(this.engine.jointState(jv).th);
+        }
+      } else if (b.id === 'cabinet-drawer') {
+        const jv = this.engine.jointValues?.get?.('j-cabinet-drawer');
+        if (jv) {
+          const st = this.engine.jointState(jv);
+          if (typeof st?.d === 'number') entry.extensionM = Math.max(0, st.d);
+          else if (typeof st?.th === 'number') entry.extensionM = Math.max(0, st.th);
+        }
+      }
+    }
+
+    const contactForces = new Map();
+    for (const c of this.engine.layout.contacts ?? []) {
+      const normal = frame[c.at + 1] || 0;
+      if (normal > 0) {
+        contactForces.set(c.id, normal);
+        if (c.id === 'hand-exam-notebook') {
+          contactForces.set('hex-pencil', normal);
+          contactForces.set('rubber-eraser', normal);
+        }
+      }
+    }
+
+    const prevLight = this.mechanisms.everyday?.roomLightIntensity ?? null;
+    this.mechanisms.step({ bodyMap, contactForces }, dtStep);
+
+    // Emit acoustic events from piano hammer strikes, writing/erasing contact, and wall toggle switch!
+    if (this.mechanisms.piano) {
+      const evs = this.mechanisms.piano.noteEvents || [];
+      for (let i = this._prevPianoEventCount; i < evs.length; i++) {
+        const ev = evs[i];
+        const kp = bodyMap.get(`pkey-${ev.midi}`);
+        acousticEvents.push({
+          kind: 'piano_note',
+          midi: ev.midi,
+          note: ev.name,
+          velocity: ev.velocity,
+          pos: kp ? [...kp.pos] : [0, 0.25, 0.74],
+          impulse: Math.max(0.2, ev.velocity),
+        });
+      }
+      this._prevPianoEventCount = evs.length;
+    }
+
+    if (this.mechanisms.exam?.lastContactResult) {
+      const cr = this.mechanisms.exam.lastContactResult;
+      if ((cr.marked || cr.erased) && cr.acousticExcitation > 0.01) {
+        const ps = this.interactiveSpec?.paperSheet;
+        acousticEvents.push({
+          kind: cr.erased ? 'eraser_rub' : 'pencil_scrape',
+          pos: ps ? [ps.centerX, ps.centerY, ps.surfaceZ] : [0, 0.38, 0.75],
+          impulse: Math.min(1.0, cr.acousticExcitation),
+          friction: cr.frictionForceN || 0,
+        });
+      }
+    }
+
+    if (
+      this.mechanisms.everyday &&
+      prevLight !== null &&
+      this.engine.bodies.has('light-switch-toggle') &&
+      this.mechanisms.everyday.roomLightIntensity !== prevLight
+    ) {
+      const swPos = this.interactiveSpec?.lightSwitchPos || [0.56, 0.382, 1.04];
+      acousticEvents.push({
+        kind: 'switch_click',
+        pos: [...swPos],
+        impulse: 0.55,
+      });
+    }
+  }
+
+  /**
+   * Record all dynamic rigid-body poses in `CausalityAuditor` to verify zero teleportation / physics integrity.
+   */
+  _auditDynamicBodies(frame, dtStep) {
+    if (!this.auditor) return;
+    const dynamicBodies = [];
+    for (const b of this.engine.scene.bodies ?? []) {
+      if (b.type === 'fixed') continue;
+      const pose = bodyPose(this.engine.layout, frame, b.id);
+      if (pose) {
+        dynamicBodies.push({ id: b.id, position: pose.p });
+      }
+    }
+    this.auditor.auditStep({
+      step: this.stepCount,
+      dt: dtStep,
+      time: this.engine.t,
+      bodies: dynamicBodies,
+    });
+  }
+
+  /**
+   * Push live dynamic visuals (physical exam paper RGB raster, breadboard LEDs, wall-switch room lighting) to WebGL.
+   */
+  async _syncDynamicVisualsToWebgl({ force = false } = {}) {
+    if (!this.webgl || !this.mechanisms) return;
+
+    if (this.mechanisms.exam && (force || this.mechanisms.exam._dirtyVisual)) {
+      const rgb = this.mechanisms.exam.renderPageRgb();
+      const w = this.mechanisms.exam.writingEngine.resX;
+      const h = this.mechanisms.exam.writingEngine.resY;
+      const b64 = Buffer.from(rgb.buffer, rgb.byteOffset, rgb.byteLength).toString('base64');
+      await this.webgl.updatePaperRgbBase64(b64, w, h);
+    }
+
+    let roomLightIntensity = null;
+    if (this.mechanisms.everyday && this.engine.bodies.has('light-switch-toggle')) {
+      const lvl = this.mechanisms.everyday.roomLightIntensity;
+      if (force || lvl !== this._lastRoomLightIntensity) {
+        roomLightIntensity = lvl;
+        this._lastRoomLightIntensity = lvl;
+      }
+    }
+
+    let ledStates = null;
+    if (this.mechanisms.electronics) {
+      const ls = this.mechanisms.electronics.getState()?.ledStates ?? null;
+      const sig = ls ? JSON.stringify(ls.map(s => [Boolean(s.lit), Math.round((s.currentMa ?? 0) * 10)])) : null;
+      if (ls && (force || sig !== this._lastLedSig)) {
+        ledStates = ls;
+        this._lastLedSig = sig;
+      }
+    }
+
+    if (roomLightIntensity !== null || ledStates !== null) {
+      await this.webgl.updateDynamicVisuals({ roomLightIntensity, ledStates });
+    }
   }
 
   /**
@@ -1179,7 +1420,7 @@ class CommandAGISimSession {
 
   async _renderCamera(frame, { name, width, height, wantDepth = false, opticsNoise = null }) {
     if (this.webgl) {
-      if (this.screenDirtyWebgl && this.screenRgbB64 && this.screenW && this.screenH) {
+      if (this.hasComputer && this.screenDirtyWebgl && this.screenRgbB64 && this.screenW && this.screenH) {
         await this.webgl.updateScreenRgbBase64(this.screenRgbB64, this.screenW, this.screenH);
         this.screenDirtyWebgl = false;
       }
@@ -1189,6 +1430,7 @@ class CommandAGISimSession {
         frame,
         robot: this.built.robot,
         realG1: this.realG1,
+        cameraPresets: this.cameraPresets,
       });
       const hideIds = isEgocentric && excludeBodyId ? [excludeBodyId] : [];
       const jpegBuf = await this.webgl.render({
@@ -1214,6 +1456,8 @@ class CommandAGISimSession {
           bodyLooks: this.bodyLooks,
           robotLooks: this.robotLooks,
           realG1: this.realG1,
+          cameraPresets: this.cameraPresets,
+          monitorSpec: this.monitorSpec,
           cameraName: name,
           width: depthW,
           height: depthH,
@@ -1242,12 +1486,14 @@ class CommandAGISimSession {
       boundCad: this.boundCad,
       bodyLooks: this.bodyLooks,
       realG1: this.realG1,
+      cameraPresets: this.cameraPresets,
+      monitorSpec: this.monitorSpec,
       cameraName: name,
       width,
       height,
-      screenRgb: this.screenRgb,
-      screenW: this.screenW,
-      screenH: this.screenH,
+      screenRgb: this.hasComputer ? this.screenRgb : null,
+      screenW: this.hasComputer ? this.screenW : 0,
+      screenH: this.hasComputer ? this.screenH : 0,
       pressedSet: this.pressedKeys,
       withDepth: wantDepth,
       opticsNoise: opticsNoise ?? this.config.opticsNoise,
@@ -1284,9 +1530,22 @@ class CommandAGISimSession {
       if (dB64) depthB64 = dB64;
     }
 
-    // Dust statistics
+    // Dust statistics (guard zero-key non-computer environments cleanly)
     const pset = this.engine.particles?.[0]?.set;
-    const meanKeyDust = this.built.keys.reduce((a, k) => a + k.dustLevel, 0) / this.built.keys.length;
+    const meanKeyDust = this.built.keys?.length
+      ? this.built.keys.reduce((a, k) => a + k.dustLevel, 0) / this.built.keys.length
+      : 0;
+
+    // Combined causality audit report (`CausalityAuditor` + `DomainMechanismSuite.auditCausality`)
+    const audRep = this.auditor?.report?.() ?? { passed: true, violations: [] };
+    const mechAudit = this.mechanisms?.auditCausality?.(this.auditor) ?? { ok: true, violations: [] };
+    const combinedViolations = [...(audRep.violations || []), ...(mechAudit.violations || [])];
+    const causalityReport = {
+      ...audRep,
+      ok: Boolean(audRep.passed) && Boolean(mechAudit.ok) && combinedViolations.length === 0,
+      mechanism_checks: mechAudit.checks ?? {},
+      violations: combinedViolations,
+    };
 
     return {
       ok: true,
@@ -1300,6 +1559,10 @@ class CommandAGISimSession {
       grounding_ok: Boolean(this.built.grounding?.ok ?? true),
       env_preset: this.config.envPreset,
       acoustic_profile: this.acousticProfile,
+      has_computer: this.hasComputer,
+      furniture_spec: this.furnitureSpec ?? null,
+      domain_telemetry: this.mechanisms?.getTelemetry?.() ?? null,
+      causality_report: causalityReport,
       humans_count: this.humanUnits.length,
       self_collision_count: this.selfCollisionCount,
       fat_finger_events: this.fatFingerEvents,
@@ -1307,7 +1570,9 @@ class CommandAGISimSession {
       ee_pos: eeRight,
       ee_left_pos: eeLeft,
       pressed_keys: [...this.pressedKeys],
-      mouse_state: mouseState || { x: MOUSE.startX, y: MOUSE.startY, yaw: 0, lift_mm: 0, tracking: true, local_friction: 0.25 },
+      mouse_state: mouseState || (this.hasComputer
+        ? { x: MOUSE.startX, y: MOUSE.startY, yaw: 0, lift_mm: 0, tracking: true, local_friction: 0.25 }
+        : { x: 0.0, y: 0.0, yaw: 0.0, lift_mm: 0.0, tracking: false, local_friction: 0.25 }),
       peripheral_events: peripheralEvents,
       acoustic_events: acousticEvents,
       dust_stats: {
@@ -1476,6 +1741,11 @@ class CommandAGISimSession {
 
     this.stepCount += 1;
     const frameAfter = this.engine.frame();
+    const dtControl = 1 / Math.max(1, this.config.controlHz);
+    this._stepDomainMechanisms(frameAfter, dtControl, acousticEvents);
+    this._auditDynamicBodies(frameAfter, dtControl);
+    await this._syncDynamicVisualsToWebgl();
+
     const renderCameras = req.render_cameras ?? (req.skip_render ? [] : [this.config.cameraName]);
     return this._buildStepResponse({
       frame: frameAfter,
@@ -1485,6 +1755,19 @@ class CommandAGISimSession {
       renderCameras,
       includeDepth: req.include_depth ?? this.config.withDepth,
     });
+  }
+
+  getPaperRgb(req = {}) {
+    const exam = this.mechanisms?.exam;
+    if (!exam) {
+      return { ok: true, available: false, width: 0, height: 0, rgb_b64: null };
+    }
+    const pageIndex = req.page_index ?? exam.activePage;
+    const rgb = exam.renderPageRgb(pageIndex);
+    const width = exam.writingEngine.resX;
+    const height = exam.writingEngine.resY;
+    const rgb_b64 = Buffer.from(rgb.buffer, rgb.byteOffset, rgb.byteLength).toString('base64');
+    return { ok: true, available: true, width, height, page_index: pageIndex, rgb_b64 };
   }
 
   getKeyPositions() {
@@ -1569,6 +1852,7 @@ async function main() {
       else if (req.cmd === 'reset') res = await session.reset(req);
       else if (req.cmd === 'step') res = await session.step(req);
       else if (req.cmd === 'get_keys') res = session.getKeyPositions();
+      else if (req.cmd === 'get_paper_rgb') res = session.getPaperRgb(req);
       else if (req.cmd === 'render') res = await session.renderExtra(req);
       else if (req.cmd === 'close') {
         await session.close();

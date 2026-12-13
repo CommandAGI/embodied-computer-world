@@ -138,7 +138,19 @@ export class WebGLStudioRenderer {
    * native CommandAGI `scene.robots` GLB chains (`robotLooks`), AND real skinned MakeHuman avatars (`skinnedLooks`)
    * into the Three.js PBR WebGL studio!
    */
-  async loadScene({ scene, bodyLooks = null, robotLooks = null, skinnedLooks = null, keys = [], skipBodyIds = null, envTheme = 'modern_office' }) {
+  async loadScene({
+    scene,
+    bodyLooks = null,
+    robotLooks = null,
+    skinnedLooks = null,
+    keys = [],
+    skipBodyIds = null,
+    envTheme = 'modern_office',
+    hasComputer = true,
+    monitorSpec = null,
+    paperSheet = null,
+    interactiveSpec = null,
+  }) {
     const keyMeta = {};
     for (const k of keys) keyMeta[k.bodyId] = { legend: k.legend, dustLevel: k.dustLevel };
 
@@ -218,14 +230,27 @@ export class WebGLStudioRenderer {
       }
     }
 
+    const isComputer = hasComputer !== false;
+    const monitorScreen = isComputer
+      ? {
+          width: monitorSpec?.width ?? OFFICE_MONITOR.screenWidth,
+          height: monitorSpec?.height ?? OFFICE_MONITOR.screenHeight,
+          depth: monitorSpec?.depth ?? OFFICE_MONITOR.depth,
+          style: monitorSpec?.style ?? 'studio',
+        }
+      : null;
+
     const payload = {
       items,
       skinned,
       envTheme,
+      hasComputer: isComputer,
       keyMeta,
-      cableAnchor: OFFICE_MOUSE.cableAnchor,
+      cableAnchor: isComputer ? OFFICE_MOUSE.cableAnchor : null,
       maxDust: 200,
-      monitorScreen: { width: OFFICE_MONITOR.screenWidth, height: OFFICE_MONITOR.screenHeight, depth: OFFICE_MONITOR.depth },
+      monitorScreen,
+      paperSheet: paperSheet || interactiveSpec?.paperSheet || null,
+      ledPositions: interactiveSpec?.ledPositions || null,
     };
     return this._eval(`window.initScene(${JSON.stringify(payload)})`);
   }
@@ -236,6 +261,18 @@ export class WebGLStudioRenderer {
 
   async updateScreenRgbBase64(b64Rgb, width, height) {
     return this._eval(`window.updateScreenRgbBase64(${JSON.stringify(b64Rgb)}, ${width | 0}, ${height | 0})`);
+  }
+
+  async updatePaperRgbBase64(b64Rgb, width, height) {
+    return this._eval(`window.updatePaperRgbBase64(${JSON.stringify(b64Rgb)}, ${width | 0}, ${height | 0})`);
+  }
+
+  async setRoomLightIntensity(level) {
+    return this._eval(`window.setRoomLightIntensity(${Number(level)})`);
+  }
+
+  async updateDynamicVisuals({ roomLightIntensity = null, ledStates = null } = {}) {
+    return this._eval(`window.updateDynamicVisuals(${JSON.stringify({ roomLightIntensity, ledStates })})`);
   }
 
   async render({ engine, frame, cameraSpec, width = 960, height = 540, hideIds = [] }) {

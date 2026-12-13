@@ -55,13 +55,18 @@ _KEY_TO_KEYSYM: dict[str, str] = {
 
 WORKPLACE_PRESETS: tuple[str, ...] = (
     "modern_office",
+    "office_1970s",
     "warehouse_dispatch",
+    "datacenter_noc",
     "trading_desk",
     "wet_lab_clinic",
-    "datacenter_noc",
     "factory_cnc_cell",
     "creative_studio",
     "social_coworking",
+    "piano_conservatory",
+    "written_exam_hall",
+    "electronics_workbench",
+    "everyday_manipulation",
 )
 
 
@@ -226,6 +231,8 @@ class EmbodiedComputerEnv(gym.Env):
         self.grounding_ok: bool = bool(init_res.get("grounding_ok", True))
         self.humans_count: int = int(init_res.get("humans_count", 0))
         self.acoustic_profile: str = str(init_res.get("acoustic_profile", "office"))
+        self.has_computer: bool = bool(init_res.get("has_computer", True))
+        self.furniture_spec: dict[str, Any] | None = init_res.get("furniture_spec")
         self._acoustics.room_profile = self.acoustic_profile
         if self._hi_acoustics is not None:
             self._hi_acoustics.room_profile = self.acoustic_profile
@@ -267,6 +274,19 @@ class EmbodiedComputerEnv(gym.Env):
     def get_key_positions(self) -> dict[str, Any]:
         """Return world 3D centers & per-key dust/stiffness/friction metadata from CommandAGI SimEngine."""
         return self._sim.get_keys()
+
+    def get_paper_rgb(self, page_index: int | None = None) -> np.ndarray | None:
+        """Return raw HxWx3 uint8 RGB pixels of the physical exam notebook page (when available)."""
+        payload: dict[str, Any] = {"cmd": "get_paper_rgb"}
+        if page_index is not None:
+            payload["page_index"] = int(page_index)
+        res = self._sim.call(payload)
+        b64 = res.get("rgb_b64")
+        w = int(res.get("width", 0))
+        h = int(res.get("height", 0))
+        if not b64 or w <= 0 or h <= 0:
+            return None
+        return decode_rgb_b64(b64, w, h)
 
     def _apply_peripheral_events(self, events: list[dict[str, Any]], sim_time: float = 0.0) -> None:
         for ev in events:
@@ -356,13 +376,15 @@ class EmbodiedComputerEnv(gym.Env):
         if self._hi_acoustics is not None:
             self._hi_acoustics.reset(seed=self.seed_val + 999)
 
-        self._sim.reset(seed=self.seed_val)
-        # Render initial frame WITH the live OS desktop projected onto the 3D monitor
+        reset_res = self._sim.reset(seed=self.seed_val)
+        self.has_computer = bool(reset_res.get("has_computer", self.has_computer))
+        self.furniture_spec = reset_res.get("furniture_spec", self.furniture_spec)
+        # Render initial frame WITH the live OS desktop projected onto the 3D monitor (when computer is present)
         res = self._sim.step(
             action=[0.0] * self.n_joints,
             action_mode="joint_delta",
             delta_scale=0.0,
-            screen_rgb=self._last_screen,
+            screen_rgb=self._last_screen if self.has_computer else None,
             render_cameras=[self.camera],
             include_depth=True,
         )
@@ -387,7 +409,7 @@ class EmbodiedComputerEnv(gym.Env):
         res = self._sim.step(
             action=act.tolist(),
             action_mode=self.action_mode,
-            screen_rgb=self._last_screen,
+            screen_rgb=self._last_screen if self.has_computer else None,
             render_cameras=[self.camera],
             include_depth=True,
         )
@@ -407,7 +429,7 @@ class EmbodiedComputerEnv(gym.Env):
             ik_side=side,
             ik_max_step=max_step_rad,
             ik_use_waist=use_waist,
-            screen_rgb=self._last_screen,
+            screen_rgb=self._last_screen if self.has_computer else None,
             render_cameras=[] if skip_render else [self.camera],
             skip_render=skip_render,
             include_depth=not skip_render,
@@ -466,6 +488,10 @@ class EmbodiedComputerEnv(gym.Env):
             "grounding_ok": bool(res.get("grounding_ok", self.grounding_ok)),
             "env_preset": str(res.get("env_preset", self.env_preset)),
             "acoustic_profile": str(res.get("acoustic_profile", self.acoustic_profile)),
+            "has_computer": bool(res.get("has_computer", self.has_computer)),
+            "furniture_spec": res.get("furniture_spec", self.furniture_spec),
+            "domain_telemetry": res.get("domain_telemetry"),
+            "causality_report": res.get("causality_report") or {"ok": True, "violations": []},
             "humans_count": int(res.get("humans_count", self.humans_count)),
             "self_collision_count": int(res.get("self_collision_count", 0)),
             "fat_finger_events": int(res.get("fat_finger_events", 0)),

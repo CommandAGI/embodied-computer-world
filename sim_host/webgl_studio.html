@@ -297,7 +297,70 @@ const oakDeskTex = makeWoodTexture('#a37b52', '#5b3d22', false);
 oakDeskTex.repeat.set(2, 1);
 const oakFloorTex = makeWoodTexture('#8a6846', '#4a331d', true);
 oakFloorTex.repeat.set(6, 6);
+const lightOakFloorTex = makeWoodTexture('#b9976f', '#7a5d3b', true);
+lightOakFloorTex.repeat.set(6, 6);
+const mapleFloorTex = makeWoodTexture('#c7a574', '#8e6a3d', true);
+mapleFloorTex.repeat.set(6, 6);
 const fabricTex = makeFabricTexture();
+
+function makeCarpetTexture(baseHex = '#6c6848', weaveHex = '#524f36', accentHex = '#867e56') {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = baseHex;
+  ctx.fillRect(0, 0, 256, 256);
+  let s = 1974;
+  const rnd = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
+  for (let y = 0; y < 256; y += 4) {
+    for (let x = 0; x < 256; x += 4) {
+      ctx.fillStyle = ((x + y) % 8 === 0) ? weaveHex : accentHex;
+      ctx.globalAlpha = 0.16 + rnd() * 0.18;
+      ctx.fillRect(x, y, 3, 2);
+    }
+  }
+  ctx.globalAlpha = 1.0;
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+function makeHerringboneParquetTexture() {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 512;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#7b5533';
+  ctx.fillRect(0, 0, 512, 512);
+  const tones = ['#8a613b', '#7c5532', '#6f4b2b', '#936840', '#75502e'];
+  const bw = 64, bh = 16;
+  for (let row = -2; row < 36; row++) {
+    for (let col = -2; col < 10; col++) {
+      const idx = Math.abs(row * 7 + col * 13) % tones.length;
+      const x = col * bw + (row % 2 === 0 ? 0 : bw / 2);
+      const y = row * bh;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate((row + col) % 2 === 0 ? Math.PI / 4 : -Math.PI / 4);
+      ctx.fillStyle = tones[idx];
+      ctx.fillRect(-bw * 0.5, -bh * 0.5, bw - 2, bh - 1.5);
+      ctx.strokeStyle = 'rgba(42,26,14,0.34)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(-bw * 0.5, -bh * 0.5, bw - 2, bh - 1.5);
+      ctx.restore();
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+const carpet70sTex = makeCarpetTexture('#6f6a49', '#534f35', '#8b835b');
+carpet70sTex.repeat.set(8, 8);
+const parquetFloorTex = makeHerringboneParquetTexture();
+parquetFloorTex.repeat.set(5, 5);
 
 const objectsById = new Map();
 const skinnedEntries = [];
@@ -305,9 +368,22 @@ let screenMesh = null;
 let screenTex = null;
 let screenCanvas = null;
 let screenCtx = null;
+let paperMesh = null;
+let paperTex = null;
+let paperCanvas = null;
+let paperCtx = null;
+let dynamicLedMeshes = [];
 let dustInstanced = null;
 let cableLine = null;
 let cableAnchor = [0.25, 0.70, 0.746];
+let hasComputerScene = true;
+let baseLighting = {
+  bg: 0x1b1f27,
+  key: 1.95,
+  hemi: 0.72,
+  fill: 0.72,
+  rim: 0.42,
+};
 const dustDummy = new THREE.Object3D();
 
 function makeGeometryFromTriangles(positionsMm, normals) {
@@ -404,16 +480,66 @@ function makeFootShadowTex() {
 
 const concreteFloorTex = makeTileFloorTexture('#76797c', 'rgba(35,38,42,0.45)', 0.08, false);
 concreteFloorTex.repeat.set(3, 3);
+const esdConcreteFloorTex = makeTileFloorTexture('#686d74', 'rgba(42,46,52,0.42)', 0.05, false);
+esdConcreteFloorTex.repeat.set(4, 4);
 const dcFloorTex = makeTileFloorTexture('#4b525e', 'rgba(18,22,30,0.72)', 0.05, true);
 dcFloorTex.repeat.set(4, 4);
 const labFloorTex = makeTileFloorTexture('#cbd6df', 'rgba(130,148,162,0.42)', 0.025, false);
 labFloorTex.repeat.set(4, 4);
 const footShadowTex = makeFootShadowTex();
 
+const THEME_LIGHTING = {
+  modern_office: { bg: 0x1b1f27, keyCol: 0xfff5e4, key: 1.95, hemiSky: 0xf6f8ff, hemiGnd: 0x5c4a38, hemi: 0.72, fillCol: 0xcbe0ff, fill: 0.72, rimCol: 0xffe7c8, rim: 0.42 },
+  office_1970s: { bg: 0x262018, keyCol: 0xffdfb0, key: 2.05, hemiSky: 0xfff0d4, hemiGnd: 0x5d4c32, hemi: 0.74, fillCol: 0xffd7a4, fill: 0.62, rimCol: 0xffcc88, rim: 0.45 },
+  warehouse: { bg: 0x1d2128, keyCol: 0xf4f7fc, key: 1.90, hemiSky: 0xeaf0f8, hemiGnd: 0x4c4f54, hemi: 0.72, fillCol: 0xc8daef, fill: 0.74, rimCol: 0xf0e4d0, rim: 0.40 },
+  datacenter: { bg: 0x101724, keyCol: 0xdcecff, key: 1.75, hemiSky: 0xc8e0ff, hemiGnd: 0x243044, hemi: 0.82, fillCol: 0x90c2ff, fill: 0.90, rimCol: 0x8ad4ff, rim: 0.48 },
+  trading: { bg: 0x161c28, keyCol: 0xeef3ff, key: 1.85, hemiSky: 0xdce6fa, hemiGnd: 0x343a48, hemi: 0.80, fillCol: 0xb6d0ff, fill: 0.85, rimCol: 0xffdfbc, rim: 0.44 },
+  wet_lab: { bg: 0xdce6ee, keyCol: 0xffffff, key: 2.05, hemiSky: 0xffffff, hemiGnd: 0x9aaab6, hemi: 0.88, fillCol: 0xe0f0ff, fill: 0.74, rimCol: 0xf4f8ff, rim: 0.46 },
+  factory: { bg: 0x1e2228, keyCol: 0xf8f6ee, key: 1.95, hemiSky: 0xe8eef4, hemiGnd: 0x4b4e52, hemi: 0.74, fillCol: 0xcbd8e8, fill: 0.72, rimCol: 0xffdfa8, rim: 0.42 },
+  creative_studio: { bg: 0x1d1a1a, keyCol: 0xffe9cc, key: 1.95, hemiSky: 0xfff0dc, hemiGnd: 0x4d3a2c, hemi: 0.70, fillCol: 0xd8c8ff, fill: 0.68, rimCol: 0xffcfa0, rim: 0.50 },
+  social_coworking: { bg: 0x24262b, keyCol: 0xfff8ec, key: 2.05, hemiSky: 0xfffaf2, hemiGnd: 0x725d46, hemi: 0.80, fillCol: 0xdcecff, fill: 0.76, rimCol: 0xffe8cc, rim: 0.44 },
+  piano_conservatory: { bg: 0x28211a, keyCol: 0xffecc8, key: 2.15, hemiSky: 0xfff6e5, hemiGnd: 0x6b4c30, hemi: 0.78, fillCol: 0xffebd0, fill: 0.72, rimCol: 0xffd79c, rim: 0.52 },
+  written_exam_hall: { bg: 0xd8dce0, keyCol: 0xfffaf2, key: 2.10, hemiSky: 0xffffff, hemiGnd: 0x8f7a5e, hemi: 0.86, fillCol: 0xe2eeff, fill: 0.78, rimCol: 0xfff0d8, rim: 0.42 },
+  electronics_workbench: { bg: 0x20242a, keyCol: 0xf8fbff, key: 2.10, hemiSky: 0xf0f6ff, hemiGnd: 0x4e545c, hemi: 0.78, fillCol: 0xd2e4ff, fill: 0.78, rimCol: 0xe6f0ff, rim: 0.46 },
+  everyday_manipulation: { bg: 0x26211c, keyCol: 0xfff0d8, key: 2.00, hemiSky: 0xfff5e4, hemiGnd: 0x644f3a, hemi: 0.76, fillCol: 0xf4e4cf, fill: 0.70, rimCol: 0xffe0bc, rim: 0.44 },
+};
+
+window.setRoomLightIntensity = (level) => {
+  const lv = Math.max(0, Math.min(1.5, Number(level)));
+  const scale = 0.16 + 0.84 * lv;
+  keyLight.intensity = baseLighting.key * scale;
+  hemi.intensity = baseLighting.hemi * (0.28 + 0.72 * lv);
+  fillLight.intensity = baseLighting.fill * scale;
+  rimLight.intensity = baseLighting.rim * scale;
+  const bgCol = new THREE.Color(baseLighting.bg);
+  bgCol.multiplyScalar(0.32 + 0.68 * Math.min(1.0, lv));
+  scene.background = bgCol;
+  if (scene.fog) scene.fog.color.copy(bgCol);
+  return true;
+};
+
 function makeMaterialForBody(spec) {
   const id = spec.id;
   const col = srgbColor(spec.color);
   if (id === 'floor') {
+    if (window.__envTheme === 'office_1970s') {
+      return new THREE.MeshStandardMaterial({ map: carpet70sTex, roughness: 0.92, metalness: 0.0 });
+    }
+    if (window.__envTheme === 'piano_conservatory') {
+      return new THREE.MeshStandardMaterial({ map: parquetFloorTex, roughness: 0.38, metalness: 0.06 });
+    }
+    if (window.__envTheme === 'written_exam_hall') {
+      return new THREE.MeshStandardMaterial({ map: mapleFloorTex, roughness: 0.48, metalness: 0.04 });
+    }
+    if (window.__envTheme === 'electronics_workbench') {
+      return new THREE.MeshStandardMaterial({ map: esdConcreteFloorTex, roughness: 0.76, metalness: 0.08 });
+    }
+    if (window.__envTheme === 'social_coworking') {
+      return new THREE.MeshStandardMaterial({ map: lightOakFloorTex, roughness: 0.54, metalness: 0.04 });
+    }
+    if (window.__envTheme === 'everyday_manipulation') {
+      return new THREE.MeshStandardMaterial({ map: oakFloorTex, roughness: 0.52, metalness: 0.04 });
+    }
     if (window.__envTheme === 'warehouse' || window.__envTheme === 'factory') {
       return new THREE.MeshStandardMaterial({ map: concreteFloorTex, roughness: 0.78, metalness: 0.06 });
     }
@@ -428,24 +554,7 @@ function makeMaterialForBody(spec) {
     }
     return new THREE.MeshStandardMaterial({ map: oakFloorTex, roughness: 0.58, metalness: 0.04 });
   }
-  if (id === 'desk') {
-    if (window.__envTheme === 'wet_lab' || window.__envTheme === 'datacenter' || window.__envTheme === 'warehouse' || window.__envTheme === 'factory') {
-      return new THREE.MeshStandardMaterial({ color: col, roughness: 0.36, metalness: 0.32 });
-    }
-    if (window.__envTheme === 'trading') {
-      return new THREE.MeshStandardMaterial({ map: oakDeskTex, color: 0x7c6252, roughness: 0.40, metalness: 0.08 });
-    }
-    return new THREE.MeshStandardMaterial({ map: oakDeskTex, roughness: 0.48, metalness: 0.05 });
-  }
-  if (id === 'mousepad') return new THREE.MeshStandardMaterial({ map: fabricTex, roughness: 0.88, metalness: 0.02 });
-  if (id === 'back-wall' || id === 'side-wall-r' || id === 'side-wall-l') return new THREE.MeshStandardMaterial({ color: col, roughness: 0.90, metalness: 0.0 });
-  if (id.startsWith('led-') || id.startsWith('beacon-')) {
-    return new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 1.5, roughness: 0.18, metalness: 0.08 });
-  }
-  if (id.startsWith('glass-') || id.includes('sash')) {
-    return new THREE.MeshStandardMaterial({ color: col, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.28 });
-  }
-  // Honor full multi-material B-rep CAD specs (`parametric-assets.js`: clearcoat, emissive, opacity, metalness, roughness)!
+  // ALWAYS honor explicit multi-material B-rep CAD specs (`part.material`) without overriding!
   if (spec.material) {
     const m = spec.material;
     const opts = {
@@ -466,6 +575,38 @@ function makeMaterialForBody(spec) {
       return new THREE.MeshPhysicalMaterial({ ...opts, clearcoat: m.clearcoat, clearcoatRoughness: 0.15 });
     }
     return new THREE.MeshStandardMaterial(opts);
+  }
+  if (id === 'desk' || id === 'desk-return' || id === 'desk-wing-r' || id === 'table-top' || id === 'exam-table') {
+    if (window.__envTheme === 'wet_lab' || window.__envTheme === 'datacenter' || window.__envTheme === 'warehouse' || window.__envTheme === 'factory') {
+      return new THREE.MeshStandardMaterial({ color: col, roughness: 0.36, metalness: 0.32 });
+    }
+    if (window.__envTheme === 'trading') {
+      return new THREE.MeshStandardMaterial({ map: oakDeskTex, color: 0x7c6252, roughness: 0.40, metalness: 0.08 });
+    }
+    if (window.__envTheme === 'written_exam_hall') {
+      return new THREE.MeshStandardMaterial({ map: mapleFloorTex, roughness: 0.42, metalness: 0.04 });
+    }
+    return new THREE.MeshStandardMaterial({ map: oakDeskTex, roughness: 0.48, metalness: 0.05 });
+  }
+  if (id === 'cart-deck' || id === 'bench-top' || id === 'esd-bench') {
+    if (window.__envTheme === 'electronics_workbench') {
+      return new THREE.MeshStandardMaterial({ map: oakDeskTex, color: col, roughness: 0.46, metalness: 0.06 });
+    }
+    return new THREE.MeshStandardMaterial({ color: col, roughness: 0.34, metalness: 0.56 });
+  }
+  if (id === 'piano-body') {
+    return new THREE.MeshPhysicalMaterial({ color: col, roughness: 0.14, metalness: 0.06, clearcoat: 0.90, clearcoatRoughness: 0.10 });
+  }
+  if (id === 'cabinet-body') {
+    return new THREE.MeshStandardMaterial({ map: oakDeskTex, color: col, roughness: 0.46, metalness: 0.04 });
+  }
+  if (id === 'mousepad') return new THREE.MeshStandardMaterial({ map: fabricTex, roughness: 0.88, metalness: 0.02 });
+  if (id === 'back-wall' || id === 'side-wall-r' || id === 'side-wall-l') return new THREE.MeshStandardMaterial({ color: col, roughness: 0.90, metalness: 0.0 });
+  if (id.startsWith('led-') || id.startsWith('beacon-')) {
+    return new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 1.5, roughness: 0.18, metalness: 0.08 });
+  }
+  if (id.startsWith('glass-') || id.includes('sash')) {
+    return new THREE.MeshStandardMaterial({ color: col, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.28 });
   }
   if (id === 'mon-base' || id === 'mon-neck') return new THREE.MeshStandardMaterial({ color: col, roughness: 0.26, metalness: 0.84 });
   if (id === 'kb-case' || id === 'pc-tower') return new THREE.MeshStandardMaterial({ color: col, roughness: 0.34, metalness: 0.62 });
@@ -488,32 +629,34 @@ window.initScene = (payload) => {
   skinnedEntries.length = 0;
   if (dustInstanced) { scene.remove(dustInstanced); dustInstanced = null; }
   if (cableLine) { scene.remove(cableLine); cableLine = null; }
+  if (paperMesh) { scene.remove(paperMesh); paperMesh.geometry.dispose(); paperMesh = null; }
+  if (paperTex) { paperTex.dispose(); paperTex = null; }
+  paperCanvas = null; paperCtx = null;
+  screenMesh = null; screenTex = null; screenCanvas = null; screenCtx = null;
+  for (const lm of dynamicLedMeshes) {
+    scene.remove(lm);
+    lm.geometry.dispose();
+    lm.material.dispose();
+  }
+  dynamicLedMeshes = [];
 
   window.__envTheme = payload.envTheme || 'modern_office';
-  // Adjust background/lighting tint subtly for dark datacenter / warm studio / bright lab
-  if (window.__envTheme === 'datacenter') {
-    scene.background = new THREE.Color(0x101724);
-    scene.fog = new THREE.Fog(0x101724, 6.0, 15.0);
-    hemi.intensity = 0.82;
-    fillLight.intensity = 0.90;
-  } else if (window.__envTheme === 'trading') {
-    scene.background = new THREE.Color(0x161c28);
-    scene.fog = new THREE.Fog(0x161c28, 6.0, 15.0);
-    hemi.intensity = 0.80;
-    fillLight.intensity = 0.85;
-  } else if (window.__envTheme === 'wet_lab') {
-    scene.background = new THREE.Color(0xdce6ee);
-    scene.fog = new THREE.Fog(0xdce6ee, 6.5, 16.0);
-    hemi.intensity = 0.88;
-    fillLight.intensity = 0.70;
-  } else {
-    scene.background = new THREE.Color(0x1b1f27);
-    scene.fog = new THREE.Fog(0x1b1f27, 6.0, 15.0);
-    hemi.intensity = 0.72;
-    fillLight.intensity = 0.72;
-  }
+  hasComputerScene = payload.hasComputer !== false;
+  const lt = THEME_LIGHTING[window.__envTheme] || THEME_LIGHTING.modern_office;
+  baseLighting = { bg: lt.bg, key: lt.key, hemi: lt.hemi, fill: lt.fill, rim: lt.rim };
+  scene.background = new THREE.Color(lt.bg);
+  scene.fog = new THREE.Fog(lt.bg, 6.0, 15.5);
+  keyLight.color.setHex(lt.keyCol);
+  keyLight.intensity = lt.key;
+  hemi.color.setHex(lt.hemiSky);
+  hemi.groundColor.setHex(lt.hemiGnd);
+  hemi.intensity = lt.hemi;
+  fillLight.color.setHex(lt.fillCol);
+  fillLight.intensity = lt.fill;
+  rimLight.color.setHex(lt.rimCol);
+  rimLight.intensity = lt.rim;
 
-  cableAnchor = payload.cableAnchor || [0.25, 0.70, 0.746];
+  cableAnchor = hasComputerScene ? (payload.cableAnchor || [0.25, 0.70, 0.746]) : null;
   const keyMeta = payload.keyMeta || {};
 
   for (const item of payload.items) {
@@ -586,7 +729,7 @@ window.initScene = (payload) => {
     }
 
     // Attach crisp live OS monitor screen quad directly as child of `monitor` body (wobbles with monitor!)
-    if (item.id === 'monitor' && payload.monitorScreen) {
+    if (hasComputerScene && item.id === 'monitor' && payload.monitorScreen) {
       const ms = payload.monitorScreen;
       screenCanvas = document.createElement('canvas');
       screenCanvas.width = 1024;
@@ -595,19 +738,26 @@ window.initScene = (payload) => {
       screenTex = new THREE.CanvasTexture(screenCanvas);
       screenTex.colorSpace = THREE.SRGBColorSpace;
       screenTex.anisotropy = 8;
-      const scrGeom = new THREE.PlaneGeometry(ms.width, ms.height);
+      const isCrt = ms.style === 'crt_1970s';
+      const quadW = isCrt ? Math.max(0.18, ms.width - 0.034) : ms.width;
+      const quadH = isCrt ? Math.max(0.14, ms.height - 0.040) : ms.height;
+      const scrGeom = new THREE.PlaneGeometry(quadW, quadH);
       // PlaneGeometry lies in XY facing +Z; rotate +90 deg X so it lies in XZ facing -Y (toward the robot!)
       scrGeom.rotateX(Math.PI / 2);
       const scrMat = new THREE.MeshStandardMaterial({
         map: screenTex,
         emissiveMap: screenTex,
         emissive: new THREE.Color(0xffffff),
-        emissiveIntensity: 0.55,
+        emissiveIntensity: isCrt ? 0.68 : 0.55,
         roughness: 0.16,
         metalness: 0.08,
       });
       screenMesh = new THREE.Mesh(scrGeom, scrMat);
-      screenMesh.position.set(0, -(ms.depth / 2 + 0.0012), 0);
+      screenMesh.position.set(
+        0,
+        isCrt ? -(ms.depth / 2) + 0.020 : -(ms.depth / 2 + 0.0012),
+        isCrt ? 0.008 : 0
+      );
       group.add(screenMesh);
     }
 
@@ -615,14 +765,71 @@ window.initScene = (payload) => {
     objectsById.set(item.id, group);
   }
 
-  // Instanced organic granular micro-dust particles + desk USB cable grommet ring
-  const grommet = new THREE.Mesh(
-    new THREE.RingGeometry(0.005, 0.015, 24),
-    new THREE.MeshStandardMaterial({ color: 0x1e2026, roughness: 0.55, metalness: 0.35 })
-  );
-  grommet.position.set(cableAnchor[0], cableAnchor[1], cableAnchor[2] + 0.0004);
-  scene.add(grommet);
-  objectsById.set('__grommet', grommet);
+  // Instanced organic granular micro-dust particles + desk USB cable grommet ring (computer presets only!)
+  if (hasComputerScene && cableAnchor) {
+    const grommet = new THREE.Mesh(
+      new THREE.RingGeometry(0.005, 0.015, 24),
+      new THREE.MeshStandardMaterial({ color: 0x1e2026, roughness: 0.55, metalness: 0.35 })
+    );
+    grommet.position.set(cableAnchor[0], cableAnchor[1], cableAnchor[2] + 0.0004);
+    scene.add(grommet);
+    objectsById.set('__grommet', grommet);
+  }
+
+  // Live physical paper texture plane for `written_exam_hall` (`SurfaceWritingEngine` raster!)
+  if (payload.paperSheet) {
+    const ps = payload.paperSheet;
+    paperCanvas = document.createElement('canvas');
+    paperCanvas.width = 280;
+    paperCanvas.height = 370;
+    paperCtx = paperCanvas.getContext('2d');
+    paperCtx.fillStyle = '#faf6ec';
+    paperCtx.fillRect(0, 0, paperCanvas.width, paperCanvas.height);
+    paperCtx.strokeStyle = 'rgba(130, 165, 210, 0.35)';
+    paperCtx.lineWidth = 1;
+    for (let y = 28; y < paperCanvas.height; y += 16) {
+      paperCtx.beginPath();
+      paperCtx.moveTo(10, y);
+      paperCtx.lineTo(paperCanvas.width - 10, y);
+      paperCtx.stroke();
+    }
+    paperTex = new THREE.CanvasTexture(paperCanvas);
+    paperTex.colorSpace = THREE.SRGBColorSpace;
+    paperTex.anisotropy = 8;
+    const pGeom = new THREE.PlaneGeometry(ps.widthM || 0.185, ps.heightM || 0.245);
+    const pMat = new THREE.MeshStandardMaterial({
+      map: paperTex,
+      roughness: 0.88,
+      metalness: 0.0,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+    });
+    paperMesh = new THREE.Mesh(pGeom, pMat);
+    paperMesh.position.set(ps.centerX || 0, ps.centerY || 0.38, (ps.surfaceZ ?? 0.752) + 0.0005);
+    paperMesh.receiveShadow = true;
+    scene.add(paperMesh);
+  }
+
+  // Dynamic circuit-coupled breadboard LED bulbs for `electronics_workbench`!
+  if (Array.isArray(payload.ledPositions) && payload.ledPositions.length) {
+    const ledColors = [0xff2a20, 0x24e050, 0xffb81c];
+    for (let i = 0; i < payload.ledPositions.length; i++) {
+      const lp = payload.ledPositions[i];
+      const baseHex = ledColors[i % ledColors.length];
+      const lGeom = new THREE.SphereGeometry(0.0034, 16, 12);
+      const lMat = new THREE.MeshStandardMaterial({
+        color: baseHex,
+        emissive: new THREE.Color(baseHex),
+        emissiveIntensity: 0.08,
+        roughness: 0.20,
+        metalness: 0.08,
+      });
+      const lm = new THREE.Mesh(lGeom, lMat);
+      lm.position.set(lp[0], lp[1], lp[2] + 0.003);
+      scene.add(lm);
+      dynamicLedMeshes.push(lm);
+    }
+  }
 
   const maxDust = payload.maxDust || 160;
   const dGeom = new THREE.IcosahedronGeometry(0.00085, 0);
@@ -697,14 +904,20 @@ window.updateScreenBase64 = (b64Png) => new Promise((resolve) => {
   img.src = 'data:image/png;base64,' + b64Png;
 });
 
-window.updateScreenRgbBase64 = (b64Rgb, w, h) => {
-  if (!screenCtx || !screenTex || !b64Rgb) return false;
+let _tmpUploadCanvas = null;
+let _tmpUploadCtx = null;
+function uploadRgbScaledToCanvas(targetCanvas, targetCtx, targetTex, b64Rgb, w, h) {
+  if (!targetCanvas || !targetCtx || !targetTex || !b64Rgb) return false;
   const bin = atob(b64Rgb);
-  if (screenCanvas.width !== w || screenCanvas.height !== h) {
-    screenCanvas.width = w;
-    screenCanvas.height = h;
+  if (!_tmpUploadCanvas) {
+    _tmpUploadCanvas = document.createElement('canvas');
+    _tmpUploadCtx = _tmpUploadCanvas.getContext('2d');
   }
-  const imgData = screenCtx.createImageData(w, h);
+  if (_tmpUploadCanvas.width !== w || _tmpUploadCanvas.height !== h) {
+    _tmpUploadCanvas.width = w;
+    _tmpUploadCanvas.height = h;
+  }
+  const imgData = _tmpUploadCtx.createImageData(w, h);
   const dst = imgData.data;
   const n = w * h;
   for (let i = 0, j = 0, k = 0; i < n; i++, j += 3, k += 4) {
@@ -713,8 +926,35 @@ window.updateScreenRgbBase64 = (b64Rgb, w, h) => {
     dst[k + 2] = bin.charCodeAt(j + 2);
     dst[k + 3] = 255;
   }
-  screenCtx.putImageData(imgData, 0, 0);
-  screenTex.needsUpdate = true;
+  _tmpUploadCtx.putImageData(imgData, 0, 0);
+  targetCtx.imageSmoothingEnabled = true;
+  targetCtx.clearRect(0, 0, targetCanvas.width, targetCanvas.height);
+  targetCtx.drawImage(_tmpUploadCanvas, 0, 0, targetCanvas.width, targetCanvas.height);
+  targetTex.needsUpdate = true;
+  return true;
+}
+
+window.updateScreenRgbBase64 = (b64Rgb, w, h) =>
+  uploadRgbScaledToCanvas(screenCanvas, screenCtx, screenTex, b64Rgb, w, h);
+
+window.updatePaperRgbBase64 = (b64Rgb, w, h) =>
+  uploadRgbScaledToCanvas(paperCanvas, paperCtx, paperTex, b64Rgb, w, h);
+
+window.updateDynamicVisuals = ({ roomLightIntensity = null, ledStates = null } = {}) => {
+  if (roomLightIntensity !== null && roomLightIntensity !== undefined) {
+    window.setRoomLightIntensity(roomLightIntensity);
+  }
+  if (Array.isArray(ledStates) && dynamicLedMeshes.length) {
+    for (let i = 0; i < dynamicLedMeshes.length; i++) {
+      const lm = dynamicLedMeshes[i];
+      const st = ledStates[i] || ledStates[0];
+      if (!st) continue;
+      const currentMa = Math.max(0, Number(st.currentMa ?? 0));
+      const lit = Boolean(st.lit) || currentMa >= 0.5;
+      const brightness = lit ? Math.min(3.0, 0.9 + (currentMa / 15.0) * 1.8) : 0.04;
+      lm.material.emissiveIntensity = brightness;
+    }
+  }
   return true;
 };
 
@@ -805,8 +1045,8 @@ window.renderFrame = ({ poses, dust, cameraSpec, width, height, hideIds = [] }) 
     }
   }
 
-  // Update curved braided USB mouse cable
-  const mp = poses.mouse;
+  // Update curved braided USB mouse cable (computer presets only!)
+  const mp = hasComputerScene && cableAnchor ? poses.mouse : null;
   if (mp) {
     const q = new THREE.Quaternion(mp.q[0], mp.q[1], mp.q[2], mp.q[3]);
     const nose = new THREE.Vector3(0, 0.056, -0.008).applyQuaternion(q).add(new THREE.Vector3(mp.p[0], mp.p[1], mp.p[2]));

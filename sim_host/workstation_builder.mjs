@@ -311,14 +311,14 @@ function buildHumanoidOrDualArm(spec, { baseStyle = 'biped', standX = 0.0, stand
  * 2. QUADRUPED WITH DORSAL MANIPULATOR ARM (Boston Dynamics Spot, Unitree Go2/B2, ANYmal, ...)
  * Stands on 4 real legs on the floor facing the desk, with a dorsal 6-DoF articulated arm reaching over the keyboard!
  */
-function buildQuadrupedWithArm(spec) {
+function buildQuadrupedWithArm(spec, { standY = -0.14 } = {}) {
   const pal = robotPalette(spec);
   const bodies = [];
   const constraints = [];
   const actuatedJoints = [];
   const addMultiJoint = makeMultiJointAdder(constraints, actuatedJoints);
 
-  const bx = 0.0, by = -0.14, bz = 0.62;
+  const bx = 0.0, by = standY, bz = 0.62;
   // 4 standing quadruped legs grounded flush at z = 0 + torso + stereo front head + connected dorsal camera mast!
   for (const [tag, lx, ly] of [['fl', -0.14, 0.22], ['fr', 0.14, 0.22], ['bl', -0.14, -0.22], ['br', 0.14, -0.22]]) {
     bodies.push(
@@ -388,14 +388,14 @@ function buildQuadrupedWithArm(spec) {
  * 3. ARTICULATED SERIAL ARMS & MULTI-FINGER DEXTEROUS HANDS (Franka Panda, UR5e, xArm7, Shadow Hand, Allegro, ...)
  * Never a cheating gantry: mounted on a real desk-edge pedestal with native CommandAGI multi-axis `dofs`!
  */
-function buildArticulatedArmOrHand(spec, { isDexterousHand = false } = {}) {
+function buildArticulatedArmOrHand(spec, { isDexterousHand = false, standY = 0.06 } = {}) {
   const pal = robotPalette(spec);
   const bodies = [];
   const constraints = [];
   const actuatedJoints = [];
   const addMultiJoint = makeMultiJointAdder(constraints, actuatedJoints);
 
-  const bx = 0.22, by = 0.06, bz = DESK.topZ;
+  const bx = 0.22, by = standY, bz = DESK.topZ;
   const L1 = 0.24, L2 = 0.24, L3 = 0.085;
 
   bodies.push(
@@ -473,31 +473,100 @@ function buildArticulatedArmOrHand(spec, { isDexterousHand = false } = {}) {
 }
 
 /**
+ * Derive dynamic monitor screen dimensions (`width`, `height`, `depth`, `style`) from a workplace bundle.
+ * Returns `null` for non-computer environments (`hasComputer === false`).
+ */
+export function deriveMonitorSpec(ws) {
+  if (!ws || ws.hasComputer === false) return null;
+  if (ws.monitorSpec) return ws.monitorSpec;
+  const monBody = (ws.bodies || []).find(b => b.id === 'monitor');
+  const comp = ws.interactiveSpec?.computer;
+  if (!monBody && !comp) return null;
+  const width = comp?.monitorSize?.[0] ?? (monBody?.shape?.hx ? Math.max(0.1, monBody.shape.hx * 2 - 0.02) : MONITOR.screenWidth);
+  const height = comp?.monitorSize?.[1] ?? (monBody?.shape?.hz ? Math.max(0.1, monBody.shape.hz * 2 - 0.02) : MONITOR.screenHeight);
+  const depth = monBody?.shape?.hy ? monBody.shape.hy * 2 : MONITOR.depth;
+  const style = comp?.monitorStyle ?? 'studio';
+  return { width, height, depth, style };
+}
+
+/**
+ * Build guarded robot-hand contact sensors that ONLY reference body IDs present in `wsBodies`,
+ * supporting both computer workstations and non-computer embodied worlds (piano, exam, electronics, cabinet).
+ */
+export function buildGuardedHandContacts(wsBodies, handBodies, keyBodyIds = []) {
+  if (!handBodies?.length) return [];
+  const bodyIdSet = new Set((wsBodies || []).map(b => b.id));
+  const filterExisting = ids => ids.filter(id => bodyIdSet.has(id));
+  const out = [];
+
+  const validKeys = filterExisting(keyBodyIds);
+  if (validKeys.length) {
+    out.push({ id: 'hand-keys', a: handBodies, b: validKeys, friction: 0.85, restitution: 0.06, report: ['count', 'normal', 'slip', 'point'] });
+  }
+  const deskBodies = filterExisting(['desk', 'mousepad']);
+  if (deskBodies.length) {
+    out.push({ id: 'hand-desk', a: handBodies, b: deskBodies, friction: 0.65, restitution: 0.12, report: ['count', 'normal', 'slip', 'point'] });
+  }
+  if (bodyIdSet.has('kb-case')) {
+    out.push({ id: 'hand-kbcase', a: handBodies, b: ['kb-case'], friction: 0.70, restitution: 0.14, report: ['count', 'normal', 'slip', 'point'] });
+  }
+  const mouseBodies = filterExisting(['mouse', 'mouse-lmb', 'mouse-rmb']);
+  if (mouseBodies.length) {
+    out.push({ id: 'hand-mouse', a: handBodies, b: mouseBodies, friction: 0.88, restitution: 0.08, report: ['count', 'normal', 'slip', 'point'] });
+  }
+
+  // Non-computer embodied world contact sensors (piano, exam notebook/tools, breadboard/workbench, cabinet/switch)
+  const pianoKeyIds = (wsBodies || []).map(b => b.id).filter(id => id.startsWith('pkey-'));
+  if (pianoKeyIds.length) {
+    out.push({ id: 'hand-piano-keys', a: handBodies, b: pianoKeyIds, friction: 0.55, restitution: 0.06, report: ['count', 'normal', 'slip', 'point'] });
+  }
+  if (bodyIdSet.has('piano-body')) {
+    out.push({ id: 'hand-piano-body', a: handBodies, b: ['piano-body'], friction: 0.60, restitution: 0.10, report: ['count', 'normal', 'slip', 'point'] });
+  }
+  const examTargets = filterExisting(['exam-notebook', 'exam-table', 'hex-pencil', 'rubber-eraser']);
+  if (examTargets.length) {
+    out.push({ id: 'hand-exam-notebook', a: handBodies, b: examTargets, friction: 0.68, restitution: 0.08, report: ['count', 'normal', 'slip', 'point'] });
+  }
+  const elecTargets = filterExisting(['breadboard-circuit', 'bb-tact-switch', 'phillips-screwdriver', 'esd-bench', 'esd-mat']);
+  if (elecTargets.length) {
+    out.push({ id: 'hand-breadboard', a: handBodies, b: elecTargets, friction: 0.72, restitution: 0.08, report: ['count', 'normal', 'slip', 'point'] });
+  }
+  const cabTargets = filterExisting(['cabinet-body', 'cabinet-door', 'cabinet-drawer', 'light-switch-toggle']);
+  if (cabTargets.length) {
+    out.push({ id: 'hand-cabinet', a: handBodies, b: cabTargets, friction: 0.65, restitution: 0.08, report: ['count', 'normal', 'slip', 'point'] });
+  }
+
+  return out;
+}
+
+/**
  * Route ANY of the 591 CommandAGI Assets Library robots to its faithful physical morphology.
  */
-function buildCatalogRobot(spec) {
+function buildCatalogRobot(spec, { envPreset = 'modern_office' } = {}) {
   const slug = String(spec?.slug || 'unitree-g1').toLowerCase();
   const category = String(spec?.category || 'humanoid').toLowerCase();
+  const wideReachPreset = envPreset === 'piano_conservatory' || envPreset === 'everyday_manipulation';
+  const standY = wideReachPreset ? -0.16 : -0.105;
 
   if (category === 'quadruped' || slug.includes('spot') || slug.includes('anymal') || slug.includes('go2')) {
-    return buildQuadrupedWithArm(spec);
+    return buildQuadrupedWithArm(spec, { standY: wideReachPreset ? -0.20 : -0.14 });
   }
   if (slug.includes('centaur') || category === 'mobile_manipulator') {
-    return buildHumanoidOrDualArm(spec, { baseStyle: 'wheeled' });
+    return buildHumanoidOrDualArm(spec, { baseStyle: 'wheeled', standY });
   }
   if (slug.includes('deskassistant') || slug.includes('reachy') || category === 'dual_arm') {
-    return buildHumanoidOrDualArm(spec, { baseStyle: 'pedestal', standY: -0.09 });
+    return buildHumanoidOrDualArm(spec, { baseStyle: 'pedestal', standY: wideReachPreset ? -0.16 : -0.09 });
   }
   if (category === 'humanoid') {
-    return buildHumanoidOrDualArm(spec, { baseStyle: 'biped' });
+    return buildHumanoidOrDualArm(spec, { baseStyle: 'biped', standY });
   }
   if (slug.includes('franka') || slug.includes('panda') || slug.includes('ur5') || slug.includes('xarm') || category === 'arm') {
-    return buildArticulatedArmOrHand(spec, { isDexterousHand: false });
+    return buildArticulatedArmOrHand(spec, { isDexterousHand: false, standY: wideReachPreset ? 0.0 : 0.06 });
   }
   if (category === 'dexterous_hand' || category === 'gripper' || slug.includes('hand')) {
-    return buildArticulatedArmOrHand(spec, { isDexterousHand: true });
+    return buildArticulatedArmOrHand(spec, { isDexterousHand: true, standY: wideReachPreset ? 0.0 : 0.06 });
   }
-  return buildArticulatedArmOrHand(spec, { isDexterousHand: false });
+  return buildArticulatedArmOrHand(spec, { isDexterousHand: false, standY: wideReachPreset ? 0.0 : 0.06 });
 }
 
 /**
@@ -527,7 +596,7 @@ export function buildWorkstationScene({
     throw Error(`Workstation grounding violation: ${JSON.stringify(grounding.violations)}`);
   }
 
-  const robot = buildCatalogRobot(robotSpec);
+  const robot = buildCatalogRobot(robotSpec, { envPreset });
   const keys = ws.keys;
   const keyBodyIds = keys.map(k => k.bodyId);
   const allRobotBodyIds = robot.bodies.map(b => b.id);
@@ -536,10 +605,7 @@ export function buildWorkstationScene({
   const constraints = [...ws.constraints, ...robot.constraints];
   const contacts = [
     ...ws.contacts,
-    { id: 'hand-keys', a: robot.handBodies, b: keyBodyIds, friction: 0.85, restitution: 0.06, report: ['count', 'normal', 'slip', 'point'] },
-    { id: 'hand-desk', a: robot.handBodies, b: ['desk', 'mousepad'], friction: 0.65, restitution: 0.12, report: ['count', 'normal', 'slip', 'point'] },
-    { id: 'hand-kbcase', a: robot.handBodies, b: ['kb-case'], friction: 0.70, restitution: 0.14, report: ['count', 'normal', 'slip', 'point'] },
-    { id: 'hand-mouse', a: robot.handBodies, b: ['mouse', 'mouse-lmb', 'mouse-rmb'], friction: 0.88, restitution: 0.08, report: ['count', 'normal', 'slip', 'point'] },
+    ...buildGuardedHandContacts(ws.bodies, robot.handBodies, keyBodyIds),
   ];
   // HONEST SELF-COLLISION: only disable collisions between directly-jointed adjacent parent-child links!
   // All non-adjacent robot links (e.g. forearm vs torso, left hand vs right hand) collide physically in Rapier.
@@ -568,7 +634,7 @@ export function buildWorkstationScene({
     contacts.push({ id: 'robot-self-collision', a: robot.handBodies, b: nonAdjTorso, friction: 0.5, restitution: 0.08, report: ['count', 'normal'] });
   }
 
-  const particles = ws.particles.map(p => ({
+  const particles = (ws.particles || []).map(p => ({
     ...p,
     collide: [...(p.collide ?? []), ...robot.handBodies],
   }));
@@ -595,6 +661,11 @@ export function buildWorkstationScene({
     humans: ws.humans ?? [],
     humanPolicies: ws.humanPolicies ?? [],
     workplaceMeta: ws.meta ?? { preset: envPreset, theme: 'modern_office' },
+    hasComputer: ws.hasComputer !== false,
+    interactiveSpec: ws.interactiveSpec ?? {},
+    furnitureSpec: ws.furnitureSpec ?? null,
+    cameraPresets: ws.cameraPresets ?? null,
+    monitorSpec: deriveMonitorSpec(ws),
     meta: {
       desk: DESK,
       keyboard: KEYBOARD,
