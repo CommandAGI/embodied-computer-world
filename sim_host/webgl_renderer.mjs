@@ -6,13 +6,14 @@
  * `SimEngine` rigid-body & real `model.glb` (`nodeLooks`) transforms + live Debian Linux X11 desktop!
  */
 
+import { roomAssets } from './polyhaven.mjs';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { shapeMesh, robotLook } from '../core/packages/domain/world/sim-mesh.js';
+import { shapeMesh } from '../core/packages/domain/world/sim-mesh.js';
 import { forward, quatOf } from '../core/packages/domain/world/sim-robots.js';
 import { bodyPose } from '../core/packages/domain/world/sim.js';
 import { OFFICE_MONITOR, OFFICE_MOUSE } from '../core/packages/domain/world/office-workstation.js';
@@ -35,7 +36,8 @@ export function findChromeBinary() {
 }
 
 export class WebGLStudioRenderer {
-  constructor() {
+  constructor(download=false) {
+    this.download=download;
     this.server = null;
     this.chrome = null;
     this.ws = null;
@@ -46,6 +48,15 @@ export class WebGLStudioRenderer {
   }
 
   async start() {
+    try {
+      await this._start();
+    } catch (err) {
+      await this.close();
+      throw err;
+    }
+  }
+
+  async _start() {
     const chromePath = findChromeBinary();
     if (!chromePath) throw Error('Chrome not found for WebGLStudioRenderer');
 
@@ -54,7 +65,8 @@ export class WebGLStudioRenderer {
       const cleanUrl = (req.url || '/').split('?')[0];
       const rel = cleanUrl === '/' ? 'sim_host/webgl_studio.html' : cleanUrl.replace(/^\/+/, '');
       const filePath = path.resolve(REPO_ROOT, rel);
-      if (!filePath.startsWith(REPO_ROOT) || !fs.existsSync(filePath)) {
+      if (!(filePath.startsWith(path.join(REPO_ROOT,'node_modules/three/')) ||
+            filePath===path.join(HERE,'webgl_studio.html')) || !fs.existsSync(filePath) || !fs.statSync(filePath).isFile()) {
         res.writeHead(404);
         res.end('not found');
         return;
@@ -64,7 +76,10 @@ export class WebGLStudioRenderer {
       res.writeHead(200, { 'Content-Type': mime });
       fs.createReadStream(filePath).pipe(res);
     });
-    await new Promise(resolve => this.server.listen(0, '127.0.0.1', resolve));
+    await new Promise((resolve,reject) => {
+      this.server.once('error',reject);
+      this.server.listen(0,'127.0.0.1',resolve);
+    });
     this.port = this.server.address().port;
 
     this.profile = fs.mkdtempSync(path.join(os.tmpdir(), 'ecw-webgl-'));
@@ -86,20 +101,26 @@ export class WebGLStudioRenderer {
     );
 
     let devPort = null;
+    let launchError = null;
+    this.chrome.once('error', err => { launchError = err; });
     for (let i = 0; i < 150 && !devPort; i++) {
+      if (launchError) throw launchError;
+      if (this.chrome.exitCode !== null || this.chrome.signalCode)
+        throw Error(`Chrome exited before opening DevTools (${this.chrome.signalCode ?? this.chrome.exitCode})`);
       const f = path.join(this.profile, 'DevToolsActivePort');
       if (fs.existsSync(f)) devPort = fs.readFileSync(f, 'utf8').split('\n')[0].trim();
       else await new Promise(r => setTimeout(r, 100));
     }
     if (!devPort) throw Error('Headless Chrome did not open DevTools port');
 
-    const targets = await (await fetch(`http://127.0.0.1:${devPort}/json`)).json();
+    const targets = await (await fetch(`http://127.0.0.1:${devPort}/json`, {signal: AbortSignal.timeout(5000)})).json();
     const target = targets.find(t => t.type === 'page') || targets[0];
     this.ws = new WebSocket(target.webSocketDebuggerUrl);
     await new Promise((resolve, reject) => {
       this.ws.onopen = resolve;
       this.ws.onerror = reject;
     });
+    this.ws.onclose = () => this._failPending('Chrome disconnected');
     this.ws.onmessage = ev => {
       const d = JSON.parse(ev.data);
       if (d.id && this.pending.has(d.id)) {
@@ -110,18 +131,41 @@ export class WebGLStudioRenderer {
 
     await this._cdp('Page.navigate', { url: `http://127.0.0.1:${this.port}/sim_host/webgl_studio.html` });
     for (let i = 0; i < 100; i++) {
-      const ready = await this._eval('Boolean(window.ready)');
+      const ready = await this._eval('Boolean(window.ready)').catch(err => {
+        // Page.navigate can briefly tear down the previous context.
+        if (/context.*(?:destroyed|not found)|Cannot find context/i.test(err.message)) return false;
+        throw err;
+      });
       if (ready) return;
       await new Promise(r => setTimeout(r, 80));
     }
     throw Error('webgl_studio.html failed to initialize Three.js');
   }
 
+  _failPending(reason) {
+    for (const finish of this.pending.values()) finish({ error: { message: reason } });
+    this.pending.clear();
+  }
+
   _cdp(method, params = {}) {
-    return new Promise(resolve => {
+    return new Promise((resolve, reject) => {
       const id = ++this.msgId;
-      this.pending.set(id, resolve);
-      this.ws.send(JSON.stringify({ id, method, params }));
+      const timeout = setTimeout(() => {
+        this.pending.delete(id);
+        reject(Error(`Chrome timed out during ${method}`));
+      }, 60000);
+      this.pending.set(id, response => {
+        clearTimeout(timeout);
+        if (response.error) reject(Error(`${method}: ${response.error.message}`));
+        else resolve(response);
+      });
+      try {
+        this.ws.send(JSON.stringify({ id, method, params }));
+      } catch (err) {
+        clearTimeout(timeout);
+        this.pending.delete(id);
+        reject(err);
+      }
     });
   }
 
@@ -149,7 +193,7 @@ export class WebGLStudioRenderer {
     hasComputer = true,
     monitorSpec = null,
     paperSheet = null,
-    interactiveSpec = null,
+    interactiveSpec = null, cableAnchor = OFFICE_MOUSE.cableAnchor,
   }) {
     const keyMeta = {};
     for (const k of keys) keyMeta[k.bodyId] = { legend: k.legend, dustLevel: k.dustLevel };
@@ -186,6 +230,7 @@ export class WebGLStudioRenderer {
         items.push({
           id: b.id,
           color: b.color,
+          baseOffset: b.id.startsWith('plant-') ? b.shape.half ?? b.shape.hz : undefined,
           parts: pieces.map(p => ({
             positionsMm: Array.from(p.local.positions, v => Math.round(v * 10000) / 10), // m -> mm rounded to 0.1 mm
             normals: p.local.normals ? Array.from(p.local.normals, v => Math.round(v * 1000) / 1000) : null,
@@ -241,18 +286,21 @@ export class WebGLStudioRenderer {
       : null;
 
     const payload = {
+      assets: await roomAssets(envTheme,this.download),
       items,
       skinned,
       envTheme,
       hasComputer: isComputer,
       keyMeta,
-      cableAnchor: isComputer ? OFFICE_MOUSE.cableAnchor : null,
+      cableAnchor: isComputer ? cableAnchor : null,
       maxDust: 200,
       monitorScreen,
       paperSheet: paperSheet || interactiveSpec?.paperSheet || null,
       ledPositions: interactiveSpec?.ledPositions || null,
     };
-    return this._eval(`window.initScene(${JSON.stringify(payload)})`);
+    const result = await this._eval(`window.initScene(${JSON.stringify(payload)})`);
+    if (!result?.ok) throw Error('WebGL scene initialization failed');
+    return result;
   }
 
   async updateScreenPngBase64(b64Png) {
@@ -306,6 +354,7 @@ export class WebGLStudioRenderer {
   }
 
   async close() {
+    this._failPending('WebGL renderer closed');
     try { this.ws?.close(); } catch {}
     try { this.chrome?.kill('SIGKILL'); } catch {}
     try { this.server?.close(); } catch {}

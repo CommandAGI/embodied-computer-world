@@ -8,7 +8,15 @@
   </style>
 </head>
 <body>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
 <script type="module">
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { SSAOPass } from 'three/addons/postprocessing/SSAOPass.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as THREE from '/node_modules/three/build/three.module.js';
 
 // Z-up coordinate system matching CommandAGI SimEngine (metres, Z up, +Y forward toward monitor!)
@@ -18,9 +26,10 @@ const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffe
 renderer.setPixelRatio(1);
 renderer.setSize(960, 540);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.08;
+renderer.toneMappingExposure = .94;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 document.body.appendChild(renderer.domElement);
 
@@ -42,6 +51,7 @@ keyLight.shadow.camera.left = -3.2;
 keyLight.shadow.camera.right = 3.2;
 keyLight.shadow.camera.top = 3.2;
 keyLight.shadow.camera.bottom = -3.2;
+keyLight.shadow.radius = 2;
 keyLight.shadow.bias = -0.0002;
 keyLight.shadow.normalBias = 0.004;
 scene.add(keyLight);
@@ -55,6 +65,136 @@ rimLight.position.set(0.2, 1.8, 1.8);
 scene.add(rimLight);
 
 const camera = new THREE.PerspectiveCamera(46, 960 / 540, 0.02, 20);
+
+const room = new RoomEnvironment();
+const generator = new THREE.PMREMGenerator(renderer);
+scene.environment = generator.fromScene(room, .035).texture;
+scene.environmentIntensity = .42;
+scene.environmentRotation.x = Math.PI/2;
+generator.dispose();
+room.dispose();
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene,camera));
+const ao = new SSAOPass(scene,camera,960,540,16);
+ao.kernelRadius=.055;
+ao.minDistance=.0002;
+ao.maxDistance=.095;
+// SSAOPass normally snapshots the projection on resize. Camera presets
+// also change FOV without changing the framebuffer dimensions.
+ao.ssaoMaterial.uniforms.cameraProjectionMatrix.value = camera.projectionMatrix;
+ao.ssaoMaterial.uniforms.cameraInverseProjectionMatrix.value = camera.projectionMatrixInverse;
+composer.addPass(ao);
+const lens = new BokehPass(scene,camera,{focus:1.25,aperture:.0008,maxblur:.0018});
+composer.addPass(lens);
+composer.addPass(new OutputPass());
+
+// Height and roughness share the same seeded surface field. CAD triangle
+// soups have no UVs, so project each face along its dominant normal.
+const grain = new Map();
+function finish(geometry, material, id, maps) {
+  if (Array.isArray(material) || material.transparent) return;
+  const kind = material.metalness>.55 ? 'brush' : /desk|table|cabinet|piano/.test(id) ? 'wood' :
+    /mousepad|carpet/.test(id) ? 'weave' : /paper|notebook/.test(id) ? 'paper' :
+    /screen|monitor/.test(id) ? 'glass' : /floor|wall/.test(id) ? 'stone' : null;
+  if (!kind) return;
+  if (!geometry.attributes.uv) {
+    const p=geometry.attributes.position, n=geometry.attributes.normal;
+    const uv=new Float32Array(p.count*2);
+    for (let i=0;i<p.count;i+=3) {
+      const a=Math.abs(n.getX(i)), b=Math.abs(n.getY(i)), c=Math.abs(n.getZ(i));
+      for (let j=i;j<i+3;j++) {
+        uv[2*j]=3*(a>b && a>c?p.getY(j):p.getX(j));
+        uv[2*j+1]=3*(c>a && c>b?p.getY(j):p.getZ(j));
+      }
+    }
+    geometry.setAttribute('uv',new THREE.BufferAttribute(uv,2));
+  }
+  if (!grain.has(kind)) {
+    const size=256, values=new Uint8Array(size*size*4);
+    let seed=4523;
+    for (let y=0;y<size;y++) for (let x=0;x<size;x++) {
+      seed=(Math.imul(1664525,seed)+1013904223)>>>0;
+      const noise=seed/4294967296-.5;
+      const rings=Math.sin(.43*y+4*Math.sin(.02454*x)+.6*Math.sin(.15*y));
+      const v=kind==='brush'?Math.sin(2.44*y)+noise*.3:
+        kind==='weave'?Math.cos(x*Math.PI/2)*Math.cos(y*Math.PI/2):
+        kind==='wood'?rings*.6+noise*.5:kind==='stone'?Math.sin(x*.05+y*.12)*.35+noise:
+        kind==='glass'?Math.sin(Math.hypot(x-96,y-198)*1.42)*Math.exp(-((x-96)**2+(y-198)**2)/1800):noise;
+      values.set([128+v*65,207+v*32,128,255],4*(x+y*size));
+    }
+    const tex=new THREE.DataTexture(values,size,size);
+    tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
+    tex.generateMipmaps=true;
+    tex.minFilter=THREE.LinearMipmapLinearFilter;
+    tex.magFilter=THREE.LinearFilter;
+    tex.needsUpdate=true;
+    grain.set(kind,tex);
+    sharedTextures.add(tex);
+  }
+  material.bumpMap=material.roughnessMap=grain.get(kind);
+  material.bumpScale=kind==='glass'?.000015:kind==='stone'?.001:.00024;
+  if (id==='floor' && maps.diff) {
+    material.map=maps.diff;
+    material.roughnessMap=maps.rough??material.roughnessMap;
+    if (maps.normal) {material.normalMap=maps.normal;material.bumpMap=null;}
+  }
+}
+
+function printed(group,type,x,y,z,width,height,angle=Math.PI/2) {
+  const sheet=document.createElement('canvas');
+  sheet.width=768; sheet.height=512;
+  const c=sheet.getContext('2d');
+  c.fillStyle=type==='music'?'#fbf4e3':type==='board'?'#e4e8e6':'#0c1a25';
+  c.fillRect(0,0,768,512);
+  if (type==='music') {
+    c.fillStyle='#26221b';
+    for(let j=0;j<6;j++) {
+      for(let i=0;i<5;i++) c.fillRect(44,34+j*79+i*9,680,2);
+      for(let i=0;i<14;i++) {
+        const u=68+i*48,v=50+j*79+Math.round(Math.sin(i+j)*4)*4.5;
+        c.beginPath();c.ellipse(u,v,7,4,-.4,0,Math.PI*2);c.fill();c.fillRect(u+5,v-26,2,26);
+      }
+    }
+  } else if (type==='board') {
+    c.font='italic 46px serif';c.fillStyle='#274c6b';
+    ['∫ x² dx = x³ / 3 + C','f ′(x) = 2x + b','Δ = b² − 4ac'].forEach((s,i)=>c.fillText(s,70,110+130*i));
+  } else if (type==='sky') {
+    const sky=c.createLinearGradient(0,0,0,512);
+    sky.addColorStop(0,'#70a2cc');sky.addColorStop(.7,'#f2e9d5');
+    c.fillStyle=sky;c.fillRect(0,0,768,512);
+    for(let i=0;i<10;i++) {
+      const top=196+Math.sin(i*7)*87;
+      c.fillStyle=i%2?'#859ba7':'#728892';c.fillRect(i*80,top,78,410);
+      c.fillStyle='#aec0c5';
+      for(let j=0;j<18;j++) c.fillRect(i*80+4,top+j*21+6,70,10);
+    }
+  } else {
+    c.font='27px monospace';c.fillStyle='#dfebf1';
+    c.fillText(type==='book'?'SIM   /   PRICE     SIZE       TOTAL':'SIM   /   OHLC      5 min',26,46);
+    for (let i=0;i<48;i++) {
+      const a=230+60*Math.sin(i*.4)+42*Math.cos(i*2.5)-i*2;
+      c.fillStyle=i%3?'#4bc4ad':'#fa776d';
+      if (type==='book' && i<12) {
+        c.fillStyle=i<6?'#fa776d':'#4bc4ad';
+        c.fillText('       '+(103.06-i*.01).toFixed(2)+'       '+Math.round(a)+'        '+Math.round(4*a),24,86+i*36);
+      } else if(type!=='book') {
+        c.fillRect(35+i*15,a-28,2,75);c.fillRect(31+i*15,a,10,29);
+        c.fillRect(31+i*15,476,10,-a*.25);
+      }
+    }
+  }
+  const tex=new THREE.CanvasTexture(sheet);
+  tex.colorSpace=THREE.SRGBColorSpace;
+  tex.anisotropy=8;
+  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(width,height),new THREE.MeshStandardMaterial({
+    map:tex,roughness:.7,emissiveMap:tex,emissive:0xffffff,
+    emissiveIntensity:type==='music'||type==='board'?0:.62,
+  }));
+  mesh.rotation.x=angle;
+  if(type==='sky') mesh.rotation.z=0,mesh.rotateY(-Math.PI/2);
+  mesh.position.set(x,y,z);
+  group.add(mesh);
+}
 
 // Procedural PBR Textures (zero network, 100% offline!)
 function makeWoodTexture(baseHex, grainHex, planks = false) {
@@ -487,6 +627,10 @@ dcFloorTex.repeat.set(4, 4);
 const labFloorTex = makeTileFloorTexture('#cbd6df', 'rgba(130,148,162,0.42)', 0.025, false);
 labFloorTex.repeat.set(4, 4);
 const footShadowTex = makeFootShadowTex();
+const sharedTextures = new Set([
+  oakDeskTex, oakFloorTex, lightOakFloorTex, mapleFloorTex, fabricTex, carpet70sTex,
+  parquetFloorTex, concreteFloorTex, esdConcreteFloorTex, dcFloorTex, labFloorTex, footShadowTex,
+]);
 
 const THEME_LIGHTING = {
   modern_office: { bg: 0x1b1f27, keyCol: 0xfff5e4, key: 1.95, hemiSky: 0xf6f8ff, hemiGnd: 0x5c4a38, hemi: 0.72, fillCol: 0xcbe0ff, fill: 0.72, rimCol: 0xffe7c8, rim: 0.42 },
@@ -504,9 +648,12 @@ const THEME_LIGHTING = {
   everyday_manipulation: { bg: 0x26211c, keyCol: 0xfff0d8, key: 2.00, hemiSky: 0xfff5e4, hemiGnd: 0x644f3a, hemi: 0.76, fillCol: 0xf4e4cf, fill: 0.70, rimCol: 0xffe0bc, rim: 0.44 },
 };
 
+const luminaires = new Map();
 window.setRoomLightIntensity = (level) => {
   const lv = Math.max(0, Math.min(1.5, Number(level)));
   const scale = 0.16 + 0.84 * lv;
+  scene.environmentIntensity=.42*scale;
+  for (const [material, power] of luminaires) material.emissiveIntensity = power * lv;
   keyLight.intensity = baseLighting.key * scale;
   hemi.intensity = baseLighting.hemi * (0.28 + 0.72 * lv);
   fillLight.intensity = baseLighting.fill * scale;
@@ -615,29 +762,44 @@ function makeMaterialForBody(spec) {
   return new THREE.MeshStandardMaterial({ color: col, roughness: 0.50, metalness: 0.15 });
 }
 
-window.initScene = (payload) => {
-  // Clear previous scene items & skinned humans
-  for (const obj of objectsById.values()) scene.remove(obj);
-  objectsById.clear();
-  for (const sk of skinnedEntries) {
-    for (const m of sk.meshes) {
-      scene.remove(m.mesh);
-      m.geom.dispose();
-    }
-    if (sk.footShadows) for (const fs of sk.footShadows) scene.remove(fs.mesh);
+window.initScene = async (payload) => {
+  scene.environmentIntensity=.42;
+  const maps={};
+  for (const k of ['diff','rough','normal']) {
+    if (!payload.assets?.[k]) continue;
+    try {
+      const t=await new THREE.TextureLoader().loadAsync(payload.assets[k]);
+      t.wrapS=t.wrapT=THREE.RepeatWrapping;
+      t.repeat.set(5,5);
+      if (k==='diff') t.colorSpace=THREE.SRGBColorSpace;
+      maps[k]=t;
+    } catch { /* Procedural surface remains available. */ }
   }
+  // Episode resets share the PMREM and procedural texture library only.
+  // Removing Three objects alone leaves their GPU allocations live.
+  const resources = new Set();
+  for (const obj of [...scene.children]) {
+    if (obj.isLight) continue;
+    scene.remove(obj);
+    obj.traverse(node => {
+      if (node.geometry) resources.add(node.geometry);
+      if (node.isInstancedMesh) resources.add(node);
+      if (!node.material) return;
+      for (const mat of [].concat(node.material)) {
+        resources.add(mat);
+        for (const value of Object.values(mat)) {
+          if (value?.isTexture && !sharedTextures.has(value)) resources.add(value);
+        }
+      }
+    });
+  }
+  for (const resource of resources) resource.dispose();
+  objectsById.clear();
+  luminaires.clear();
   skinnedEntries.length = 0;
-  if (dustInstanced) { scene.remove(dustInstanced); dustInstanced = null; }
-  if (cableLine) { scene.remove(cableLine); cableLine = null; }
-  if (paperMesh) { scene.remove(paperMesh); paperMesh.geometry.dispose(); paperMesh = null; }
-  if (paperTex) { paperTex.dispose(); paperTex = null; }
+  dustInstanced = cableLine = paperMesh = paperTex = null;
   paperCanvas = null; paperCtx = null;
   screenMesh = null; screenTex = null; screenCanvas = null; screenCtx = null;
-  for (const lm of dynamicLedMeshes) {
-    scene.remove(lm);
-    lm.geometry.dispose();
-    lm.material.dispose();
-  }
   dynamicLedMeshes = [];
 
   window.__envTheme = payload.envTheme || 'modern_office';
@@ -722,10 +884,48 @@ window.initScene = (payload) => {
         mat = makeMaterialForBody({ id: item.id, color: part.color || item.color, material: part.material });
       }
 
+      finish(geom,mat,item.id,maps);
+      if (item.id === 'arch-room' && part.material?.emissive) {
+        // Exclude daylight glazing from the switched lighting circuit.
+        geom.computeBoundingBox();
+        if (geom.boundingBox.min.z > 2.4) luminaires.set(mat, mat.emissiveIntensity);
+      }
       const mesh = new THREE.Mesh(geom, mat);
       mesh.castShadow = !['floor', 'back-wall', 'side-wall-r', 'mousepad'].includes(item.id);
       mesh.receiveShadow = true;
       group.add(mesh);
+    }
+
+    if (item.id==='piano-body') {
+      for (const x of [-.088,.088]) printed(group,'music',x,-.117,.328,.163,.205,74*Math.PI/180);
+    }
+    if (item.id==='tr-mon-l'||item.id==='tr-mon-r')
+      printed(group,item.id==='tr-mon-l'?'chart':'book',0,-.013,0,.435,.262);
+    if (item.id==='exam-whiteboard') printed(group,'board',0,-.019,0,1.83,.88);
+    if (item.id==='arch-room' && window.__envTheme!=='datacenter')
+      printed(group,'sky',2.153,.35,1.495,2.08,1.70);
+    if (payload.assets?.prop && item.id.startsWith('plant-')) {
+      try {
+        const manager=new THREE.LoadingManager();
+        manager.setURLModifier(url=>{
+          if (!/^(blob:|data:)/.test(url)) throw Error('Embedded GLB textures only');
+          return url;
+        });
+        const plant=(await new GLTFLoader(manager).loadAsync(payload.assets.prop)).scene;
+        plant.rotation.x=Math.PI/2;
+        const box=new THREE.Box3().setFromObject(plant);
+        const scale=.96/(box.max.z-box.min.z);
+        if (Number.isFinite(scale) && scale>0) {
+          plant.scale.multiplyScalar(scale);
+          plant.position.x -= (box.min.x + box.max.x) * scale / 2;
+          plant.position.y -= (box.min.y + box.max.y) * scale / 2;
+          plant.position.z -= (item.baseOffset ?? .18) + box.min.z*scale;
+          plant.traverse(node => {
+            if (node.isMesh) node.castShadow = node.receiveShadow = true;
+          });
+          group.clear().add(plant);
+        }
+      } catch { /* Keep the procedural tree. */ }
     }
 
     // Attach crisp live OS monitor screen quad directly as child of `monitor` body (wobbles with monitor!)
@@ -752,6 +952,7 @@ window.initScene = (payload) => {
         roughness: 0.16,
         metalness: 0.08,
       });
+      finish(scrGeom, scrMat, 'screen', maps);
       screenMesh = new THREE.Mesh(scrGeom, scrMat);
       screenMesh.position.set(
         0,
@@ -794,6 +995,7 @@ window.initScene = (payload) => {
       paperCtx.stroke();
     }
     paperTex = new THREE.CanvasTexture(paperCanvas);
+    paperTex.flipY=Boolean(ps.center);
     paperTex.colorSpace = THREE.SRGBColorSpace;
     paperTex.anisotropy = 8;
     const pGeom = new THREE.PlaneGeometry(ps.widthM || 0.185, ps.heightM || 0.245);
@@ -805,7 +1007,10 @@ window.initScene = (payload) => {
       polygonOffsetFactor: -1,
     });
     paperMesh = new THREE.Mesh(pGeom, pMat);
-    paperMesh.position.set(ps.centerX || 0, ps.centerY || 0.38, (ps.surfaceZ ?? 0.752) + 0.0005);
+    if (ps.center) {
+      paperMesh.rotation.x = Math.PI / 2;
+      paperMesh.position.set(ps.center[0], ps.center[1] - .0005, ps.center[2]);
+    } else paperMesh.position.set(ps.centerX ?? 0, ps.centerY ?? 0.38, (ps.surfaceZ ?? 0.752) + 0.0005);
     paperMesh.receiveShadow = true;
     scene.add(paperMesh);
   }
@@ -816,7 +1021,7 @@ window.initScene = (payload) => {
     for (let i = 0; i < payload.ledPositions.length; i++) {
       const lp = payload.ledPositions[i];
       const baseHex = ledColors[i % ledColors.length];
-      const lGeom = new THREE.SphereGeometry(0.0034, 16, 12);
+      const lGeom = new THREE.SphereGeometry(0.0021, 16, 12);
       const lMat = new THREE.MeshStandardMaterial({
         color: baseHex,
         emissive: new THREE.Color(baseHex),
@@ -825,7 +1030,7 @@ window.initScene = (payload) => {
         metalness: 0.08,
       });
       const lm = new THREE.Mesh(lGeom, lMat);
-      lm.position.set(lp[0], lp[1], lp[2] + 0.003);
+      lm.position.set(lp[0], lp[1], lp[2]);
       scene.add(lm);
       dynamicLedMeshes.push(lm);
     }
@@ -909,6 +1114,7 @@ let _tmpUploadCtx = null;
 function uploadRgbScaledToCanvas(targetCanvas, targetCtx, targetTex, b64Rgb, w, h) {
   if (!targetCanvas || !targetCtx || !targetTex || !b64Rgb) return false;
   const bin = atob(b64Rgb);
+  if (w <= 0 || h <= 0 || bin.length !== 3 * w * h) throw Error('Invalid RGB framebuffer dimensions');
   if (!_tmpUploadCanvas) {
     _tmpUploadCanvas = document.createElement('canvas');
     _tmpUploadCtx = _tmpUploadCanvas.getContext('2d');
@@ -947,8 +1153,8 @@ window.updateDynamicVisuals = ({ roomLightIntensity = null, ledStates = null } =
   if (Array.isArray(ledStates) && dynamicLedMeshes.length) {
     for (let i = 0; i < dynamicLedMeshes.length; i++) {
       const lm = dynamicLedMeshes[i];
-      const st = ledStates[i] || ledStates[0];
-      if (!st) continue;
+      const st = ledStates[i];
+      if (!st) { lm.material.emissiveIntensity=0; continue; }
       const currentMa = Math.max(0, Number(st.currentMa ?? 0));
       const lit = Boolean(st.lit) || currentMa >= 0.5;
       const brightness = lit ? Math.min(3.0, 0.9 + (currentMa / 15.0) * 1.8) : 0.04;
@@ -961,7 +1167,7 @@ window.updateDynamicVisuals = ({ roomLightIntensity = null, ledStates = null } =
 window.renderFrame = ({ poses, dust, cameraSpec, width, height, hideIds = [] }) => {
   if (renderer.domElement.width !== width || renderer.domElement.height !== height) {
     renderer.setSize(width, height);
-    camera.aspect = width / height;
+    composer.setSize(width,height);
   }
   const hidden = new Set(hideIds);
   for (const [id, obj] of objectsById) {
@@ -1065,6 +1271,7 @@ window.renderFrame = ({ poses, dust, cameraSpec, width, height, hideIds = [] }) 
   }
 
   // Update granular dust particles
+  if (dustInstanced) dustInstanced.count = 0;
   if (dustInstanced && dust && dust.length) {
     const n = Math.min(dustInstanced.instanceMatrix.count, Math.floor(dust.length / 3));
     dustInstanced.count = n;
@@ -1079,13 +1286,15 @@ window.renderFrame = ({ poses, dust, cameraSpec, width, height, hideIds = [] }) 
   }
 
   // Update camera
+  camera.aspect=width/height;
   camera.fov = cameraSpec.fov_deg || 48;
   camera.position.set(cameraSpec.at[0], cameraSpec.at[1], cameraSpec.at[2]);
   camera.up.set(cameraSpec.up[0], cameraSpec.up[1], cameraSpec.up[2]);
   camera.lookAt(cameraSpec.look_at[0], cameraSpec.look_at[1], cameraSpec.look_at[2]);
   camera.updateProjectionMatrix();
 
-  renderer.render(scene, camera);
+  lens.uniforms.focus.value=camera.position.distanceTo(new THREE.Vector3(...cameraSpec.look_at));
+  composer.render();
   return renderer.domElement.toDataURL('image/jpeg', 0.94).split(',')[1];
 };
 

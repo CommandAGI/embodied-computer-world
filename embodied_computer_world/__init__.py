@@ -36,7 +36,7 @@ from .computer_backend import (
     ComputerBackend,
     PeripheralEvent,
 )
-from .demo_policy import ControllerStepTrace, HumanoidCoordinateFrameController
+from .demo_policy import ControllerStepTrace, HumanoidCoordinateFrameController, WorkplaceController
 from .env import WORKPLACE_PRESETS, EmbodiedComputerEnv, RealismConfig
 from .multiscale import (
     FIDELITY_PROFILES,
@@ -90,6 +90,7 @@ __all__ = [
     "FidelityProfile",
     "FormFillTask",
     "HumanoidCoordinateFrameController",
+    "WorkplaceController",
     "MultiStepDesktopTask",
     "OSWorldTaskAdapter",
     "ParallelEmbodiedVecEnv",

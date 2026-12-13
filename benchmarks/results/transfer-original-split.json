@@ -1,0 +1,281 @@
+{
+  "demonstrations": [
+    {
+      "robot": "franka-emika-panda",
+      "preset": "modern_office",
+      "seed": 7,
+      "real_body": true,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "audit": true,
+      "success": true
+    },
+    {
+      "robot": "franka-emika-panda",
+      "preset": "modern_office",
+      "seed": 42,
+      "real_body": true,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "audit": true,
+      "success": true
+    },
+    {
+      "robot": "franka-emika-panda",
+      "preset": "modern_office",
+      "seed": 103,
+      "real_body": true,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "audit": true,
+      "success": true
+    }
+  ],
+  "validation": {
+    "robot": "franka-emika-panda",
+    "preset": "modern_office",
+    "seed": 88,
+    "real_body": true,
+    "keys": [
+      "space"
+    ],
+    "released": [
+      "space"
+    ],
+    "audit": true,
+    "success": true
+  },
+  "rmse_m": 1.2730693701361563e-07,
+  "held_out_environments": [
+    {
+      "robot": "franka-emika-panda",
+      "preset": "trading_desk",
+      "seed": 88,
+      "real_body": true,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "audit": true,
+      "success": true
+    },
+    {
+      "robot": "franka-emika-panda",
+      "preset": "datacenter_noc",
+      "seed": 88,
+      "real_body": true,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "audit": true,
+      "success": true
+    },
+    {
+      "robot": "franka-emika-panda",
+      "preset": "social_coworking",
+      "seed": 88,
+      "real_body": true,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "audit": true,
+      "success": true
+    },
+    {
+      "preset": "scientific_lab",
+      "excluded": "No distinct keyboard scene with this ID"
+    },
+    {
+      "preset": "home_living_room",
+      "excluded": "No distinct keyboard scene with this ID"
+    }
+  ],
+  "held_out_robots": [
+    {
+      "robot": "apptronik-apollo",
+      "preset": "modern_office",
+      "seed": 88,
+      "real_body": false,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "audit": true,
+      "success": true
+    },
+    {
+      "robot": "booster-t1",
+      "preset": "modern_office",
+      "seed": 88,
+      "real_body": false,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "audit": true,
+      "success": true
+    },
+    {
+      "robot": "fourier-n1",
+      "preset": "modern_office",
+      "seed": 88,
+      "real_body": false,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "audit": true,
+      "success": true
+    },
+    {
+      "robot": "franka-fr3-duo",
+      "preset": "modern_office",
+      "seed": 88,
+      "real_body": false,
+      "keys": [
+        "m"
+      ],
+      "released": [
+        "m"
+      ],
+      "audit": true,
+      "success": false
+    },
+    {
+      "robot": "universal-robots-ur10e",
+      "preset": "modern_office",
+      "seed": 88,
+      "real_body": false,
+      "keys": [
+        "n",
+        "space"
+      ],
+      "released": [
+        "n",
+        "space"
+      ],
+      "audit": true,
+      "success": false
+    },
+    {
+      "robot": "kinova-gen3",
+      "preset": "modern_office",
+      "seed": 88,
+      "real_body": false,
+      "keys": [
+        "n",
+        "space"
+      ],
+      "released": [
+        "n",
+        "space"
+      ],
+      "audit": true,
+      "success": false
+    },
+    {
+      "robot": "commandagi-centaur-002",
+      "preset": "modern_office",
+      "seed": 88,
+      "real_body": false,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "audit": true,
+      "success": true
+    },
+    {
+      "robot": "stanford-tidybot",
+      "preset": "modern_office",
+      "seed": 88,
+      "real_body": false,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "audit": true,
+      "success": true
+    },
+    {
+      "robot": "wonik-allegro-hand-right",
+      "preset": "modern_office",
+      "seed": 88,
+      "real_body": false,
+      "keys": [
+        "n",
+        "space"
+      ],
+      "released": [
+        "n",
+        "space"
+      ],
+      "audit": true,
+      "success": false
+    },
+    {
+      "robot": "boston-dynamics-spot",
+      "preset": "modern_office",
+      "seed": 88,
+      "real_body": false,
+      "keys": [
+        "i",
+        "o",
+        "space",
+        "n"
+      ],
+      "released": [
+        "i",
+        "o",
+        "n",
+        "space"
+      ],
+      "audit": true,
+      "success": false
+    },
+    {
+      "robot": "abb-yumi",
+      "preset": "modern_office",
+      "seed": 88,
+      "real_body": false,
+      "keys": [
+        "m"
+      ],
+      "released": [
+        "m"
+      ],
+      "audit": true,
+      "success": false
+    }
+  ]
+}

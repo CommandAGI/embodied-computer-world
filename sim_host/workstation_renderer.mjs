@@ -14,6 +14,7 @@
  *  - Camera optics realism: subtle vignetting and CMOS sensor noise on egocentric head_cam
  */
 
+import { poseSkinned } from '../core/packages/domain/world/sim-mesh.js';
 import { sceneMeshes, renderScene, cameraOf } from '../core/packages/domain/world/scene-render.js';
 import { bodyPose } from '../core/packages/domain/world/sim.js';
 import { eyePose } from '../core/packages/domain/world/g1-camera.js';
@@ -173,6 +174,47 @@ function placeBoundCadMeshes(boundCad, engine, frame, excludeBodyId) {
 /**
  * Draw a depth-tested perspective quad textured with the live REAL OS RGB framebuffer onto the 3D monitor.
  */
+// CPU equivalents of the printed score and illustrative market screens.
+// Cache only fixture artwork. Agent framebuffer and writing are sampled live.
+const artwork = new Map();
+function fixtureRgb(id) {
+  if (artwork.has(id)) return artwork.get(id);
+  const pixels = new Uint8Array(384*256*3);
+  const rect = (x,y,w,h,c) => {
+    for(let j=Math.round(y);j<y+h;j++)
+      for(let i=Math.round(x);i<x+w;i++) pixels.set(c,3*(384*j+i));
+  };
+  if (id === 'music') {
+    rect(0,0,384,256,[253,246,227]);
+    const ink = [43,39,35];
+    for(let j=0;j<6;j++) {
+      for(let i=0;i<5;i++) rect(22,17+j*39+i*5,340,2,ink);
+      for(let i=0;i<14;i++) {
+        const x=34+i*24,y=26+j*39+Math.round(Math.sin(i+j)*4)*2.5;
+        rect(x,y,8,4,ink);
+        rect(x+6,y-12,2,14,ink);
+      }
+    }
+  } else {
+    rect(0,0,384,256,[12,26,37]);
+    const green=[75,196,173], red=[250,119,109];
+    for(let j=0;j<8;j++) rect(12,16+j*30,360,1,[50,72,88]);
+    for(let i=0;i<48;i++) {
+      const y=127+30*Math.sin(i*.4)+21*Math.cos(i*2.5)-i;
+      const color=i%3 ? green : red;
+      if (id==='tr-mon-l') {
+        rect(27+i*7,y-16,1,38,color);
+        rect(25+i*7,y-7,5,20,color);
+        rect(25+i*7,214+i%10,5,32-i%10,color);
+      } else if(i<12) {
+        for(const x of [30,145,260]) rect(x,22+i*18,20+Math.abs(60*Math.sin(x+i)),10,i<6?red:green);
+      }
+    }
+  }
+  artwork.set(id,pixels);
+  return pixels;
+}
+
 function drawTexturedMonitorQuad({
   data, depth, width, height, view,
   monitorPose, screenRgb, screenW, screenH,
@@ -326,10 +368,10 @@ function drawDustParticles({ data, depth, width, height, view, particleSet }) {
   }
 }
 
-function drawUsbCable({ data, depth, width, height, view, mousePose }) {
+function drawUsbCable({ data, depth, width, height, view, mousePose, cableAnchor }) {
   if (!mousePose) return;
   const p0 = add3(mousePose.p, rotq(mousePose.q, [0, MOUSE.halfY, -0.004]));
-  const p1 = MOUSE.cableAnchor;
+  const p1 = cableAnchor;
   const mid = [(p0[0] + p1[0]) * 0.5 + 0.035, (p0[1] + p1[1]) * 0.5 + 0.02, Math.min(p0[2], p1[2]) + 0.004];
   let prev = null;
   for (let s = 0; s <= 28; s++) {
@@ -498,8 +540,16 @@ export function resolveCamera({ cameraName, engine, frame, robot, realG1 = null,
       };
     }
   }
-  if (cameraPresets && cameraPresets[cameraName]) {
-    const preset = cameraPresets[cameraName];
+  const details = {
+    erase_detail: {eye:[-.35,.51,.92],target:[-.04,.32,.80],fovDeg:39},
+    switch_detail: {eye:[.11,.15,.91],target:[0,.38,.766],fovDeg:32},
+    driver_detail: {eye:[.08,.06,1.04],target:[-.20,.38,.88],fovDeg:38},
+    balance_detail: {eye:[-.92,.17,1.36],target:[-.56,.50,.94],fovDeg:44},
+    draft_detail: {eye:[.12,.11,1.20],target:[0,.38,.78],fovDeg:35},
+    piano_detail: {eye:[.54,.02,1.22],target:[0,.36,.73],fovDeg:45},
+  };
+  if (details[cameraName] || cameraPresets?.[cameraName]) {
+    const preset = details[cameraName] ?? cameraPresets[cameraName];
     const atM = preset.eye || preset.at;
     const lookM = preset.target || preset.look_at;
     const fov = preset.fovDeg ?? preset.fov_deg ?? 46;
@@ -566,7 +616,7 @@ export function renderWorkstationView({
   cache,
   boundCad = null,
   bodyLooks = null,
-  robotLooks = null,
+  robotLooks = null, skinnedLooks = null, exam = null, canvas = null, ledPositions, ledStates, light = 1, cableAnchor=MOUSE.cableAnchor,
   realG1 = null,
   cameraPresets = null,
   monitorSpec = null,
@@ -603,6 +653,11 @@ export function renderWorkstationView({
     meshes = meshes.filter(m => (!excludeBodyId || m.id !== `sim:${excludeBodyId}`));
   }
 
+  for (const skin of skinnedLooks ?? []) {
+    const slots = new Set(skin.slots.map(id=>'sim:'+id));
+    meshes = meshes.filter(m=>!slots.has(m.id));
+    meshes.push(...poseSkinned(skin,id=>bodyPose(engine.layout,frame,id)));
+  }
   const rendered = renderScene(meshes, camera, {
     width,
     height,
@@ -625,9 +680,51 @@ export function renderWorkstationView({
     });
   }
 
+  const panel = (id,pose,spec) => drawTexturedMonitorQuad({
+    data:rendered.data,depth:rendered.depth,width,height,view,monitorPose:pose,monitorSpec:spec,
+    screenRgb:fixtureRgb(id),screenW:384,screenH:256,glareStrength:0,smudgeStrength:0,
+  });
+  for (const id of ['tr-mon-l','tr-mon-r']) if (engine.bodies.has(id))
+    panel(id,bodyPose(engine.layout,frame,id),{width:.435,height:.262,depth:.024});
+  if (engine.bodies.has('piano-body')) {
+    const {p}=bodyPose(engine.layout,frame,'piano-body');
+    const a=-8*Math.PI/180;
+    for (const x of [-.088,.088]) panel('music',{
+      p:[p[0]+x,p[1]-.115,p[2]+.329],q:[Math.sin(a),0,0,Math.cos(a)],
+    },{width:.163,height:.205,depth:.004});
+  }
+  for (const [i,point] of (ledPositions ?? []).entries()) {
+    const current = ledStates?.[i]?.currentMa;
+    const center = view.project(point.map(v=>v*1000));
+    if (!center || !(current>0)) continue;
+    const x=Math.round(center.x),y=Math.round(center.y);
+    if (x<0 || x>=width || y<0 || y>=height || center.z>rendered.depth[y*width+x]+6) continue;
+    const radius = Math.max(2,8*height/center.z);
+    for (let u=Math.max(0,Math.floor(x-radius));u<=Math.min(width-1,x+radius);u++)
+      for (let v=Math.max(0,Math.floor(y-radius));v<=Math.min(height-1,y+radius);v++) {
+        const gain = current/13.6*Math.exp(-4*((u-x)**2+(v-y)**2)/radius**2);
+        const k=4*(v*width+u);
+        for (let j=0;j<3;j++)
+          rendered.data[k+j]=Math.min(255,rendered.data[k+j]+gain*[255,48,22][j]);
+      }
+  }
+
+  if (exam) {
+    const {centerX,centerY,surfaceZ,widthM,heightM}=canvas ?? exam.rect;
+    drawTexturedMonitorQuad({
+      data:rendered.data,depth:rendered.depth,width,height,view,
+      monitorPose:canvas ? {p:[canvas.center[0],canvas.center[1]+.0017,canvas.center[2]],q:[0,0,0,1]} : {p:[centerX,centerY,surfaceZ-.0017],q:[-Math.SQRT1_2,0,0,Math.SQRT1_2]},
+      monitorSpec:{width:widthM,height:heightM,depth:0},
+      screenRgb:exam.renderPageRgb(),screenW:exam.writingEngine.resX,screenH:exam.writingEngine.resY,
+      glareStrength:0,smudgeStrength:0,
+    });
+  }
+  if (light<1) for (let i=0;i<rendered.data.length;i+=4) {
+    for (let j=i;j<i+3;j++) rendered.data[j]*=.32+.68*light;
+  }
   const dustSet = engine.particles?.[0]?.set ?? null;
   drawDustParticles({ data: rendered.data, depth: rendered.depth, width, height, view, particleSet: dustSet });
-  drawUsbCable({ data: rendered.data, depth: rendered.depth, width, height, view, mousePose });
+  drawUsbCable({ data: rendered.data, depth: rendered.depth, width, height, view, mousePose, cableAnchor });
   drawKeycapHighlights({ data: rendered.data, depth: rendered.depth, width, height, view, layout: engine.layout, frame, keys, pressedSet });
 
   if (isEgocentric && opticsNoise) {

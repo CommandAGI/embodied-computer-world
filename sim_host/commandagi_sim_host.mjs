@@ -14,6 +14,10 @@
  *   - Headless rendering via CommandAGI `scene-render.js` (`sceneMeshes` + `renderScene`)
  */
 
+import { typingProbes } from '../core/packages/domain/world/workplace-hardware.js';
+import { sketchRect, extrudeSketch } from '../core/packages/domain/world/parametric-cad.js';
+import { ContactTrace } from '../core/packages/domain/world/contact-trace.js';
+import { ContactAudio } from '../core/packages/domain/world/contact-audio.js';
 import fs from 'node:fs';
 import readline from 'node:readline';
 import RAPIER from '@dimforge/rapier3d-compat';
@@ -148,6 +152,12 @@ class CommandAGISimSession {
       opticsNoise: cfg.optics_noise ?? true,
       glareStrength: cfg.glare_strength ?? 0.16,
       smudgeStrength: cfg.smudge_strength ?? 0.08,
+      audioRate: cfg.audio_rate ?? 16000,
+      micFloor: cfg.mic_floor ?? .018,
+      headless: Boolean(cfg.headless),
+      draftingGuide: Boolean(cfg.drafting_guide),
+      labStation: cfg.lab_station,
+      typingProbes: Boolean(cfg.typing_probes),
       hz: cfg.hz ?? 240,
       controlHz: cfg.control_hz ?? 20,
       renderWidth: cfg.render_width ?? 320,
@@ -164,8 +174,9 @@ class CommandAGISimSession {
     if (this.config.meshBundlePath && fs.existsSync(this.config.meshBundlePath)) {
       this.meshBundle = JSON.parse(fs.readFileSync(this.config.meshBundlePath, 'utf-8'));
     }
-    if (this.config.renderer === 'webgl' && !this.webgl && findChromeBinary()) {
-      this.webgl = new WebGLStudioRenderer();
+    if (!this.config.headless && this.config.renderer === 'webgl' && !this.webgl) {
+      if (!findChromeBinary()) throw Error('WebGL renderer needs Chrome or Chromium');
+      this.webgl = new WebGLStudioRenderer(cfg.allow_asset_download === true);
       await this.webgl.start();
     }
     return this.reset({ seed: this.config.seed });
@@ -227,6 +238,14 @@ class CommandAGISimSession {
       }
     }
 
+    let probes = [];
+    if (this.config.typingProbes) {
+      if (!nativeBoltedDev) throw Error('Typing probes require the FR3 device');
+      const mounted = typingProbes(nativeBoltedDev.definition);
+      nativeBoltedDev = {...nativeBoltedDev,definition:mounted.definition};
+      probes = mounted.parts;
+    }
+
     const buildHumanExtras = (ws) => {
       if (!this.humanDev || !this.config.includeHumans || !ws.humans?.length) {
         return { humanRobots: [], humanPolicies: [], humanList: [] };
@@ -267,6 +286,7 @@ class CommandAGISimSession {
         frictionVariance: this.config.frictionVariance,
         dustParticleCount: this.config.dustParticleCount,
         includeHumans: this.config.includeHumans,
+        draftingGuide: this.config.draftingGuide,
       });
       const grounding = auditWorkstationGrounding(ws.bodies);
       if (!grounding.ok) throw Error(`Workstation grounding violation: ${JSON.stringify(grounding.violations)}`);
@@ -354,6 +374,7 @@ class CommandAGISimSession {
         frictionVariance: this.config.frictionVariance,
         dustParticleCount: this.config.dustParticleCount,
         includeHumans: this.config.includeHumans,
+        draftingGuide: this.config.draftingGuide,
       });
       const grounding = auditWorkstationGrounding(ws.bodies);
       if (!grounding.ok) throw Error(`Workstation grounding violation: ${JSON.stringify(grounding.violations)}`);
@@ -366,7 +387,7 @@ class CommandAGISimSession {
       this.monitorSpec = deriveMonitorSpec(ws);
 
       const standY = this.config.envPreset === 'piano_conservatory'
-        ? -0.10
+        ? -0.28
         : this.config.envPreset === 'everyday_manipulation'
           ? -0.08
           : 0.04;
@@ -426,14 +447,15 @@ class CommandAGISimSession {
       this.policies = policySteps(this.engine, {
         context: { models: { 'walk.onnx': localDev.walkOnnxBytes } },
       });
-      const reach = createG1ComputerReach({ scene: this.engine.scene, definition: localDev.definition, unit: 'g1' });
+      const reach = createG1ComputerReach({ scene: this.engine.scene, definition: localDev.definition, unit: 'g1', calibrateTip:this.hasComputer });
       this.bodyLooks = mergeCadLooks(ws.cadBodyLooks, localDev.buildBodyLooks(this.engine.scene.bodies, 'g1', placement));
       finishHumanSkins(extras.humanList);
 
       const actuatedJoints = UPPER_MOTORS.map(name => {
         const info = reach.g1.joints.get(name);
+        const joint = this.engine.jointValues.get(info.constraint).c;
         return {
-          id: info.constraint,
+          id: info.constraint, parentBody:joint.a, anchorA:joint.anchor_a, axis:joint.axis,
           name,
           limits: [info.min ?? -2.5, info.max ?? 2.5],
           q0: reach.cmdQ[name] ?? info.home ?? 0,
@@ -473,6 +495,7 @@ class CommandAGISimSession {
         frictionVariance: this.config.frictionVariance,
         dustParticleCount: this.config.dustParticleCount,
         includeHumans: this.config.includeHumans,
+        draftingGuide: this.config.draftingGuide,
       });
       const grounding = auditWorkstationGrounding(ws.bodies);
       if (!grounding.ok) throw Error(`Workstation grounding violation: ${JSON.stringify(grounding.violations)}`);
@@ -516,7 +539,7 @@ class CommandAGISimSession {
         ? [0.0, 0.02]
         : isCompact
           ? [0.36, 0.28]
-          : [0.24, 0.05];
+          : this.config.envPreset === 'wet_lab_clinic' ? (this.config.labStation==='lims' ? [.73,.05] : [-.30,.05]) : [0.24, 0.05];
       const supportZ = ws.furnitureSpec?.topZ ?? ws.furnitureSpec?.keybedTopZ ?? DESK.topZ;
       const mountPos = [
         desiredBaseXY[0] - baseOffX,
@@ -561,6 +584,7 @@ class CommandAGISimSession {
 
       const sceneSpec = {
         name: `embodied-glb-${nativeBoltedDev.slug}`,
+        contact_hz: this.config.draftingGuide ? 120 : 30,
         hz: this.config.hz,
         record_hz: 60,
         iterations: 16,
@@ -587,6 +611,12 @@ class CommandAGISimSession {
       }
       const rObj = this.engine.robots[0];
       const lookPieces = robotLook(rObj.model, nativeBoltedDev.glbMeshes, { forward });
+      for (const {name,center:[x,y,z],half:[hx,hy,hz]} of probes) {
+        const joint = rObj.model.joints.findIndex(j=>j.name===name);
+        const local = extrudeSketch({outer:sketchRect(x,y,hx*2,hy*2),z0:z-hz,depth:2*hz});
+        lookPieces.push({joint,li:rObj.model.links.findIndex(l=>l.joint===joint),node:name+'-tip',
+          local,color:[.80,.46,.16],material:{roughness:.66}});
+      }
       this.robotLooks = new Map([['r0', lookPieces]]);
       this.bodyLooks = mergeCadLooks(ws.cadBodyLooks);
       finishHumanSkins(extras.humanList);
@@ -635,6 +665,7 @@ class CommandAGISimSession {
         robotSpec: this.config.robotSpec,
         envPreset: this.config.envPreset,
         includeHumans: this.config.includeHumans,
+        draftingGuide: this.config.draftingGuide,
         seed: this.config.seed,
         dustIntensity: this.config.dustIntensity,
         frictionVariance: this.config.frictionVariance,
@@ -687,6 +718,9 @@ class CommandAGISimSession {
     this.imuBiasGyro = [g() * 0.008, g() * 0.008, g() * 0.008];
     this.imuBiasAccel = [g() * 0.06, g() * 0.06, g() * 0.06];
 
+    const pad = this.engine.scene.bodies.find(b=>b.id==='mousepad');
+    this.anchor = pad ? [pad.at[0],pad.at[1]+.325,pad.at[2]+pad.shape.hz+.002] : MOUSE.cableAnchor;
+    this.pad = pad;
     // Initialize joint targets & settle
     const joints = this.built.robot.actuatedJoints;
     this.qTargets = joints.map(j => j.q0);
@@ -726,13 +760,41 @@ class CommandAGISimSession {
     }
 
     // Instantiate domain mechanisms & runtime causality auditor for this episode (across ALL 4 branches!)
+    this.audio = new ContactAudio(this.engine.scene.bodies,this.built.keys ?? [], {
+      seed:this.config.seed, sampleRate:this.config.audioRate,
+      microphone:{selfNoiseDb:this.config.micFloor > 0 ? -86+20*Math.log10(this.config.micFloor/.018) : -Infinity},
+      roomDimensions:this.envTheme.includes('warehouse') ? [18,26,8] : [5.5,4.2,2.8],
+    });
+    this.hardware = this.engine.scene.bodies.filter(b =>
+      /^(oil-brush|drum-head|drum-mallet|nvme-sled|pkey-|piano-pedal|hex-pencil|rubber-eraser|bb-tact|breadboard|jumper|phillips|m3-|light-switch|cabinet-|lab-|micropipette|pipette-)/.test(b.id));
+    this.audioBlock = null;
     const mechSpec = {
       ...(this.interactiveSpec || {}),
+      audioEngine:this.audio.engine,
+      piano:{sampleRate:this.config.audioRate},
+      lab:{...this.interactiveSpec?.lab,gravity:Math.abs(this.engine.scene.gravity?.[2] ?? -9.81)},
       exam: this.interactiveSpec?.exam ?? (this.interactiveSpec?.paperSheet ? { rect: this.interactiveSpec.paperSheet } : {}),
     };
     this.mechanisms = createDomainMechanisms(this.config.envPreset, mechSpec);
     this.auditor = new CausalityAuditor();
     this.auditor.declareReset(null, 'episode_reset');
+    this.recorders = ['piano','lab','exam','electronics','everyday'].map(k=>this.mechanisms[k]).filter(Boolean);
+    this.trace = new ContactTrace(this.auditor);
+    this.action = null;
+    this.nativeContacts = new Map();
+    const hands = new Set(this.built.robot.handBodies);
+    const state = this.nativeRobot?.robot.state;
+    if (state) state.servoEffort = new Float64Array(state.q.length);
+    this.engine.onContactPoint = (a,b,force,speed,p) => {
+      if (!this.action || (a !== 'r0' && !hands.has(a))) return;
+      if (a === 'r0') {
+        const hit = this.nativeContacts.get(b);
+        this.nativeContacts.set(b,{force:(hit?.force ?? 0)+force, speed:Math.max(hit?.speed ?? 0,speed),p});
+      }
+      const effort = state ? Math.hypot(...state.servoEffort)
+        : Math.hypot(...this.engine.pdMotors.filter(m=>m.id.startsWith('g1-') && /shoulder|elbow|wrist|hand/.test(m.id)).map(m=>m.tau));
+      this.trace.touch(this.action,b,a,effort,force*this.engine.dt,this.engine.t);
+    };
     this._prevPianoEventCount = 0;
     this._lastRoomLightIntensity = null;
     this._lastLedSig = null;
@@ -756,8 +818,8 @@ class CommandAGISimSession {
         envTheme: this.envTheme,
         hasComputer: this.hasComputer,
         monitorSpec: this.monitorSpec,
-        paperSheet: this.interactiveSpec?.paperSheet ?? null,
-        interactiveSpec: this.interactiveSpec,
+        paperSheet: this.interactiveSpec?.paperSheet ?? this.interactiveSpec?.canvas ?? null,
+        interactiveSpec: this.interactiveSpec, cableAnchor:this.anchor,
       });
       if (this.hasComputer && this.screenRgbB64 && this.screenW && this.screenH) {
         await this.webgl.updateScreenRgbBase64(this.screenRgbB64, this.screenW, this.screenH);
@@ -767,7 +829,7 @@ class CommandAGISimSession {
 
     const frame = this.engine.frame();
     // Seed initial post-settle mechanism state & dynamic body positions in CausalityAuditor
-    this._stepDomainMechanisms(frame, 1 / this.config.controlHz, []);
+    this._stepDomainMechanisms(1 / this.engine.hz, []);
     this._auditDynamicBodies(frame, 1 / this.config.controlHz);
     await this._syncDynamicVisualsToWebgl({ force: true });
 
@@ -778,7 +840,7 @@ class CommandAGISimSession {
       frame,
       peripheralEvents: [],
       acousticEvents: [],
-      renderCameras: [this.config.cameraName],
+      renderCameras: this.config.headless ? [] : [this.config.cameraName],
       includeDepth: this.config.withDepth,
     });
   }
@@ -848,7 +910,7 @@ class CommandAGISimSession {
     if (this.nativeRobot) {
       const r = this.nativeRobot.robot;
       const fk = forward(r.model, r.state.q, r.place);
-      return fk.tip ? [...fk.tip] : [0, 0.35, 0.85];
+      return [...fk.tool.p];
     }
     if (this.realG1) {
       return this.realG1.reach.tipWorldPos(this.engine, frame, side);
@@ -918,7 +980,7 @@ class CommandAGISimSession {
     for (let k = 0; k < activeIdx.length; k++) {
       const { idx, weight } = activeIdx[k];
       const j = joints[idx];
-      let dq = dot3(J[k], y) * weight;
+      let dq = dot3(J[k], y) * weight * (this.realG1 ? .23 : 1);
       // Gentle posture regularization toward comfortable elbow-bent neutral q0
       dq += 0.015 * (j.q0 - qpos[idx]);
       dq = Math.max(-maxStepRad, Math.min(maxStepRad, dq));
@@ -964,28 +1026,28 @@ class CommandAGISimSession {
       const speed = Math.hypot(vel.x, vel.y);
       if (speed > 0.001) {
         const normalForce = 0.088 * 9.81; // mouse weight
-        const dragMag = mu * normalForce * this.config.frictionVariance;
+        const dragMag = Math.min(rb.mass()*speed/dt,mu * normalForce * this.config.frictionVariance);
         const fx = -(vel.x / speed) * dragMag;
         const fy = -(vel.y / speed) * dragMag;
-        rb.addForce({ x: fx, y: fy, z: 0 }, true);
+        rb.raw.applyImpulse({ x: fx*dt*rb.k, y: fy*dt*rb.k, z: 0 }, true);
       }
     }
 
     // 2. Physical braided USB mouse cable nonlinear pullback & yaw restoring torque
-    const anchor = MOUSE.cableAnchor;
+    const anchor = this.anchor;
     const dx = anchor[0] - pos.x;
     const dy = anchor[1] - pos.y;
     const cableLen = Math.hypot(dx, dy);
-    const slackLen = 0.285;
+    const slackLen = 0.33;
     if (cableLen > slackLen) {
       const stretch = cableLen - slackLen;
       const pull = Math.min(2.2, 6.5 * stretch + 18.0 * stretch * stretch);
-      rb.addForce({ x: (dx / cableLen) * pull, y: (dy / cableLen) * pull, z: 0 }, true);
+      rb.raw.applyImpulse({ x: dx/cableLen*pull*dt*rb.k, y: dy/cableLen*pull*dt*rb.k, z: 0 }, true);
     }
     // Slight braided cable torsional stiffness tries to align mouse nose toward anchor
     const yaw = Math.atan2(2 * (rot.w * rot.z + rot.x * rot.y), 1 - 2 * (rot.y * rot.y + rot.z * rot.z));
     const cableTorqueZ = -0.012 * yaw - 0.004 * angvel.z;
-    rb.addTorque({ x: 0, y: 0, z: cableTorqueZ }, true);
+    rb.raw.applyTorqueImpulse({ x: 0, y: 0, z: cableTorqueZ*dt*rb.k**2 }, true);
   }
 
   /**
@@ -1079,7 +1141,9 @@ class CommandAGISimSession {
       const liftM = Math.max(0, (mp.p[2] - MOUSE.halfZ) - MOUSEPAD.topZ);
       const upVec = rotq(mp.q, [0, 0, 1]);
       const tiltCos = upVec[2];
-      const tracking = (liftM <= MOUSE.lodMaxM) && (tiltCos > 0.978); // < ~12 deg tilt
+      const onPad = this.pad && Math.abs(mp.p[0]-this.pad.at[0]) < this.pad.shape.hx &&
+        Math.abs(mp.p[1]-this.pad.at[1]) < this.pad.shape.hy;
+      const tracking = onPad && Math.abs(mp.p[2]-MOUSE.halfZ-MOUSEPAD.topZ) <= MOUSE.lodMaxM && (tiltCos > 0.978); // < ~12 deg tilt
       const dxM = mp.p[0] - this.prevMouseXY[0];
       const dyM = mp.p[1] - this.prevMouseXY[1];
       const slideDist = Math.hypot(dxM, dyM);
@@ -1195,76 +1259,53 @@ class CommandAGISimSession {
    * Step physically coupled domain mechanisms (`piano`, `exam`, `electronics`, `lab`, `everyday`)
    * directly from live SimEngine rigid-body poses, joint states, and contact forces!
    */
-  _stepDomainMechanisms(frame, dtStep, acousticEvents) {
-    if (!this.mechanisms) return;
-
+  _stepDomainMechanisms(dtStep, acousticEvents) {
     const bodyMap = new Map();
-    const pianoKeyRestById = new Map();
-    if (Array.isArray(this.interactiveSpec?.pianoKeys)) {
-      for (const pk of this.interactiveSpec.pianoKeys) {
-        pianoKeyRestById.set(pk.bodyId, pk.center[2]);
-      }
-    }
-
-    for (const b of this.engine.scene.bodies ?? []) {
-      const pose = bodyPose(this.engine.layout, frame, b.id);
-      if (!pose) continue;
-      const ent = this.engine.bodies.get(b.id);
-      const lv = ent?.rb ? ent.rb.linvel() : null;
-      const entry = {
-        pos: pose.p,
-        quat: pose.q,
-        vel: lv ? [lv.x, lv.y, lv.z] : [0, 0, 0],
-      };
-      if (pianoKeyRestById.has(b.id)) {
-        entry.restZ = pianoKeyRestById.get(b.id);
-      }
-      bodyMap.set(b.id, entry);
-
-      // Seamless aliases between `workplace-suite.js` body IDs and `interactive-mechanisms.js`
-      if (b.id.startsWith('pkey-')) {
-        bodyMap.set(`piano-key-${b.id.slice(5)}`, entry);
-      } else if (b.id === 'bb-tact-switch') {
-        bodyMap.set('tactile-switch', entry);
-      } else if (b.id === 'breadboard-circuit') {
-        bodyMap.set('breadboard', entry);
-      } else if (b.id === 'm3-fastener-block') {
-        bodyMap.set('m3-fastener', entry);
-      } else if (b.id === 'light-switch-toggle') {
-        const jv = this.engine.jointValues?.get?.('j-light-switch');
-        if (jv) {
-          entry.toggleAngleRad = this.engine.jointState(jv).th;
-        }
-        bodyMap.set('wall-light-switch', entry);
-      } else if (b.id === 'cabinet-door') {
-        const jv = this.engine.jointValues?.get?.('j-cabinet-door');
-        if (jv) {
-          entry.angleRad = Math.abs(this.engine.jointState(jv).th);
-        }
-      } else if (b.id === 'cabinet-drawer') {
-        const jv = this.engine.jointValues?.get?.('j-cabinet-drawer');
-        if (jv) {
-          const st = this.engine.jointState(jv);
-          if (typeof st?.d === 'number') entry.extensionM = Math.max(0, st.d);
-          else if (typeof st?.th === 'number') entry.extensionM = Math.max(0, st.th);
-        }
-      }
-    }
-
     const contactForces = new Map();
-    for (const c of this.engine.layout.contacts ?? []) {
-      const normal = frame[c.at + 1] || 0;
-      if (normal > 0) {
-        contactForces.set(c.id, normal);
-        if (c.id === 'hand-exam-notebook') {
-          contactForces.set('hex-pencil', normal);
-          contactForces.set('rubber-eraser', normal);
-        }
+    for (const {spec,state} of this.engine.contacts) {
+      if (spec.report) {
+        contactForces.set(spec.id, state[1]);
+        contactForces.set(spec.a, Math.max(contactForces.get(spec.a) ?? 0, state[1]));
       }
     }
-
+    const aliases = {'bb-tact-switch':'tactile-switch','light-switch-toggle':'wall-light-switch'};
+    const slide = id => this.engine.jointState(this.engine.jointValues.get(id)).slide;
+    for (const b of this.hardware) {
+      const rb = this.engine.bodies.get(b.id).rb;
+      const p=rb.translation(), q=rb.rotation(), v=rb.linvel();
+      const entry={pos:[p.x,p.y,p.z],quat:[q.x,q.y,q.z,q.w],vel:[v.x,v.y,v.z],restZ:b.at[2]};
+      bodyMap.set(b.id,entry);
+      if (aliases[b.id]) bodyMap.set(aliases[b.id],entry);
+      if (b.id.startsWith('pkey-')) bodyMap.set('piano-key-'+b.id.slice(5),entry);
+      if (b.id==='piano-pedal-sustain') entry.depressionM=2*(b.at[2]-p.z);
+      if (b.id==='cabinet-drawer') entry.extensionM=slide('j-cabinet-drawer');
+      if (b.id==='jumper-wire') entry.inserted=slide('j-pin')<.001;
+      if (b.id==='micropipette') {
+        entry.stroke=Math.max(0,-slide('j-plunger'));
+        entry.tipPos=add3(entry.pos,rotq(entry.quat,[0,0,-.084]));
+      }
+      if (b.id==='phillips-screwdriver') {
+        entry.tipPos=add3(entry.pos,rotq(entry.quat,[.108,0,0]));
+        entry.slotContact=contactForces.get(b.id)>0;
+      }
+      if (b.id==='hex-pencil' || b.id==='rubber-eraser') {
+        entry.tipLocalOffset=b.id==='hex-pencil'?(this.interactiveSpec.draftingGuide?[0,0,-.088]:[.088,0,0]):[0,0,-.0055];
+        const r=rotq(entry.quat,entry.tipLocalOffset), w=rb.angvel();
+        entry.tipVelWorld=add3(entry.vel,cross3([w.x,w.y,w.z],r));
+      }
+    }
+    this.hardwareState = Object.fromEntries(this.hardware.map(({id})=>[id,{
+      ...bodyMap.get(id),normalForceN:contactForces.get(id)??0,
+    }]));
     const prevLight = this.mechanisms.everyday?.roomLightIntensity ?? null;
-    this.mechanisms.step({ bodyMap, contactForces }, dtStep);
+    const closed = this.mechanisms.electronics?.switchClosed;
+    this.mechanisms.step({ bodyMap, contactForces }, dtStep, false);
+    if (closed !== this.mechanisms.electronics?.switchClosed) {
+      acousticEvents.push({kind:'tact_click',pos:bodyMap.get('bb-tact-switch').pos,impulse:.2});
+    }
+    const drawer = this.mechanisms.everyday?.drawerVelMps;
+    if (drawer && Math.abs(drawer)>.001 && this.audio.source('cabinet-drawer',bodyMap.get('cabinet-drawer').pos))
+      this.audio.engine.exciteFriction('cabinet-drawer',1.8*9.81,drawer,.2,{durationS:dtStep});
 
     // Emit acoustic events from piano hammer strikes, writing/erasing contact, and wall toggle switch!
     if (this.mechanisms.piano) {
@@ -1276,7 +1317,7 @@ class CommandAGISimSession {
           kind: 'piano_note',
           midi: ev.midi,
           note: ev.name,
-          velocity: ev.velocity,
+          velocity: ev.velocity, velocityMps:ev.velocityMps, displacementM:ev.displacementM,
           pos: kp ? [...kp.pos] : [0, 0.25, 0.74],
           impulse: Math.max(0.2, ev.velocity),
         });
@@ -1339,10 +1380,11 @@ class CommandAGISimSession {
   async _syncDynamicVisualsToWebgl({ force = false } = {}) {
     if (!this.webgl || !this.mechanisms) return;
 
-    if (this.mechanisms.exam && (force || this.mechanisms.exam._dirtyVisual)) {
-      const rgb = this.mechanisms.exam.renderPageRgb();
-      const w = this.mechanisms.exam.writingEngine.resX;
-      const h = this.mechanisms.exam.writingEngine.resY;
+    const surface = this.mechanisms.exam ?? this.mechanisms.painting;
+    if (surface && (force || surface._dirtyVisual)) {
+      const rgb = surface.renderPageRgb();
+      const w = surface.writingEngine.resX;
+      const h = surface.writingEngine.resY;
       const b64 = Buffer.from(rgb.buffer, rgb.byteOffset, rgb.byteLength).toString('base64');
       await this.webgl.updatePaperRgbBase64(b64, w, h);
     }
@@ -1485,6 +1527,11 @@ class CommandAGISimSession {
       cache: this.cache,
       boundCad: this.boundCad,
       bodyLooks: this.bodyLooks,
+      robotLooks: this.robotLooks,
+      skinnedLooks:this.skinnedLooks,
+      exam:this.mechanisms?.exam ?? this.mechanisms?.painting, canvas:this.interactiveSpec?.canvas, cableAnchor:this.anchor,
+      ledPositions:this.interactiveSpec?.ledPositions, ledStates:this.mechanisms?.electronics?.getState().ledStates,
+      light:this.engine.bodies.has('light-switch-toggle') ? this.mechanisms.everyday.roomLightIntensity : 1,
       realG1: this.realG1,
       cameraPresets: this.cameraPresets,
       monitorSpec: this.monitorSpec,
@@ -1542,6 +1589,7 @@ class CommandAGISimSession {
     const combinedViolations = [...(audRep.violations || []), ...(mechAudit.violations || [])];
     const causalityReport = {
       ...audRep,
+      linked:this.trace.linked, unattributed:this.trace.unattributed,
       ok: Boolean(audRep.passed) && Boolean(mechAudit.ok) && combinedViolations.length === 0,
       mechanism_checks: mechAudit.checks ?? {},
       violations: combinedViolations,
@@ -1575,6 +1623,8 @@ class CommandAGISimSession {
         : { x: 0.0, y: 0.0, yaw: 0.0, lift_mm: 0.0, tracking: false, local_friction: 0.25 }),
       peripheral_events: peripheralEvents,
       acoustic_events: acousticEvents,
+      hardware: this.hardwareState,
+      audio_b64: this.audioBlock && Buffer.from(this.audioBlock.buffer).toString('base64'),
       dust_stats: {
         particle_count: pset?.count ?? 0,
         mean_key_dust: Number(meanKeyDust.toFixed(4)),
@@ -1585,6 +1635,7 @@ class CommandAGISimSession {
   }
 
   async step(req) {
+    if (req.wrist_delta != null && !this.nativeRobot) throw Error("Wrist roll requires a native arm");
     // Update live OS framebuffer if provided
     if (req.screen_rgb_b64 && req.screen_w && req.screen_h) {
       const buf = Buffer.from(req.screen_rgb_b64, 'base64');
@@ -1595,7 +1646,43 @@ class CommandAGISimSession {
       this.screenDirtyWebgl = true;
     }
 
+    const control = req.ik_target ?? req.action ?? (req.wrist_delta != null ? [req.wrist_delta] : null);
+    this.action = control && {step:this.stepCount,time:this.engine.t,magnitude:Math.hypot(...control),
+      detail:{target:control,side:req.ik_side,grip:req.grip}};
     const frameBefore = this.engine.frame();
+    const samples = Math.round(this.config.audioRate/this.config.controlHz);
+    this.audioBlock = new Float32Array(samples*2);
+    let cursor=0, consumed=0, observed=0;
+    const synthesize = (s,substeps,dt) => {
+      if (this.hardware.length) this._stepDomainMechanisms(dt, acousticEvents);
+      for (const mech of this.recorders) {
+        for (const record of mech.consumeCausalRecords?.() ?? [])
+          this.trace.output(record,this.stepCount,this.engine.t);
+      }
+      while (observed < peripheralEvents.length) {
+        const e = peripheralEvents[observed++];
+        const id = e.type === 'key_down' ? this.audio.keys.get(e.key)
+          : e.type === 'mouse_down' ? (e.button === 'left' ? 'mouse-lmb' : 'mouse-rmb') : null;
+        if (id) this.trace.output({sourceId:id,targetId:'computer',channel:e.type,detail:e},this.stepCount,this.engine.t);
+      }
+      this.audio.contacts(this.engine.contacts,dt);
+      if (this.nativeRobot) {
+        this.audio.nativeContacts(this.nativeContacts,dt);
+        this.nativeContacts.clear();
+      }
+      while (consumed<acousticEvents.length) this.audio.event(acousticEvents[consumed++],dt);
+      const end=Math.round(samples*(s+1)/substeps);
+      const head=this.engine.bodies.get(this.built.robot.headBodyId)?.rb;
+      const p=head?.translation(), q=head?.rotation();
+      const ear = side => add3([p.x,p.y,p.z],rotq([q.x,q.y,q.z,q.w],this.built.robot.earOffsets[side]));
+      const ears=head ? {leftEar:ear('left'),rightEar:ear('right')} : null;
+      if (end>cursor) {
+        const out=this.mechanisms.renderAudio(end-cursor,ears);
+        this.audioBlock.set(out.left,cursor);
+        this.audioBlock.set(out.right,samples+cursor);
+      }
+      cursor=end;
+    };
     const peripheralEvents = [];
     const acousticEvents = [];
     let mouseState = null;
@@ -1611,6 +1698,7 @@ class CommandAGISimSession {
           const f = this.engine.frame();
           mouseState = this._processContactsAndPeripherals(f, peripheralEvents, acousticEvents, dtPhys * 3);
         }
+        synthesize(s,substeps,dtPhys);
       }
     } else if (this.realG1) {
       // REAL 44-body standing Unitree G1-Dex3: 500 Hz physics with live walk.onnx BalanceStand + arm_sdk + handcmd!
@@ -1638,8 +1726,15 @@ class CommandAGISimSession {
       for (let s = 0; s < substeps; s++) {
         if (s % controlInterval === 0) {
           const f = this.engine.frame();
+          if (targetPos && !this.hasComputer) {
+            this.qTargets = this._computeIkTargets(f, {targetPos,side,useWaist:false,
+              maxStepRad:Math.min(.045,req.ik_max_step ?? .045),damping:.16});
+            this.built.robot.actuatedJoints.forEach((j,i) => {
+              this.realG1.reach.cmdQ[j.name] = this.qTargets[i];
+            });
+          }
           const cmds = this.realG1.reach.buildReachCommands(this.engine, f, {
-            targetPos,
+            targetPos:this.hasComputer ? targetPos : null,
             side,
             maxStepRad: req.ik_max_step ?? 0.14,
           });
@@ -1652,16 +1747,24 @@ class CommandAGISimSession {
           const f = this.engine.frame();
           mouseState = this._processContactsAndPeripherals(f, peripheralEvents, acousticEvents, dtPhys * 6);
         }
+        synthesize(s,substeps,dtPhys);
       }
       this.qTargets = this.built.robot.actuatedJoints.map(j => this.realG1.reach.cmdQ[j.name] ?? j.q0);
     } else if (this.nativeRobot) {
       const dtPhys = 1 / this.engine.hz;
       const substeps = req.substeps ?? Math.max(1, Math.round(this.engine.hz / this.config.controlHz));
+      if (req.wrist_delta != null) {
+        const {model, state} = this.nativeRobot.robot;
+        const wrist = model.joints[model.chain - 1];
+        const value = Math.max(wrist.lo, Math.min(wrist.hi, state.target[wrist.index] + req.wrist_delta));
+        this.engine.apply({verb:'actuator',robot:'r0',name:wrist.name,value});
+      }
+      if (req.grip != null) this.engine.apply({verb:'grip',robot:'r0',close:req.grip});
       if (req.ik_target) {
         try {
-          this.engine.apply({ verb: 'ik', robot: 'r0', target: req.ik_target, tolerance: 0.22, over: substeps * dtPhys });
-        } catch {
-          // Graceful fallback when IK target is beyond a short desktop arm's reach
+          this.engine.apply({ verb: 'ik', robot: 'r0', target: req.ik_target, axis:req.tool_axis ? "z" : null, along:req.tool_axis, tolerance: 0.03, over: substeps * dtPhys });
+        } catch (err) {
+          if (!String(err).includes("out of its reach")) throw err;
         }
       } else if (Array.isArray(req.action)) {
         const joints = this.built.robot.actuatedJoints;
@@ -1671,7 +1774,7 @@ class CommandAGISimSession {
         for (let i = 0; i < Math.min(joints.length, req.action.length); i++) {
           const j = joints[i];
           const [lo, hi] = j.limits;
-          const prev = this.nativeRobot.targets[j.name] ?? j.q0;
+          const prev = this.nativeRobot.robot.state.target[i] ?? j.q0;
           const next = mode === 'joint_position'
             ? lo + (Math.max(-1, Math.min(1, req.action[i])) + 1) * 0.5 * (hi - lo)
             : Math.max(lo, Math.min(hi, prev + req.action[i] * scale));
@@ -1688,6 +1791,7 @@ class CommandAGISimSession {
           const f = this.engine.frame();
           mouseState = this._processContactsAndPeripherals(f, peripheralEvents, acousticEvents, dtPhys * 3);
         }
+        synthesize(s,substeps,dtPhys);
       }
       this.qTargets = Array.from(this.nativeRobot.robot.state.q);
     } else {
@@ -1736,13 +1840,14 @@ class CommandAGISimSession {
           const f = this.engine.frame();
           mouseState = this._processContactsAndPeripherals(f, peripheralEvents, acousticEvents, dtPhys * 3);
         }
+        synthesize(s,substeps,dtPhys);
       }
     }
 
     this.stepCount += 1;
     const frameAfter = this.engine.frame();
     const dtControl = 1 / Math.max(1, this.config.controlHz);
-    this._stepDomainMechanisms(frameAfter, dtControl, acousticEvents);
+    if (!this.hardware.length) this.mechanisms.step({}, dtControl, false);
     this._auditDynamicBodies(frameAfter, dtControl);
     await this._syncDynamicVisualsToWebgl();
 
@@ -1758,11 +1863,11 @@ class CommandAGISimSession {
   }
 
   getPaperRgb(req = {}) {
-    const exam = this.mechanisms?.exam;
+    const exam = this.mechanisms?.exam ?? this.mechanisms?.painting;
     if (!exam) {
       return { ok: true, available: false, width: 0, height: 0, rgb_b64: null };
     }
-    const pageIndex = req.page_index ?? exam.activePage;
+    const pageIndex = req.page_index ?? exam.activePage ?? 0;
     const rgb = exam.renderPageRgb(pageIndex);
     const width = exam.writingEngine.resX;
     const height = exam.writingEngine.resY;

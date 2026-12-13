@@ -68,16 +68,12 @@ ALL_DOMAINS: tuple[str, ...] = (
     "everyday_manipulation",
 )
 
+# The laboratory includes both the LIMS terminal and physical lab hardware.
 DOMAIN_ENVIRONMENT_PRESETS: tuple[str, ...] = (
-    "exam_classroom",
-    "music_conservatory",
-    "electronics_workbench",
-    "scientific_lab",
-    "home_living_room",
+    "written_exam_hall", "piano_conservatory", "electronics_workbench",
+    "wet_lab_clinic", "everyday_manipulation",
 )
-
-# 8 workplace suites from env.WORKPLACE_PRESETS + 5 embodied domain suites = 13 presets
-ALL_ENVIRONMENT_PRESETS: tuple[str, ...] = tuple(WORKPLACE_PRESETS) + DOMAIN_ENVIRONMENT_PRESETS
+ALL_ENVIRONMENT_PRESETS: tuple[str, ...] = tuple(WORKPLACE_PRESETS)
 
 # Keys that represent privileged ground-truth / agent intention and must NEVER be
 # trusted by physical evaluators or exposed into agent observations.
@@ -1905,22 +1901,12 @@ _HELD_OUT_ROBOTS: tuple[str, ...] = (
 
 # All 13 varied presets partitioned strictly into disjoint train (8) and held-out (5) sets
 _TRAIN_ENVIRONMENTS: tuple[str, ...] = (
-    "modern_office",
-    "warehouse_dispatch",
-    "wet_lab_clinic",
-    "factory_cnc_cell",
-    "creative_studio",
-    "exam_classroom",
-    "music_conservatory",
-    "electronics_workbench",
+    "modern_office", "warehouse_dispatch", "factory_cnc_cell",
+    *DOMAIN_ENVIRONMENT_PRESETS,
 )
 
 _HELD_OUT_ENVIRONMENTS: tuple[str, ...] = (
-    "trading_desk",
-    "datacenter_noc",
-    "social_coworking",
-    "scientific_lab",
-    "home_living_room",
+    "trading_desk", "datacenter_noc", "social_coworking", "office_1970s", "creative_studio",
 )
 
 
@@ -1962,12 +1948,12 @@ def _build_benchmark_tasks() -> tuple[tuple[BenchmarkTaskSpec, ...], tuple[Bench
             split="train",
             title="Geometry Exam: Freehand Circle",
             instruction="Draw a closed circle inside the designated answer box using the graphite pencil.",
-            default_env_preset="exam_classroom",
+            default_env_preset="written_exam_hall",
             difficulty="medium",
             time_limit_s=50.0,
             energy_budget_j=80.0,
             evaluator_config={"target_kind": "circle", "target_roi": (0.15, 0.15, 0.85, 0.85), "pass_threshold": 0.75},
-            allowed_env_presets=("exam_classroom", "modern_office"),
+            allowed_env_presets=("written_exam_hall",),
             tags=("handwriting", "geometry", "circle"),
         ),
         BenchmarkTaskSpec(
@@ -1976,12 +1962,12 @@ def _build_benchmark_tasks() -> tuple[tuple[BenchmarkTaskSpec, ...], tuple[Bench
             split="train",
             title="Multiple-Choice Exam: Checkmark Selection",
             instruction="Place a clear checkmark inside Answer Box B on the exam sheet.",
-            default_env_preset="exam_classroom",
+            default_env_preset="written_exam_hall",
             difficulty="easy",
             time_limit_s=40.0,
             energy_budget_j=70.0,
             evaluator_config={"target_kind": "checkmark", "target_roi": (0.20, 0.20, 0.80, 0.80), "pass_threshold": 0.75},
-            allowed_env_presets=("exam_classroom", "creative_studio"),
+            allowed_env_presets=("written_exam_hall",),
             tags=("handwriting", "checkmark"),
         ),
         # --- musical_instrument (train) ---
@@ -1991,7 +1977,7 @@ def _build_benchmark_tasks() -> tuple[tuple[BenchmarkTaskSpec, ...], tuple[Bench
             split="train",
             title="Acoustic Piano: C-Major Arpeggio",
             instruction="Play C4, E4, G4 sequentially on the acoustic piano with clean timing.",
-            default_env_preset="music_conservatory",
+            default_env_preset="piano_conservatory",
             difficulty="medium",
             time_limit_s=30.0,
             energy_budget_j=75.0,
@@ -2005,7 +1991,7 @@ def _build_benchmark_tasks() -> tuple[tuple[BenchmarkTaskSpec, ...], tuple[Bench
                 "max_onset_error_s": 0.10,
                 "pass_threshold": 0.75,
             },
-            allowed_env_presets=("music_conservatory", "creative_studio"),
+            allowed_env_presets=("piano_conservatory",),
             tags=("piano", "pitch", "timing"),
         ),
         BenchmarkTaskSpec(
@@ -2014,7 +2000,7 @@ def _build_benchmark_tasks() -> tuple[tuple[BenchmarkTaskSpec, ...], tuple[Bench
             split="train",
             title="Acoustic Piano: Piano vs. Forte Dynamics",
             instruction="Strike A4 softly (piano) followed by A4 strongly (forte) with distinct dynamic contrast.",
-            default_env_preset="music_conservatory",
+            default_env_preset="piano_conservatory",
             difficulty="hard",
             time_limit_s=30.0,
             energy_budget_j=80.0,
@@ -2027,7 +2013,7 @@ def _build_benchmark_tasks() -> tuple[tuple[BenchmarkTaskSpec, ...], tuple[Bench
                 "max_cents_error": 30.0,
                 "pass_threshold": 0.75,
             },
-            allowed_env_presets=("music_conservatory", "creative_studio"),
+            allowed_env_presets=("piano_conservatory",),
             tags=("piano", "dynamics", "velocity"),
         ),
         # --- electronics_repair (train) ---
@@ -2048,7 +2034,7 @@ def _build_benchmark_tasks() -> tuple[tuple[BenchmarkTaskSpec, ...], tuple[Bench
                 "min_led_current_ma": 5.0,
                 "max_led_current_ma": 30.0,
             },
-            allowed_env_presets=("electronics_workbench", "factory_cnc_cell"),
+            allowed_env_presets=("electronics_workbench",),
             tags=("breadboard", "circuit", "mna"),
         ),
         BenchmarkTaskSpec(
@@ -2062,7 +2048,7 @@ def _build_benchmark_tasks() -> tuple[tuple[BenchmarkTaskSpec, ...], tuple[Bench
             time_limit_s=70.0,
             energy_budget_j=110.0,
             evaluator_config={"require_circuit": False, "require_fastener": True, "min_screw_turns": 4.0},
-            allowed_env_presets=("electronics_workbench", "factory_cnc_cell"),
+            allowed_env_presets=("electronics_workbench",),
             tags=("screwdriver", "fastener", "mechanical"),
         ),
         # --- scientific_lab (train) ---
@@ -2106,12 +2092,12 @@ def _build_benchmark_tasks() -> tuple[tuple[BenchmarkTaskSpec, ...], tuple[Bench
             split="train",
             title="Articulated Hinged Cabinet Opening",
             instruction="Grasp the cabinet handle and swing the hinged door open to 75 degrees (±8 deg).",
-            default_env_preset="modern_office",
+            default_env_preset="everyday_manipulation",
             difficulty="easy",
             time_limit_s=45.0,
             energy_budget_j=95.0,
             evaluator_config={"check_door": True, "target_door_angle_deg": 75.0, "door_tol_deg": 8.0},
-            allowed_env_presets=("modern_office", "creative_studio"),
+            allowed_env_presets=("everyday_manipulation",),
             tags=("articulated", "cabinet", "hinge"),
         ),
         BenchmarkTaskSpec(
@@ -2120,12 +2106,12 @@ def _build_benchmark_tasks() -> tuple[tuple[BenchmarkTaskSpec, ...], tuple[Bench
             split="train",
             title="Prismatic Sliding Drawer Extension",
             instruction="Pull the desk drawer open smoothly to 0.24 m (±0.025 m).",
-            default_env_preset="modern_office",
+            default_env_preset="everyday_manipulation",
             difficulty="easy",
             time_limit_s=45.0,
             energy_budget_j=95.0,
             evaluator_config={"check_drawer": True, "target_drawer_extension_m": 0.24, "drawer_tol_m": 0.025},
-            allowed_env_presets=("modern_office", "warehouse_dispatch"),
+            allowed_env_presets=("everyday_manipulation",),
             tags=("articulated", "drawer", "prismatic"),
         ),
     )
@@ -2172,7 +2158,7 @@ def _build_benchmark_tasks() -> tuple[tuple[BenchmarkTaskSpec, ...], tuple[Bench
             split="held_out",
             title="Math Exam: Handwritten Answer '42'",
             instruction='Write the numerical answer "42" legibly inside the answer box.',
-            default_env_preset="social_coworking",
+            default_env_preset="written_exam_hall",
             difficulty="hard",
             time_limit_s=65.0,
             energy_budget_j=95.0,
@@ -2182,7 +2168,7 @@ def _build_benchmark_tasks() -> tuple[tuple[BenchmarkTaskSpec, ...], tuple[Bench
                 "target_roi": (0.10, 0.15, 0.90, 0.85),
                 "pass_threshold": 0.72,
             },
-            allowed_env_presets=("social_coworking", "home_living_room"),
+            allowed_env_presets=("written_exam_hall",),
             tags=("handwriting", "digits", "held_out"),
         ),
         BenchmarkTaskSpec(
@@ -2191,12 +2177,12 @@ def _build_benchmark_tasks() -> tuple[tuple[BenchmarkTaskSpec, ...], tuple[Bench
             split="held_out",
             title="Technical Drafting: Closed Rectangular Box",
             instruction="Draw a closed rectangular box inside the drafting region.",
-            default_env_preset="home_living_room",
+            default_env_preset="written_exam_hall",
             difficulty="medium",
             time_limit_s=55.0,
             energy_budget_j=85.0,
             evaluator_config={"target_kind": "box", "target_roi": (0.12, 0.12, 0.88, 0.88), "pass_threshold": 0.75},
-            allowed_env_presets=("home_living_room", "social_coworking"),
+            allowed_env_presets=("written_exam_hall",),
             tags=("handwriting", "geometry", "box", "held_out"),
         ),
         # --- musical_instrument (held_out) ---
@@ -2206,7 +2192,7 @@ def _build_benchmark_tasks() -> tuple[tuple[BenchmarkTaskSpec, ...], tuple[Bench
             split="held_out",
             title="Expressive D-Minor Phrase with Crescendo",
             instruction="Play D4 (piano), F4 (piano), and A4 (forte) with crisp pitch and strong crescendo.",
-            default_env_preset="home_living_room",
+            default_env_preset="piano_conservatory",
             difficulty="hard",
             time_limit_s=35.0,
             energy_budget_j=85.0,
@@ -2220,7 +2206,7 @@ def _build_benchmark_tasks() -> tuple[tuple[BenchmarkTaskSpec, ...], tuple[Bench
                 "max_cents_error": 30.0,
                 "pass_threshold": 0.75,
             },
-            allowed_env_presets=("home_living_room", "social_coworking"),
+            allowed_env_presets=("piano_conservatory",),
             tags=("piano", "dynamics", "held_out"),
         ),
         BenchmarkTaskSpec(
@@ -2229,7 +2215,7 @@ def _build_benchmark_tasks() -> tuple[tuple[BenchmarkTaskSpec, ...], tuple[Bench
             split="held_out",
             title="Precision Octave Leap (C4 -> C5)",
             instruction="Play Middle C (C4) then leap cleanly to C5 with accurate timing.",
-            default_env_preset="social_coworking",
+            default_env_preset="piano_conservatory",
             difficulty="medium",
             time_limit_s=30.0,
             energy_budget_j=80.0,
@@ -2241,7 +2227,7 @@ def _build_benchmark_tasks() -> tuple[tuple[BenchmarkTaskSpec, ...], tuple[Bench
                 "max_cents_error": 28.0,
                 "pass_threshold": 0.75,
             },
-            allowed_env_presets=("social_coworking", "home_living_room"),
+            allowed_env_presets=("piano_conservatory",),
             tags=("piano", "octave", "held_out"),
         ),
         # --- electronics_repair (held_out) ---
@@ -2251,7 +2237,7 @@ def _build_benchmark_tasks() -> tuple[tuple[BenchmarkTaskSpec, ...], tuple[Bench
             split="held_out",
             title="Full Circuit Repair & Enclosure Fastening",
             instruction="Complete the LED indicator circuit safely (5-30 mA, no short) and seat the chassis screw (>=4 turns).",
-            default_env_preset="datacenter_noc",
+            default_env_preset="electronics_workbench",
             difficulty="hard",
             time_limit_s=95.0,
             energy_budget_j=140.0,
@@ -2263,7 +2249,7 @@ def _build_benchmark_tasks() -> tuple[tuple[BenchmarkTaskSpec, ...], tuple[Bench
                 "max_led_current_ma": 30.0,
                 "min_screw_turns": 4.0,
             },
-            allowed_env_presets=("datacenter_noc", "scientific_lab"),
+            allowed_env_presets=("electronics_workbench",),
             tags=("circuit", "fastener", "combined", "held_out"),
         ),
         BenchmarkTaskSpec(
@@ -2272,7 +2258,7 @@ def _build_benchmark_tasks() -> tuple[tuple[BenchmarkTaskSpec, ...], tuple[Bench
             split="held_out",
             title="Reverse-Polarity LED Rework",
             instruction="Flip and seat the reverse-biased LED so led_pwr conducts cleanly between 5 and 30 mA.",
-            default_env_preset="scientific_lab",
+            default_env_preset="electronics_workbench",
             difficulty="medium",
             time_limit_s=70.0,
             energy_budget_j=105.0,
@@ -2283,7 +2269,7 @@ def _build_benchmark_tasks() -> tuple[tuple[BenchmarkTaskSpec, ...], tuple[Bench
                 "min_led_current_ma": 5.0,
                 "max_led_current_ma": 30.0,
             },
-            allowed_env_presets=("scientific_lab", "datacenter_noc"),
+            allowed_env_presets=("electronics_workbench",),
             tags=("circuit", "polarity", "held_out"),
         ),
         # --- scientific_lab (held_out) ---
@@ -2293,7 +2279,7 @@ def _build_benchmark_tasks() -> tuple[tuple[BenchmarkTaskSpec, ...], tuple[Bench
             split="held_out",
             title="End-to-End Wet-Lab Assay (Weigh, Pipette, Focus)",
             instruction="Weigh 500.0 mg (±3 mg), transfer 50.0 uL (±1.5 uL) with full conservation, and focus microscope (>=0.85).",
-            default_env_preset="scientific_lab",
+            default_env_preset="wet_lab_clinic",
             difficulty="hard",
             time_limit_s=120.0,
             energy_budget_j=150.0,
@@ -2308,7 +2294,7 @@ def _build_benchmark_tasks() -> tuple[tuple[BenchmarkTaskSpec, ...], tuple[Bench
                 "check_microscope": True,
                 "min_focus_score": 0.85,
             },
-            allowed_env_presets=("scientific_lab",),
+            allowed_env_presets=("wet_lab_clinic",),
             tags=("balance", "pipette", "microscope", "held_out"),
         ),
         BenchmarkTaskSpec(
@@ -2317,12 +2303,12 @@ def _build_benchmark_tasks() -> tuple[tuple[BenchmarkTaskSpec, ...], tuple[Bench
             split="held_out",
             title="Optical Microscope Fine-Focus Calibration",
             instruction="Adjust coarse and fine focus knobs until specimen optical sharpness reaches at least 0.85.",
-            default_env_preset="scientific_lab",
+            default_env_preset="wet_lab_clinic",
             difficulty="medium",
             time_limit_s=55.0,
             energy_budget_j=80.0,
             evaluator_config={"check_microscope": True, "min_focus_score": 0.85},
-            allowed_env_presets=("scientific_lab",),
+            allowed_env_presets=("wet_lab_clinic",),
             tags=("microscope", "optics", "held_out"),
         ),
         # --- everyday_manipulation (held_out) ---
@@ -2332,7 +2318,7 @@ def _build_benchmark_tasks() -> tuple[tuple[BenchmarkTaskSpec, ...], tuple[Bench
             split="held_out",
             title="Domestic Room Setup (Door, Drawer & Light Switch)",
             instruction="Open cabinet to 60 deg, pull drawer to 0.20 m, and toggle the wall light switch ON (1.0).",
-            default_env_preset="home_living_room",
+            default_env_preset="everyday_manipulation",
             difficulty="hard",
             time_limit_s=85.0,
             energy_budget_j=135.0,
@@ -2346,7 +2332,7 @@ def _build_benchmark_tasks() -> tuple[tuple[BenchmarkTaskSpec, ...], tuple[Bench
                 "check_light": True,
                 "target_light_intensity": 1.0,
             },
-            allowed_env_presets=("home_living_room", "social_coworking"),
+            allowed_env_presets=("everyday_manipulation",),
             tags=("door", "drawer", "light_switch", "held_out"),
         ),
         BenchmarkTaskSpec(
@@ -2355,7 +2341,7 @@ def _build_benchmark_tasks() -> tuple[tuple[BenchmarkTaskSpec, ...], tuple[Bench
             split="held_out",
             title="End-of-Day Closeout (Close Cabinet & Switch Off)",
             instruction="Close the cabinet door to 0 deg (±5 deg) and toggle the room light OFF (0.0).",
-            default_env_preset="home_living_room",
+            default_env_preset="everyday_manipulation",
             difficulty="medium",
             time_limit_s=55.0,
             energy_budget_j=95.0,
@@ -2366,7 +2352,7 @@ def _build_benchmark_tasks() -> tuple[tuple[BenchmarkTaskSpec, ...], tuple[Bench
                 "check_light": True,
                 "target_light_intensity": 0.0,
             },
-            allowed_env_presets=("home_living_room", "social_coworking"),
+            allowed_env_presets=("everyday_manipulation",),
             tags=("door", "light_switch", "held_out"),
         ),
     )
@@ -2505,10 +2491,10 @@ class UnifiedEmbodiedBenchmarkSuite:
             compat = [p for p in task_spec.allowed_env_presets if p in env_pool]
             if compat:
                 resolved_env = str(compat[int(rng.integers(0, len(compat)))])
-            elif task_spec.default_env_preset in env_pool:
-                resolved_env = task_spec.default_env_preset
             else:
-                resolved_env = str(env_pool[int(rng.integers(0, len(env_pool)))])
+                # A held-out task can require a unique training fixture. Never
+                # substitute an arbitrary office for a missing mechanism.
+                resolved_env = task_spec.default_env_preset
 
         perturbation = self.randomizer.sample(seed=int(seed), split=sp)
 
@@ -2517,6 +2503,7 @@ class UnifiedEmbodiedBenchmarkSuite:
             "split": sp,
             "robot": resolved_robot,
             "env_preset": resolved_env,
+            "environment_held_out": resolved_env in _HELD_OUT_ENVIRONMENTS,
             "domain": task_spec.domain,
             "task_id": task_spec.task_id,
             "task_spec": task_spec,

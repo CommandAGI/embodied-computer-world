@@ -148,10 +148,13 @@ class CommandAGISimClient:
         screen_rgb: np.ndarray | None = None,
         render_cameras: list[str | dict[str, Any]] | None = None,
         skip_render: bool = False,
+        wrist_delta: float | None = None,
+        grip: bool | None = None,
+        tool_axis: list[float] | None = None,
         include_depth: bool = True,
     ) -> dict[str, Any]:
         payload: dict[str, Any] = {
-            "cmd": "step",
+            "cmd": "step", "wrist_delta": wrist_delta, "grip": grip, "tool_axis": tool_axis,
             "action_mode": action_mode,
             "delta_scale": float(delta_scale),
             "skip_render": bool(skip_render),

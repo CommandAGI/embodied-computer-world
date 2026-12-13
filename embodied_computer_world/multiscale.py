@@ -623,6 +623,7 @@ def benchmark_pareto_curve(
     tiers: Sequence[str | FidelityProfile] = ("rl_fast", "standard", "reference_audit"),
     parallel_workers: Sequence[int] = (1, 2),
     seed: int = 42,
+    headless: bool = False,
 ) -> dict[str, Any]:
     """Profile throughput vs. trajectory fidelity across multiscale tiers and parallel workers.
 
@@ -663,6 +664,7 @@ def benchmark_pareto_curve(
             "env_preset": env_preset,
             "seed": int(seed),
             "max_steps": max(steps + 10, 100),
+            "render_mode": None if headless else "rgb_array",
         }
         if equalized_use_real_g1 is not None:
             override_kwargs["use_real_g1"] = equalized_use_real_g1
@@ -772,6 +774,7 @@ def benchmark_pareto_curve(
             "env_preset": env_preset,
             "base_seed": int(seed),
             "max_steps": max(steps + 10, 100),
+            "render_mode": None if headless else "rgb_array",
         }
         if equalized_use_real_g1 is not None:
             vec_kwargs["use_real_g1"] = equalized_use_real_g1
@@ -826,6 +829,7 @@ def benchmark_pareto_curve(
             "tiers": [p.name for p in profiles],
             "reference_tier": ref_profile.name,
             "parallel_profile": parallel_profile.name,
+            "headless": headless,
             "parallel_workers": [int(w) for w in parallel_workers],
             "seed": int(seed),
             "equalized_use_real_g1": equalized_use_real_g1,

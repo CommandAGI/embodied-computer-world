@@ -8,7 +8,7 @@ Embodies ANY of the 591 articulated robots in the CommandAGI Assets Library (def
   - Real CommandAGI granular dust particles (`kind: 'granular'`) settling & dispersing on impact
   - Dynamic 6-DoF cabled optical mouse with variable mousepad friction, braided USB cable pullback & 2.5 mm LOD
   - Elastic monitor mount that visibly wobbles on hard desk impacts + glare, smudges & z-buffer hand occlusion
-  - Stereo binaural head microphones (`obs["audio"]`) with physical switch clicks, scrapes, thuds & fan hum
+  - Stereo binaural head microphones (`obs["audio"]`) with physical switch clicks, scrapes and impacts
   - RealSense D435i noisy depth (`obs["depth"]`), noisy quantized joint encoders, drifting pelvis IMU & bus latency
   - Live OS backends: BuiltInDesktopBackend, ComputaCoSteppedBackend, CommandAGILocalBackend, CommandAGICloudBackend
   - Compatible with `commandagi.lerobot.RecordingWrapper` for LeRobot dataset collection
@@ -16,19 +16,27 @@ Embodies ANY of the 591 articulated robots in the CommandAGI Assets Library (def
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+import base64
+from dataclasses import dataclass
 from typing import Any
 
 import gymnasium as gym
-from gymnasium import spaces
 import numpy as np
+from gymnasium import spaces
 
-from .acoustics import BinauralAcousticSynthesizer
 from .catalog import RobotCatalog, RobotSpec
 from .computer_backend import BuiltInDesktopBackend, ComputerBackend, PeripheralEvent
-from .real_os_backend import DockerLinuxDesktopBackend, is_docker_linux_desktop_available
+from .real_os_backend import (
+    DockerLinuxDesktopBackend,
+    is_docker_linux_desktop_available,
+)
 from .robot_meshes import compile_real_robot_meshes
-from .sim_client import CommandAGISimClient, decode_depth_b64, decode_render_payload, decode_rgb_b64
+from .sim_client import (
+    CommandAGISimClient,
+    decode_depth_b64,
+    decode_render_payload,
+    decode_rgb_b64,
+)
 from .tasks import ComputerTask, TypeTextTask
 
 _KEY_TO_KEYSYM: dict[str, str] = {
@@ -82,7 +90,7 @@ class RealismConfig:
     optics_noise: bool = True          # CMOS noise + lens vignetting on robot head_cam
     glare_strength: float = 0.16       # diagonal window glare on monitor glass
     smudge_strength: float = 0.08      # fingerprints & surface smudges on screen
-    ambient_audio_level: float = 0.018 # workstation PC tower fan & room floor
+    ambient_audio_level: float = 0.018 # microphone noise floor, .018 corresponds to -86 dBFS
 
 
 class EmbodiedComputerEnv(gym.Env):
@@ -112,9 +120,15 @@ class EmbodiedComputerEnv(gym.Env):
         use_real_g1: bool = True,
         env_preset: str = "modern_office",
         include_humans: bool = False,
+        drafting_guide: bool = False,
+        typing_probes: bool = False,
+        lab_station: str = "balance",
+        allow_asset_download: bool = False,
         render_mode: str | None = "rgb_array",
     ) -> None:
         super().__init__()
+        if lab_station not in ("balance", "lims"):
+            raise ValueError("lab_station must be balance or lims")
         self.catalog = RobotCatalog.load()
         if str(robot).lower() in ("human-avatar", "human"):
             self.robot_spec = RobotSpec(
@@ -165,20 +179,8 @@ class EmbodiedComputerEnv(gym.Env):
 
         # Start offline CommandAGI SimEngine subprocess
         self._sim = CommandAGISimClient()
-        self._acoustics = BinauralAcousticSynthesizer(
-            sample_rate=self.audio_sample_rate,
-            seed=self.seed_val,
-            ambient_level=self.realism.ambient_audio_level,
-        )
-        self._hi_acoustics: BinauralAcousticSynthesizer | None = (
-            BinauralAcousticSynthesizer(
-                sample_rate=int(record_video_audio_hz),
-                seed=self.seed_val + 999,
-                ambient_level=self.realism.ambient_audio_level,
-            )
-            if record_video_audio_hz
-            else None
-        )
+        self.record_rate = record_video_audio_hz
+        self.mix_rate = max(self.audio_sample_rate, record_video_audio_hz or 0)
         self.recorded_hi_audio: list[np.ndarray] = []
 
         mesh_bundle_path = None
@@ -190,38 +192,49 @@ class EmbodiedComputerEnv(gym.Env):
                 mesh_bundle_path = None
         self.mesh_bundle_path = mesh_bundle_path
 
-        init_res = self._sim.init(
-            {
-                "robot_spec": {
-                    "slug": self.robot_spec.slug,
-                    "name": self.robot_spec.name,
-                    "manufacturer": self.robot_spec.manufacturer,
-                    "category": self.robot_spec.category,
-                    "dof": self.robot_spec.dof,
-                    "dimensions_mm": list(self.robot_spec.dimensions_mm) if self.robot_spec.dimensions_mm else None,
-                },
-                "mesh_bundle_path": mesh_bundle_path,
-                "seed": self.seed_val,
-                "dust_intensity": self.realism.dust_intensity,
-                "dust_particle_count": self.realism.dust_particle_count,
-                "friction_variance": self.realism.friction_variance,
-                "action_delay_steps": self.realism.action_delay_steps,
-                "sensor_noise": self.realism.sensor_noise,
-                "optics_noise": self.realism.optics_noise,
-                "glare_strength": self.realism.glare_strength,
-                "smudge_strength": self.realism.smudge_strength,
-                "hz": self.physics_hz,
-                "control_hz": self.control_hz,
-                "render_width": self.render_width,
-                "render_height": self.render_height,
-                "camera_name": self.camera,
-                "with_depth": True,
-                "renderer": self.renderer,
-                "use_real_g1": self.use_real_g1,
-                "env_preset": self.env_preset,
-                "include_humans": self.include_humans,
-            }
-        )
+        try:
+            init_res = self._sim.init(
+                {
+                    "robot_spec": {
+                        "slug": self.robot_spec.slug,
+                        "name": self.robot_spec.name,
+                        "manufacturer": self.robot_spec.manufacturer,
+                        "category": self.robot_spec.category,
+                        "dof": self.robot_spec.dof,
+                        "dimensions_mm": list(self.robot_spec.dimensions_mm) if self.robot_spec.dimensions_mm else None,
+                    },
+                    "mesh_bundle_path": mesh_bundle_path,
+                    "seed": self.seed_val,
+                    "dust_intensity": self.realism.dust_intensity,
+                    "dust_particle_count": self.realism.dust_particle_count,
+                    "friction_variance": self.realism.friction_variance,
+                    "action_delay_steps": self.realism.action_delay_steps,
+                    "sensor_noise": self.realism.sensor_noise,
+                    "optics_noise": self.realism.optics_noise,
+                    "glare_strength": self.realism.glare_strength,
+                    "smudge_strength": self.realism.smudge_strength,
+                    "hz": self.physics_hz,
+                    "control_hz": self.control_hz,
+                    "render_width": self.render_width,
+                    "render_height": self.render_height,
+                    "camera_name": self.camera,
+                    "with_depth": render_mode is not None,
+                    "headless": render_mode is None,
+                    "audio_rate": self.mix_rate,
+                    "mic_floor": self.realism.ambient_audio_level,
+                    "lab_station": lab_station,
+                    "renderer": self.renderer,
+                    "use_real_g1": self.use_real_g1,
+                    "env_preset": self.env_preset,
+                    "include_humans": self.include_humans,
+                    "drafting_guide": drafting_guide,
+                    "typing_probes": typing_probes,
+                    "allow_asset_download": allow_asset_download,
+                }
+            )
+        except BaseException:
+            self.close()
+            raise
 
         self.n_joints: int = int(init_res["n_joints"])
         self.joint_names: list[str] = list(init_res["joint_names"])
@@ -233,9 +246,6 @@ class EmbodiedComputerEnv(gym.Env):
         self.acoustic_profile: str = str(init_res.get("acoustic_profile", "office"))
         self.has_computer: bool = bool(init_res.get("has_computer", True))
         self.furniture_spec: dict[str, Any] | None = init_res.get("furniture_spec")
-        self._acoustics.room_profile = self.acoustic_profile
-        if self._hi_acoustics is not None:
-            self._hi_acoustics.room_profile = self.acoustic_profile
 
         # Action space: normalized joint deltas/positions OR 3D target deltas for IK
         if action_mode == "ee_ik_delta":
@@ -271,12 +281,16 @@ class EmbodiedComputerEnv(gym.Env):
         self._total_acoustic_events = 0
         self._episode_keys_pressed: list[str] = []
 
+    def monitor_frame(self) -> np.ndarray | None:
+        """Return the desktop RGB buffer queued for the next optical exposure."""
+        return None if self._last_screen is None else self._last_screen.copy()
+
     def get_key_positions(self) -> dict[str, Any]:
         """Return world 3D centers & per-key dust/stiffness/friction metadata from CommandAGI SimEngine."""
         return self._sim.get_keys()
 
     def get_paper_rgb(self, page_index: int | None = None) -> np.ndarray | None:
-        """Return raw HxWx3 uint8 RGB pixels of the physical exam notebook page (when available)."""
+        """Return raw HxWx3 uint8 RGB pixels of the physical notebook or canvas (when available)."""
         payload: dict[str, Any] = {"cmd": "get_paper_rgb"}
         if page_index is not None:
             payload["page_index"] = int(page_index)
@@ -370,11 +384,7 @@ class EmbodiedComputerEnv(gym.Env):
 
         self.computer.reset(scenario=self.task.scenario())
         self.task.on_reset(self.computer)
-        self._last_screen = self.computer.framebuffer()
-
-        self._acoustics.reset(seed=self.seed_val)
-        if self._hi_acoustics is not None:
-            self._hi_acoustics.reset(seed=self.seed_val + 999)
+        self._last_screen = self.computer.framebuffer() if self.render_mode and self.has_computer else None
 
         reset_res = self._sim.reset(seed=self.seed_val)
         self.has_computer = bool(reset_res.get("has_computer", self.has_computer))
@@ -385,11 +395,11 @@ class EmbodiedComputerEnv(gym.Env):
             action_mode="joint_delta",
             delta_scale=0.0,
             screen_rgb=self._last_screen if self.has_computer else None,
-            render_cameras=[self.camera],
-            include_depth=True,
+            render_cameras=[self.camera] if self.render_mode else [],
+            include_depth=bool(self.render_mode),
         )
         self._last_res = res
-        audio = self._acoustics.synthesize_step([], res.get("head_ears"), dt_step=self.dt_step)
+        audio = self._decode_audio(res, False)
         self._last_audio = audio
         obs = self._pack_observation(res, audio)
         info = self._build_info(res, reward=0.0, task_done=False)
@@ -410,10 +420,21 @@ class EmbodiedComputerEnv(gym.Env):
             action=act.tolist(),
             action_mode=self.action_mode,
             screen_rgb=self._last_screen if self.has_computer else None,
-            render_cameras=[self.camera],
-            include_depth=True,
+            render_cameras=[self.camera] if self.render_mode else [],
+            include_depth=bool(self.render_mode),
         )
         return self._finish_step(res)
+
+    def step_wrist(self, delta_radians: float):
+        """Increment the last revolute arm motor target, preserving the grip and other axes."""
+        if not np.isfinite(delta_radians):
+            raise ValueError("Wrist increment must be finite")
+        return self._finish_step(self._sim.step(
+            wrist_delta=float(delta_radians),
+            screen_rgb=self._last_screen if self.has_computer else None,
+            render_cameras=[self.camera] if self.render_mode else [],
+            skip_render=self.render_mode is None, include_depth=bool(self.render_mode),
+        ))
 
     def step_ik(
         self,
@@ -422,9 +443,13 @@ class EmbodiedComputerEnv(gym.Env):
         max_step_rad: float = 0.09,
         use_waist: bool = True,
         skip_render: bool = False,
+        grip: bool | None = None,
+        tool_axis: list[float] | None = None,
     ) -> tuple[dict[str, np.ndarray], float, bool, bool, dict[str, Any]]:
         """Step the robot using closed-loop DLS Jacobian IK over its real articulated joints (NO gantry!)."""
+        skip_render = skip_render or self.render_mode is None
         res = self._sim.step(
+            grip=grip, tool_axis=tool_axis,
             ik_target=[float(x) for x in target_pos],
             ik_side=side,
             ik_max_step=max_step_rad,
@@ -435,6 +460,25 @@ class EmbodiedComputerEnv(gym.Env):
             include_depth=not skip_render,
         )
         return self._finish_step(res)
+
+    def _decode_audio(self, res, record):
+        mix = np.frombuffer(base64.b64decode(res["audio_b64"]), dtype="<f4").reshape(2, -1)
+        if not np.isfinite(mix).all():
+            raise ValueError("Non-finite simulator audio")
+
+        def at_rate(rate):
+            n = round(rate * self.dt_step)
+            if n == mix.shape[1]:
+                return mix.copy()
+            # Average over each destination sample interval before decimation.
+            edges = np.linspace(0, mix.shape[1], n + 1)
+            integral = np.pad(mix.cumsum(axis=1, dtype=np.float64), ((0, 0), (1, 0)))
+            return np.array([np.diff(np.interp(edges, np.arange(len(c)), c)) / np.diff(edges)
+                             for c in integral], dtype=np.float32)
+
+        if record and self.record_rate:
+            self.recorded_hi_audio.append(at_rate(self.record_rate))
+        return at_rate(self.audio_sample_rate)
 
     def _finish_step(
         self,
@@ -448,17 +492,13 @@ class EmbodiedComputerEnv(gym.Env):
         self._total_events += len(periph_events)
         self._apply_peripheral_events(periph_events, sim_time=float(res.get("sim_time", 0.0)))
         self.computer.step_clock(self.dt_step * 1000.0)
-        self._last_screen = self.computer.framebuffer()
+        self._last_screen = self.computer.framebuffer() if self.render_mode and self.has_computer else None
 
-        # 2. Synthesize 3D binaural stereo microphone audio from live SimEngine contact & switch events!
+        # Decode the simulator microphone block on the same clock as the observations.
         acoustic_events = res.get("acoustic_events", [])
         self._total_acoustic_events += len(acoustic_events)
-        head_ears = res.get("head_ears")
-        audio = self._acoustics.synthesize_step(acoustic_events, head_ears, dt_step=self.dt_step)
+        audio = self._decode_audio(res, True)
         self._last_audio = audio
-        if self._hi_acoustics is not None:
-            hi_chunk = self._hi_acoustics.synthesize_step(acoustic_events, head_ears, dt_step=self.dt_step)
-            self.recorded_hi_audio.append(hi_chunk)
 
         # 3. Evaluate wrapped task on the live computer state
         info_pre = self._build_info(res, reward=0.0, task_done=False)
@@ -468,7 +508,7 @@ class EmbodiedComputerEnv(gym.Env):
         truncated = bool(self._step_count >= self.max_steps and not terminated)
 
         obs = self._pack_observation(res, audio)
-        info = self._build_info(res, reward=reward, task_done=terminated, task_info=task_metrics)
+        info = {**info_pre, "task_reward": reward, "task_done": terminated, "task_info": task_metrics or {}}
         return obs, reward, terminated, truncated, info
 
     def _build_info(
@@ -490,6 +530,7 @@ class EmbodiedComputerEnv(gym.Env):
             "acoustic_profile": str(res.get("acoustic_profile", self.acoustic_profile)),
             "has_computer": bool(res.get("has_computer", self.has_computer)),
             "furniture_spec": res.get("furniture_spec", self.furniture_spec),
+            "hardware": res.get("hardware", {}),
             "domain_telemetry": res.get("domain_telemetry"),
             "causality_report": res.get("causality_report") or {"ok": True, "violations": []},
             "humans_count": int(res.get("humans_count", self.humans_count)),

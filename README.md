@@ -16,7 +16,7 @@ Most benchmarks give agents clean API calls or cheat with floating Cartesian gan
 | **No Gantry Cheating — Real Humanoid Embodiment** | Default robot is the **Unitree G1** standing on the floor (`z = 0`), leaning with its waist and reaching with articulated 7-DoF arms & fingers to type and operate the mouse — plus **all 591 CommandAGI Library robots** (humanoids, dual-arm, arms, dexterous hands on articulated forearms, quadrupeds, mobile manipulators). |
 | **Granular Dust & Sticky Mechanical Switches** | Real CommandAGI granular dust particles (`particles: [{ kind: 'granular' }]`) settle on the keyboard, desk & mousepad and scatter on impact. All 61 ANSI keys have variable spring stiffness, variable friction, hysteresis, and per-key dust accumulation that causes gritty drag and gradually sheds with use. |
 | **Dynamic 6-DoF Cabled Optical Mouse** | Free-standing 6-DoF mouse (can translate, yaw, tilt, and get bumped askew) with a **variable mousepad friction map** (worn smooth center vs. dusty rough edges), **braided USB cable elastic pullback & yaw torque**, **2.5 mm optical lift-off distance (LOD) cutoff**, and physical LMB/RMB microswitches. |
-| **3D Stereo Binaural Microphones (`obs["audio"]`)** | Real stereo PCM waveforms spatialized to the robot's live left/right head microphones (distance attenuation + ILD + ITD): tactile switch clicks, keycap bottom-out thock & stabilizer rattle, dusty stem grit, Omron mouse microswitch snaps, mousepad fabric scraping, wooden desk knocks, and PC tower fan hum. |
+| **3D Stereo Binaural Microphones (`obs["audio"]`)** | The simulator renders contact impulses, sliding friction and coupled piano strings to a single stereo microphone stream for observations and recordings. |
 | **Optical, Depth & Sensor Imperfections** | Wobbling monitor on an elastic stand (desk slams shake the screen!), window glare, glass fingerprints/smudges, z-buffer hand occlusion of the live OS display, Intel RealSense D435i distance-squared noisy depth (`obs["depth"]`), quantized noisy joint encoders, drifting pelvis IMU (`obs["imu"]`), and control bus latency. |
 
 ---
@@ -71,7 +71,9 @@ ctrl.operate_mouse(click=True)     # Slides cabled mouse & clicks LMB microswitc
 env.close()
 ```
 
-### CLI & Walkthrough Video (with Synchronized Stereo Audio!)
+### CLI and walkthrough video
+
+See the [rollout report](IMPLEMENTATION.md) for prerequisites, measured outcomes and remaining limitations.
 
 ```bash
 # Browse all 591 CommandAGI robots
@@ -80,8 +82,11 @@ ecw robots --category humanoid
 # Run a live offline Unitree G1 demo
 ecw demo --robot unitree-g1 --text "hi"
 
-# Render an HD 1280x720 walkthrough MP4 with synchronized 44.1 kHz stereo binaural audio
-python examples/render_walkthrough_video.py
+# Run all 13 presets with local Chrome, Docker Linux desktops and real robot devices
+python examples/render_frontier_walkthrough.py
+
+# Run the software preview with built-in desktops
+python examples/render_frontier_walkthrough.py --offline-preview
 ```
 
 ---

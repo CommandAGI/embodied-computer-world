@@ -301,3 +301,136 @@ class HumanoidCoordinateFrameController:
                 on_step=on_step,
                 skip_render=skip_render,
             )
+
+
+class WorkplaceController:
+    """Scripted, fixture-aware baselines. All motion goes through joint motors.
+
+    The planner has access to scene geometry and measured hardware poses in
+    info. Only the actions and sensory observations are suitable BC examples.
+    """
+
+    def __init__(self, env, obs, info):
+        self.env, self.obs, self.info = env, obs, info
+        self.initial = info["hardware"]
+
+    def move(self, label, goal, steps, *, side="right", grip=None, speed=None, axis=None, max_step=0.09):
+        for _ in range(steps):
+            point = np.asarray(goal, dtype=float)
+            if speed:
+                tip = self.obs["ee_pos"] if side == "right" else np.asarray(self.info["ee_left_pos"])
+                bound = speed * self.env.dt_step
+                point = tip + np.clip(point - tip, -bound, bound)
+            self.obs, _, _, _, self.info = self.env.step_ik(
+                point, side=side, grip=grip, tool_axis=axis, max_step_rad=max_step
+            )
+            yield label, self.obs, self.info
+
+    def strike(self, midi=60, velocity=1.76):
+        x, y, z = self.initial[f"pkey-{midi}"]["pos"]
+        side = "left" if x < 0 else "right"
+        y -= 0.020 if midi % 12 in (1, 3, 6, 8, 10) else 0.052
+        yield from self.move("Approach", [x, y, z + 0.08], 22, side=side)
+        for j in range(12):
+            height = max(z - 0.008, z + 0.08 - velocity * (j + 1) * self.env.dt_step)
+            yield from self.move("Strike", [x, y, height], 1, side=side)
+            if any(e.get("midi") == midi for e in self.info["acoustic_events"]):
+                break
+        yield from self.move("Release", [x, y, z + 0.08], 6, side=side)
+
+    def draw(self):
+        # Push the passive drafting carriage with the closed jaws. The chuck
+        # provides normal force, the vertical bearing allows independent travel.
+        x, y, z = self.initial["hex-pencil"]["pos"]
+        if abs(z - 0.84) > 0.005:
+            raise ValueError("Drawing requires the passive drafting guide")
+        for j in range(65):
+            target = [x - 0.052 + np.clip(j - 24, 0, 30) * 0.0046, y, 0.99 if j < 14 else 0.88]
+            yield from self.move("Linear drafting guide", target, 1)
+
+    def grasp_transfer(self, source, destination):
+        x, y, z = source
+        u, v, w = destination
+        clearance = max(z, w) + 0.245
+        for label, point, n, closed in [
+            ("Approach", [x, y, z + 0.106], 25, False),
+            ("Lower", [x, y, z], 25, False),
+            ("Close jaws", [x, y, z], 18, True),
+            ("Lift", [x, y, clearance], 65, True),
+            ("Transfer", [u, v, clearance], 65, True),
+            ("Lower", [u, v, w], 55, True),
+            ("Release", [u, v, w], 35, False),
+        ]:
+            yield from self.move(label, point, n, grip=closed, speed=0.36, axis=[0, 0, 1])
+
+    def weigh(self):
+        yield from self.grasp_transfer([-0.56, 0.32, 0.814], [-0.56, 0.592, 0.935])
+
+    def erase(self):
+        from .tool_policy import erase
+
+        yield from erase(self)
+
+    def turn_screw(self, *, seat=False):
+        from .tool_policy import turn_screw
+
+        yield from turn_screw(self, seat=seat)
+
+    def press_switch(self):
+        x, y, z = self.initial["bb-tact-switch"]["pos"]
+        for label, h, n in [("Approach", 0.08, 22), ("Press", -0.008, 10), ("Retract", 0.08, 12)]:
+            for _ in range(n):
+                yield from self.move(label, [x, y, z + h], 1, axis=[0, 0, 1])
+                if h < 0 and self.info["domain_telemetry"]["mechanisms"]["electronics"]["switchClosed"]:
+                    break
+
+    def computer(self):
+        x, y, z = self.env.get_key_positions()["keys"]["h"]["center"]
+        for height, dy, n, v in [
+            (0.875, 0, 22, 0.08),
+            (z + 0.023, -0.006, 9, 0.04),
+            (z - 0.014, -0.006, 9, 0.04),
+            (0.9, 0, 11, 0.04),
+        ]:
+            yield from self.move("Aim for H", [x + 0.02, y + dy, height], n, max_step=v)
+        x, y, z = self.env.get_key_positions()["mouse"]["lmb"]
+        for height, dx, n, v in [
+            (0.92, -0.01, 21, 0.03),
+            (z + 0.021, -0.01, 11, 0.04),
+            (z - 0.022, -0.01, 9, 0.04),
+            (z - 0.022, -0.042, 12, 0.02),
+            (0.88, -0.042, 9, 0.04),
+        ]:
+            yield from self.move("Mouse drag", [x + dx, y, height], n, max_step=v)
+
+    def cabinet(self):
+        from .everyday_policy import cabinet
+
+        yield from cabinet(self)
+
+    def type_and_drag(self, text="hi"):
+        """Press with a pair of narrow nylon probes mounted on the closed FR3 jaws."""
+        keys = self.env.get_key_positions()["keys"]
+        for char in text:
+            x, y, z = keys[char]["center"]
+            for h, n in [(0.055, 19), (0.007, 7), (-0.003, 7), (0.055, 8)]:
+                for _, obs, info in self.move(f"Key {char.upper()}", [x, y, z + h], n, axis=[0, 0, 1]):
+                    yield f"Key {char.upper()}", obs, info
+                    if h < 0 and char in info["pressed_keys"]:
+                        break
+        x, y, z = self.env.get_key_positions()["mouse"]["lmb"]
+        for j in range(55):
+            height = 0.08 if j < 18 or j > 43 else -0.004
+            dx = -0.04 * np.clip((j - 26) / 16, 0, 1)
+            yield from self.move("Mouse drag", [x + dx, y, z + height], 1, axis=[0, 0, 1])
+
+    def keyboard_mouse(self):
+        x, y, z = self.env.get_key_positions()["keys"]["space"]["center"]
+        for j in range(42):
+            height = 0.06 if j < 19 or j > 27 else -0.003
+            yield from self.move("Space bar", [x, y, z + height], 1, axis=[0, 0, 1])
+        x, y, z = self.env.get_key_positions()["mouse"]["lmb"]
+        for j in range(55):
+            height = 0.08 if j < 18 or j > 43 else 0.0
+            dx = -0.04 * np.clip((j - 26) / 16, 0, 1)
+            yield from self.move("Mouse drag", [x + dx, y, z + height], 1, axis=[0, 0, 1])
