@@ -131,8 +131,10 @@ class EmbodiedComputerEnv(gym.Env):
                 "robot_spec": {
                     "slug": self.robot_spec.slug,
                     "name": self.robot_spec.name,
+                    "manufacturer": self.robot_spec.manufacturer,
                     "category": self.robot_spec.category,
                     "dof": self.robot_spec.dof,
+                    "dimensions_mm": list(self.robot_spec.dimensions_mm) if self.robot_spec.dimensions_mm else None,
                 },
                 "seed": self.seed_val,
                 "dust_intensity": self.realism.dust_intensity,

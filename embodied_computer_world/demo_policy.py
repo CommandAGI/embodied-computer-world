@@ -72,7 +72,7 @@ class HumanoidCoordinateFrameController:
         self.keys_meta = env.get_key_positions()
         self.keys: dict[str, dict[str, Any]] = self.keys_meta["keys"]
         self.mouse_meta: dict[str, Any] = self.keys_meta["mouse"]
-        self.bimanual = bimanual and (env.robot_type in ("humanoid", "dual_arm", "mobile_manipulator", "quadruped"))
+        self.bimanual = bimanual and (env.robot_type in ("humanoid", "dual_arm", "mobile_manipulator"))
 
         # True unknown bias in robot's initial hand-eye coordinate frame (metres)
         self.true_bias = np.asarray(initial_frame_bias, dtype=np.float64)
