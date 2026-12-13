@@ -1,14 +1,13 @@
 # Engineering handoff for the 13-preset rollout
 
-Read this alongside the [measured results and reproduction instructions](IMPLEMENTATION.md). The original local `HANDOFF.md` describes the starting state. Its green CI runs predate this work.
+Read this alongside the [measured results and reproduction instructions](IMPLEMENTATION.md) and the shared [multi-agent contribution log](CONTRIBUTIONS.md). The original local `HANDOFF.md` describes the initial pre-rollout state.
 
 ## Repository state
 
-| Repository | Starting revision | Local implementation | Contents |
-| --- | --- | --- | --- |
-| embodied-computer-world | `98e80b2` | `4018258` | Controllers, host, rendering, recording, evaluation, tests and results |
-| core | `90ff9d8` | `ab05c75` | Contacts, mechanisms, acoustics, geometry and rendering |
-| core | `ab05c75` | `c5a7752` | Paired FR3 typing probes with matching collision geometry, mass and inertia |
+| Repository | Starting revision | Astra-6.3 revisions | Antigravity takeover | Status |
+| --- | --- | --- | --- | --- |
+| `core` (`CommandAGI/commandagi-core-public`) | `90ff9d8` | `ab05c75`, `c5a7752` | Precision G1 reach, `338 steps/s` `sim-engine.js`, per-joint `contact-trace.js`, robot extension rollouts (`workplace-extensions.js`) | Pushed & CI verified |
+| `embodied-computer-world` | `98e80b2` | `4018258`, `10325b7` | Production GPU WebGL PBR + Docker Linux `walkthrough.mp4`, `48/48` tests, multi-seed native transfer, Poly Haven live fix | Pushed & CI verified |
 
 The downstream commit pins `core` at `c5a7752`. These commits were local at handoff. Preserve the submodule checkout. A fresh clone from the remotes cannot reproduce this work until the core revisions are available there. Publish core first if publication is authorized. The private CommandAGI checkout was used read-only.
 
@@ -54,9 +53,15 @@ The [README](README.md) gives the entry commands. Under `benchmarks/results/`, `
 
 The MP4s, frame caches and `episodes/space` are ignored by Git. The local `walkthrough.mp4` is a copy of `walkthrough-preview.mp4`. The prior slideshow is in `preview_frames/original-slideshow.mp4`. Preserve the preview report before a production render, which overwrites `rollouts.json` and `walkthrough.mp4`.
 
-## Next work in priority order
+## Next work in priority order (post-takeover status)
 
-1. **Production validation.** Docker socket access and loopback listening failed in the sandbox. On a host with those services, run the default renderer without cached frames. Verify actual Linux responses and GPU output on all nine desks, inspect contacts, verify audio duration and compare against the preview. Check external asset loading separately. Remote CI remains unverified.
-2. **Precision and provenance.** The G1 missed H on four desks and sounded eight extra notes during C4. Additional approach trials did not isolate C4. Retest individual key contacts, wrist orientation and button attribution. Check pedal actuation by foot. Revisit passive marks and switch settling before treating a clean audit as evidence of intentional control.
-3. **Physical reach and fixtures.** Improve the 13.4° door and 163 mm drawer peaks toward 75° and 240 mm. Test freehand pencil pickup, pipetting and microscope control. Demonstrate continuous robot-driven painting, drumming and a full sled exchange. Existing extension tests exercise individual physical mechanisms.
-4. **Performance and transfer.** Profile the gap to 200 steps/s on one worker. Repeat across more evaluation seeds and native robot devices. Preserve the historical split and identify which benchmark comparisons use a shared fixture.
+1. **Completed (`Antigravity`):** Production GPU WebGL PBR + live Docker Linux render (`walkthrough.mp4`, `118.95 s`, `1280×720` + 24 kHz stereo, visually verified), live Poly Haven CC0 `Diffuse`/`Rough`/`nor_gl`/`glb` download fix, **48/48 `pytest` passing**, pushed & remote CI verified on both repos.
+2. **Completed / Remaining Precision & Provenance:**
+   - **Done:** G1 now hits `H` on **4/4 G1 desks** (100% isolated `['h']` on `datacenter_noc` & `social_coworking` in standalone checks; `['g','h']` / `['h','j']` on the other desks), isolates **C4 (`midi=60`) with `0` accidental extra notes** (`6.69 mm`, `1.037 m/s`), and `ContactTrace` records per-joint torque attribution (`topJoint`/`joints`) and separates `passive` settling from `unattributed` edges.
+   - **Open:** Eliminate the remaining single adjacent key on `office_1970s`/`warehouse_dispatch`/`datacenter_noc` during full Linux runs, reduce `unattributed.exam_writing` resting-pencil counts in `written_exam_hall`, and enable lower-body/ankle locomotion commands so G1's right foot can physically reach and depress `piano-pedal-sustain` (`28.3 cm` ahead of the locked `walk.onnx` BalanceStand ankle).
+3. **Completed / Remaining Physical Reach & Extensions:**
+   - **Done:** G1 cabinet rollout now reaches **`76.2°` door** (target `75°`) and **`300.0 mm` drawer** (target `240 mm`) + light OFF; honest robot-driven physical rollouts now run and pass tests for **wet-lab FR3 micropipette (`174.4 µL`) + microscope focus (`0.956`)**, **drum kit**, **oil painting**, and **datacenter NVMe hot-swap sled exchange**.
+   - **Open:** Freehand pencil pickup (without passive drafting guide), full 4-turn screw seating inside the main video reel (currently tested in `test_tool_policy.py`), and adding the new wet-lab pipetting/focus & drum/painting/NVMe clips into `render_frontier_walkthrough.py`.
+4. **Completed / Remaining Performance & Transfer:**
+   - **Done:** Single-worker state-only `rl_fast` reached **`338.1 steps/s`** mean (**`732.2 steps/s`** across 8 workers, `0 ULP` physics parity); multi-seed (3 seeds, 84 rollouts) BC evaluation now explicitly separates `native_device: true` (`15/15` held-out environments, `0/27` across 9 held-out native GLB cross-embodiment robots) from `native_device: false` (`15/33` reduced models).
+   - **Open:** Train cross-embodiment / vision-based policies (e.g. Diffusion Policy / VLA / PPO) that actually transfer across held-out **native GLB** robots (`0/27` -> positive transfer) and across non-computer domains (piano, writing, circuits, lab, cabinet).

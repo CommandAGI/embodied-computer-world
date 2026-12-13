@@ -1,5 +1,5 @@
 {
-  "preview": true,
+  "preview": false,
   "seed": 42,
   "fps": 20,
   "rate": 24000,
@@ -9,12 +9,12 @@
       "method": "type_and_drag",
       "robot": "franka-research-3",
       "frames": 130,
-      "audio_peak": 0.022648124024271965,
+      "audio_peak": 0.016506794840097427,
       "keys": [
         "h",
         "i"
       ],
-      "drag_events": 59,
+      "drag_events": 47,
       "strikes": [],
       "notes": [],
       "ranges": {},
@@ -24,9 +24,9 @@
         "robot": "franka-research-3",
         "events": [],
         "ee": [
-          0.19658917200345546,
-          0.39601556365097734,
-          0.8552863344356983
+          0.19704943053913698,
+          0.3960096751357187,
+          0.855458909391426
         ],
         "linked": {
           "key_down": 2,
@@ -39,65 +39,69 @@
       "preset": "office_1970s",
       "method": "computer",
       "robot": "unitree-g1",
-      "frames": 113,
-      "audio_peak": 0.9370411038398743,
+      "frames": 145,
+      "audio_peak": 0.7613438367843628,
       "keys": [
-        "y",
-        "7",
-        "6",
-        "t"
-      ],
-      "drag_events": 2,
-      "strikes": [],
-      "notes": [],
-      "ranges": {},
-      "final": {
-        "time": 5.86,
-        "phase": "Mouse drag",
-        "robot": "unitree-g1",
-        "events": [],
-        "ee": [
-          0.19312620524449836,
-          0.42621587166157016,
-          0.9224205897751447
-        ],
-        "linked": {
-          "key_down": 4
-        },
-        "unattributed": {
-          "mouse_down": 2
-        }
-      }
-    },
-    {
-      "preset": "warehouse_dispatch",
-      "method": "computer",
-      "robot": "unitree-g1",
-      "frames": 113,
-      "audio_peak": 0.9774273037910461,
-      "keys": [
-        "7",
-        "u",
-        "8",
-        "j"
+        "g",
+        "h"
       ],
       "drag_events": 8,
       "strikes": [],
       "notes": [],
       "ranges": {},
       "final": {
-        "time": 5.86,
+        "time": 7.46,
         "phase": "Mouse drag",
         "robot": "unitree-g1",
         "events": [],
         "ee": [
-          0.15937801985964106,
-          0.41005844952164044,
-          0.8916742656280302
+          0.25167515762226367,
+          0.37628378299686505,
+          0.8672973792964422
         ],
         "linked": {
-          "key_down": 4,
+          "key_down": 2,
           "mouse_down": 2
+        },
+        "unattributed": {}
+      }
+    },
+    {
+      "preset": "warehouse_dispatch",
+      "method": "computer",
+      "robot": "unitree-g1",
+      "frames": 126,
+      "audio_peak": 0.9743484258651733,
+      "keys": [
+        "h",
+        "j"
+      ],
+      "drag_events": 3,
+      "strikes": [],
+      "notes": [],
+      "ranges": {},
+      "final": {
+        "time": 6.51,
+        "phase": "Mouse drag",
+        "robot": "unitree-g1",
+        "events": [
+          {
+            "type": "mouse_up",
+            "button": "right"
+          },
+          {
+            "type": "mouse_up",
+            "button": "left"
+          }
+        ],
+        "ee": [
+          0.12897115343914717,
+          0.41506742409539543,
+          0.9784161817472669
+        ],
+        "linked": {
+          "key_down": 2,
+          "mouse_down": 1
         },
         "unattributed": {
           "mouse_down": 1
@@ -108,31 +112,32 @@
       "preset": "datacenter_noc",
       "method": "computer",
       "robot": "unitree-g1",
-      "frames": 113,
-      "audio_peak": 0.9799851775169373,
+      "frames": 156,
+      "audio_peak": 0.9163285493850708,
       "keys": [
-        "j",
-        "k"
+        "h",
+        "j"
       ],
-      "drag_events": 9,
+      "drag_events": 16,
       "strikes": [],
       "notes": [],
       "ranges": {},
       "final": {
-        "time": 5.86,
+        "time": 8.01,
         "phase": "Mouse drag",
         "robot": "unitree-g1",
         "events": [],
         "ee": [
-          0.16119401283130907,
-          0.38860969580706656,
-          0.8777296957625595
+          0.06935627339750783,
+          0.4306357381624345,
+          0.8916478850895011
         ],
         "linked": {
-          "key_down": 2,
-          "mouse_down": 1
+          "key_down": 2
         },
-        "unattributed": {}
+        "unattributed": {
+          "mouse_down": 1
+        }
       }
     },
     {
@@ -140,12 +145,12 @@
       "method": "type_and_drag",
       "robot": "franka-research-3",
       "frames": 129,
-      "audio_peak": 0.028571931645274162,
+      "audio_peak": 0.021544476971030235,
       "keys": [
         "h",
         "i"
       ],
-      "drag_events": 56,
+      "drag_events": 50,
       "strikes": [],
       "notes": [],
       "ranges": {},
@@ -155,9 +160,9 @@
         "robot": "franka-research-3",
         "events": [],
         "ee": [
-          0.206442373857226,
-          0.40094046721607884,
-          0.8552456737050977
+          0.20690606065891762,
+          0.4009878798866476,
+          0.855443032689946
         ],
         "linked": {
           "key_down": 2,
@@ -171,12 +176,12 @@
       "method": "type_and_drag",
       "robot": "franka-research-3",
       "frames": 130,
-      "audio_peak": 0.012770837172865868,
+      "audio_peak": 0.014966772869229317,
       "keys": [
         "h",
         "i"
       ],
-      "drag_events": 9,
+      "drag_events": 5,
       "strikes": [],
       "notes": [],
       "ranges": {},
@@ -186,9 +191,9 @@
         "robot": "franka-research-3",
         "events": [],
         "ee": [
-          0.6866091435562988,
-          0.39101134902295,
-          0.8552857277838557
+          0.6870760469230867,
+          0.3910239929767652,
+          0.8554840984674311
         ],
         "linked": {
           "key_down": 2,
@@ -202,7 +207,7 @@
       "method": "weigh",
       "robot": "franka-research-3",
       "frames": 288,
-      "audio_peak": 0.349057674407959,
+      "audio_peak": 0.9220477938652039,
       "keys": [],
       "drag_events": 0,
       "strikes": [],
@@ -210,7 +215,7 @@
       "ranges": {
         "mg": [
           0,
-          55318.96503922525
+          55456.24107227469
         ]
       },
       "final": {
@@ -219,13 +224,13 @@
         "robot": "franka-research-3",
         "events": [],
         "ee": [
-          -0.5582106110806143,
-          0.588855926532816,
-          0.9290656641165843
+          -0.558216365824151,
+          0.5888495830689396,
+          0.9290635441919686
         ],
         "linked": {},
         "unattributed": {},
-        "mg": 49999.99043073195,
+        "mg": 50000.05023165216,
         "settled": true
       }
     },
@@ -234,12 +239,12 @@
       "method": "type_and_drag",
       "robot": "franka-research-3",
       "frames": 131,
-      "audio_peak": 0.0195713359862566,
+      "audio_peak": 0.02540718950331211,
       "keys": [
         "h",
         "i"
       ],
-      "drag_events": 8,
+      "drag_events": 6,
       "strikes": [],
       "notes": [],
       "ranges": {},
@@ -249,9 +254,9 @@
         "robot": "franka-research-3",
         "events": [],
         "ee": [
-          0.2851547841543718,
-          0.3809671211350578,
-          0.8552581073442236
+          0.2856123496122649,
+          0.3810092459860411,
+          0.8554597390837826
         ],
         "linked": {
           "key_down": 2,
@@ -265,12 +270,12 @@
       "method": "type_and_drag",
       "robot": "franka-research-3",
       "frames": 131,
-      "audio_peak": 0.022238455712795258,
+      "audio_peak": 0.020163467153906822,
       "keys": [
         "h",
         "i"
       ],
-      "drag_events": 49,
+      "drag_events": 48,
       "strikes": [],
       "notes": [],
       "ranges": {},
@@ -280,9 +285,9 @@
         "robot": "franka-research-3",
         "events": [],
         "ee": [
-          0.20652805138313118,
-          0.3810154937406064,
-          0.8553382145042774
+          0.20652074136853224,
+          0.38103350448724044,
+          0.8553484429968402
         ],
         "linked": {
           "key_down": 2,
@@ -295,123 +300,70 @@
       "preset": "social_coworking",
       "method": "computer",
       "robot": "unitree-g1",
-      "frames": 113,
-      "audio_peak": 0.9799570441246033,
+      "frames": 152,
+      "audio_peak": 0.6987360715866089,
       "keys": [
-        "8",
-        "9",
-        "i",
-        "slash",
-        "rshift",
-        "menu"
+        "h"
       ],
-      "drag_events": 7,
+      "drag_events": 30,
       "strikes": [],
       "notes": [],
       "ranges": {},
       "final": {
-        "time": 5.86,
+        "time": 7.8100000000000005,
         "phase": "Mouse drag",
         "robot": "unitree-g1",
         "events": [],
         "ee": [
-          0.1763456155261925,
-          0.437645799827683,
-          0.9141142330820439
+          0.19967202750315255,
+          0.39261068873479943,
+          0.8989202642731301
         ],
         "linked": {
-          "key_down": 6,
+          "key_down": 1,
           "mouse_down": 1
         },
-        "unattributed": {}
+        "unattributed": {
+          "mouse_down": 1
+        }
       }
     },
     {
       "preset": "piano_conservatory",
       "method": "strike",
       "robot": "unitree-g1",
-      "frames": 31,
-      "audio_peak": 0.3192390501499176,
+      "frames": 60,
+      "audio_peak": 0.7663218975067139,
       "keys": [],
       "drag_events": 0,
       "strikes": [
         [
-          53,
-          0.25076727294921874,
-          0.005425903320312453
-        ],
-        [
-          59,
-          0.5092271118164062,
-          0.005097717285156178
-        ],
-        [
-          57,
-          0.3869751281738281,
-          0.005067199707031178
-        ],
-        [
-          55,
-          0.30880984497070313,
-          0.005472167968749941
-        ],
-        [
-          53,
-          0.09756958770751953,
-          0.005030639648437418
-        ],
-        [
-          55,
-          0.14715432739257814,
-          0.005216125488281209
-        ],
-        [
-          57,
-          0.22164402770996094,
-          0.005302307128906225
-        ],
-        [
-          59,
-          0.15960989379882812,
-          0.005222290039062494
-        ],
-        [
           60,
-          0.023923309326171874,
-          0.005005920410156239
+          1.0372034912109376,
+          0.006686462402343718
         ]
       ],
       "notes": [
-        53,
-        59,
-        57,
-        55,
-        53,
-        55,
-        57,
-        59,
         60
       ],
       "ranges": {},
       "final": {
-        "time": 1.76,
+        "time": 3.21,
         "phase": "Release",
         "robot": "unitree-g1",
         "events": [],
         "ee": [
-          -0.13212378367257904,
-          0.23314290344501637,
-          0.5740526062457368
+          0.234158508936972,
+          -0.26629162538789913,
+          0.5249176268864887
         ],
         "linked": {
-          "piano_note": 9
+          "piano_note": 1
         },
         "unattributed": {},
         "strikes": [],
         "notes": [],
-        "pressed": [
-          53
-        ]
+        "pressed": []
       }
     },
     {
@@ -453,7 +405,7 @@
           "exam_erasure": 1034
         },
         "unattributed": {
-          "exam_writing": 2997
+          "exam_writing": 2977
         },
         "erasures": 1034,
         "score": 0.8284100614995773,
@@ -502,8 +454,8 @@
       "preset": "everyday_manipulation",
       "method": "cabinet",
       "robot": "unitree-g1",
-      "frames": 115,
-      "audio_peak": 0.6423709988594055,
+      "frames": 185,
+      "audio_peak": 0.6002697944641113,
       "keys": [],
       "drag_events": 0,
       "strikes": [],
@@ -514,32 +466,30 @@
           1
         ],
         "door": [
-          2.8760996851079287e-08,
-          0.23406384107437986
+          9.950957186299334e-19,
+          1.3303743180781447
         ],
         "drawer": [
           0,
-          0.16270614624023438
+          0.3
         ]
       },
       "final": {
-        "time": 5.96,
-        "phase": "Slide drawer",
+        "time": 9.46,
+        "phase": "Hook drawer pull",
         "robot": "unitree-g1",
         "events": [],
         "ee": [
-          0.5561073824525852,
-          0.2923373176549714,
-          1.0446979916632257
+          0.5348986718541474,
+          -0.4196243347276418,
+          0.8804205058175271
         ],
         "linked": {
           "wall_light_switch": 1
         },
-        "unattributed": {
-          "wall_light_switch": 1
-        },
-        "door": 1.5151623231583088e-07,
-        "drawer": 0.13864324951171875,
+        "unattributed": {},
+        "door": 7.189309143732413e-06,
+        "drawer": 0.3,
         "light": 0
       }
     }

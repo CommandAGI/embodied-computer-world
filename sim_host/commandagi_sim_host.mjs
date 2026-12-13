@@ -780,20 +780,78 @@ class CommandAGISimSession {
     this.auditor.declareReset(null, 'episode_reset');
     this.recorders = ['piano','lab','exam','electronics','everyday'].map(k=>this.mechanisms[k]).filter(Boolean);
     this.trace = new ContactTrace(this.auditor);
+    this.trace.markReset(this.engine.t);
     this.action = null;
     this.nativeContacts = new Map();
+    this._headRb = this.engine.bodies.get(this.built.robot.headBodyId)?.rb ?? null;
+    this._pelvisRb = this.engine.bodies.get(this.built.robot.pelvisBodyId)?.rb ?? null;
+    this._mouseRb = this.hasComputer ? (this.engine.bodies.get('mouse')?.rb ?? null) : null;
+    this._dynamicBodies = [];
+    for (const b of this.engine.layout.bodies ?? []) {
+      const entry = this.engine.bodies.get(b.id);
+      if (entry && entry.spec.type !== 'fixed') {
+        this._dynamicBodies.push({ id: b.id, at: b.at });
+      }
+    }
+    this._jointValueList = this.built.robot.actuatedJoints.map(j => this.engine.jointValues.get(j.id) ?? null);
+    this._audioBlockBuf = null;
     const hands = new Set(this.built.robot.handBodies);
     const state = this.nativeRobot?.robot.state;
+    const nativeJointNames = this.nativeRobot ? this.nativeRobot.robot.model.joints.map(j => j.name) : null;
+    const upperPdMotors = this.engine.pdMotors.filter(m => m.id.startsWith('g1-') && /shoulder|elbow|wrist|hand/.test(m.id));
     if (state) state.servoEffort = new Float64Array(state.q.length);
-    this.engine.onContactPoint = (a,b,force,speed,p) => {
+    this.engine.onContactPoint = (a, b, force, speed, p) => {
       if (!this.action || (a !== 'r0' && !hands.has(a))) return;
       if (a === 'r0') {
         const hit = this.nativeContacts.get(b);
-        this.nativeContacts.set(b,{force:(hit?.force ?? 0)+force, speed:Math.max(hit?.speed ?? 0,speed),p});
+        this.nativeContacts.set(b, { force: (hit?.force ?? 0) + force, speed: Math.max(hit?.speed ?? 0, speed), p });
       }
-      const effort = state ? Math.hypot(...state.servoEffort)
-        : Math.hypot(...this.engine.pdMotors.filter(m=>m.id.startsWith('g1-') && /shoulder|elbow|wrist|hand/.test(m.id)).map(m=>m.tau));
-      this.trace.touch(this.action,b,a,effort,force*this.engine.dt,this.engine.t);
+      let effort = 0;
+      const jointEfforts = [];
+      if (state && nativeJointNames) {
+        let sumSq = 0;
+        const se = state.servoEffort;
+        for (let i = 0; i < se.length; i++) {
+          const val = se[i];
+          if (val !== 0) {
+            sumSq += val * val;
+            jointEfforts.push({ joint: nativeJointNames[i], effort: val });
+          }
+        }
+        effort = Math.sqrt(sumSq);
+      } else if (upperPdMotors.length) {
+        let sumSq = 0;
+        for (let i = 0; i < upperPdMotors.length; i++) {
+          const m = upperPdMotors[i];
+          const val = m.tau;
+          if (val !== 0) {
+            sumSq += val * val;
+            jointEfforts.push({ joint: m.id, effort: val });
+          }
+        }
+        effort = Math.sqrt(sumSq);
+      } else {
+        const actJoints = this.built.robot.actuatedJoints;
+        let sumSq = 0;
+        for (let i = 0; i < actJoints.length; i++) {
+          const j = actJoints[i];
+          const v = this._jointValueList[i];
+          if (!v) continue;
+          const q = v.k0 ? this.engine._jointTurn(v) : this.engine.jointState(v).th;
+          const wa = v.A.rb.angvel();
+          const wb = v.B.rb.angvel();
+          const qa = v.A.rb.rotation();
+          const u = rotq([qa.x, qa.y, qa.z, qa.w], j.axis);
+          const dq = (wb.x - wa.x) * u[0] + (wb.y - wa.y) * u[1] + (wb.z - wa.z) * u[2];
+          const tau = (j.stiffness ?? 60) * ((this.qTargets[i] ?? j.q0) - q) - (j.damping ?? 6) * dq;
+          if (Number.isFinite(tau) && Math.abs(tau) > 1e-4) {
+            sumSq += tau * tau;
+            jointEfforts.push({ joint: j.name, effort: tau });
+          }
+        }
+        effort = Math.sqrt(sumSq);
+      }
+      this.trace.touch(this.action, b, a, effort, force * this.engine.dt, this.engine.t, jointEfforts);
     };
     this._prevPianoEventCount = 0;
     this._lastRoomLightIntensity = null;
@@ -885,11 +943,12 @@ class CommandAGISimSession {
     const joints = this.built.robot.actuatedJoints;
     const qpos = new Array(joints.length);
     const qvel = new Array(joints.length);
+    const jvList = this._jointValueList;
     for (let i = 0; i < joints.length; i++) {
       const j = joints[i];
-      const v = this.engine.jointValues.get(j.id);
+      const v = jvList ? jvList[i] : this.engine.jointValues.get(j.id);
       if (v) {
-        qpos[i] = this.engine.jointState(v).th;
+        qpos[i] = v.k0 ? this.engine._jointTurn(v) : this.engine.jointState(v).th;
         const wa = v.A.rb.angvel();
         const wb = v.B.rb.angvel();
         const qa = v.A.rb.rotation();
@@ -1005,9 +1064,8 @@ class CommandAGISimSession {
    */
   _applyMouseRealism(dt) {
     if (!this.hasComputer) return;
-    const mouseEntry = this.engine.bodies.get('mouse');
-    if (!mouseEntry) return;
-    const rb = mouseEntry.rb;
+    const rb = this._mouseRb ?? this.engine.bodies.get('mouse')?.rb;
+    if (!rb) return;
     const pos = rb.translation();
     const vel = rb.linvel();
     const rot = rb.rotation();
@@ -1358,12 +1416,20 @@ class CommandAGISimSession {
    */
   _auditDynamicBodies(frame, dtStep) {
     if (!this.auditor) return;
-    const dynamicBodies = [];
-    for (const b of this.engine.scene.bodies ?? []) {
-      if (b.type === 'fixed') continue;
-      const pose = bodyPose(this.engine.layout, frame, b.id);
-      if (pose) {
-        dynamicBodies.push({ id: b.id, position: pose.p });
+    const dyn = this._dynamicBodies;
+    const dynamicBodies = new Array(dyn ? dyn.length : 0);
+    if (dyn) {
+      for (let i = 0; i < dyn.length; i++) {
+        const { id, at } = dyn[i];
+        dynamicBodies[i] = { id, position: [frame[at], frame[at + 1], frame[at + 2]] };
+      }
+    } else {
+      for (const b of this.engine.scene.bodies ?? []) {
+        if (b.type === 'fixed') continue;
+        const pose = bodyPose(this.engine.layout, frame, b.id);
+        if (pose) {
+          dynamicBodies.push({ id: b.id, position: pose.p });
+        }
       }
     }
     this.auditor.auditStep({
@@ -1416,7 +1482,7 @@ class CommandAGISimSession {
   /**
    * Compute noisy pelvis IMU + noisy quantized joint encoders (matching CommandAGI `g1.js` sensing model).
    */
-  _readSensedRobotState(frame) {
+  _readSensedRobotState(frame, { stateOnly = false } = {}) {
     const { qpos, qvel } = this._readJointState();
     const g = () => (this.rng() + this.rng() + this.rng() - 1.5) * 1.15;
 
@@ -1427,11 +1493,11 @@ class CommandAGISimSession {
       sensedQvel = qvel.map(v => v + g() * 0.015);
     }
 
-    const torsoEntry = this.engine.bodies.get(this.built.robot.pelvisBodyId);
+    const pelvisRb = this._pelvisRb ?? this.engine.bodies.get(this.built.robot.pelvisBodyId)?.rb;
     let gyro = [0, 0, 0], accel = [0, 0, 9.81], quat = [0, 0, 0, 1];
-    if (torsoEntry) {
-      const av = torsoEntry.rb.angvel();
-      const q = torsoEntry.rb.rotation();
+    if (pelvisRb) {
+      const av = pelvisRb.angvel();
+      const q = pelvisRb.rotation();
       quat = [q.x, q.y, q.z, q.w];
       gyro = [av.x, av.y, av.z];
       // Slight IMU bias random walk + white noise
@@ -1442,6 +1508,14 @@ class CommandAGISimSession {
           accel[i] += this.imuBiasAccel[i] + g() * 0.04;
         }
       }
+    }
+
+    if (stateOnly) {
+      return {
+        sensed_qpos: sensedQpos,
+        sensed_qvel: sensedQvel,
+        imu: { gyro, accel, quat },
+      };
     }
 
     // Live stereo binaural microphone ear poses on the robot's head!
@@ -1560,8 +1634,9 @@ class CommandAGISimSession {
     };
   }
 
-  async _buildStepResponse({ frame, peripheralEvents, acousticEvents, mouseState, renderCameras, includeDepth }) {
-    const sensed = this._readSensedRobotState(frame);
+  async _buildStepResponse({ frame, peripheralEvents, acousticEvents, mouseState, renderCameras, includeDepth, isStep = false }) {
+    const stateOnly = Boolean(isStep && renderCameras.length === 0);
+    const sensed = this._readSensedRobotState(frame, { stateOnly });
     const eeRight = this._tipWorldPos(frame, 'right');
     const eeLeft = this.built.robot.secondaryTip ? this._tipWorldPos(frame, 'left') : eeRight;
 
@@ -1586,14 +1661,53 @@ class CommandAGISimSession {
     // Combined causality audit report (`CausalityAuditor` + `DomainMechanismSuite.auditCausality`)
     const audRep = this.auditor?.report?.() ?? { passed: true, violations: [] };
     const mechAudit = this.mechanisms?.auditCausality?.(this.auditor) ?? { ok: true, violations: [] };
-    const combinedViolations = [...(audRep.violations || []), ...(mechAudit.violations || [])];
+    const combinedViolations = (audRep.violations?.length || mechAudit.violations?.length)
+      ? [...(audRep.violations || []), ...(mechAudit.violations || [])]
+      : [];
     const causalityReport = {
       ...audRep,
-      linked:this.trace.linked, unattributed:this.trace.unattributed,
+      linked: this.trace.linked,
+      passive: this.trace.passive,
+      unattributed: this.trace.unattributed,
+      joint_attribution: this.trace.jointAttribution,
       ok: Boolean(audRep.passed) && Boolean(mechAudit.ok) && combinedViolations.length === 0,
       mechanism_checks: mechAudit.checks ?? {},
       violations: combinedViolations,
     };
+
+    const resolvedMouseState = mouseState || (this.hasComputer
+      ? { x: MOUSE.startX, y: MOUSE.startY, yaw: 0, lift_mm: 0, tracking: true, local_friction: 0.25 }
+      : { x: 0.0, y: 0.0, yaw: 0.0, lift_mm: 0.0, tracking: false, local_friction: 0.25 });
+    const audioB64 = this.audioBlock
+      ? Buffer.from(this.audioBlock.buffer, this.audioBlock.byteOffset, this.audioBlock.byteLength).toString('base64')
+      : null;
+
+    if (stateOnly) {
+      const resp = {
+        ok: true,
+        step: this.stepCount,
+        sim_time: this.engine.t,
+        causality_report: causalityReport,
+        self_collision_count: this.selfCollisionCount,
+        fat_finger_events: this.fatFingerEvents,
+        ...sensed,
+        ee_pos: eeRight,
+        ee_left_pos: eeLeft,
+        pressed_keys: this.pressedKeys.size ? [...this.pressedKeys] : [],
+        mouse_state: resolvedMouseState,
+        peripheral_events: peripheralEvents,
+        acoustic_events: acousticEvents,
+        audio_b64: audioB64,
+        dust_stats: {
+          particle_count: pset?.count ?? 0,
+          mean_key_dust: Number(meanKeyDust.toFixed(4)),
+        },
+      };
+      if (this.hardware?.length && this.hardwareState) resp.hardware = this.hardwareState;
+      const telemetry = this.mechanisms?.getTelemetry?.() ?? null;
+      if (telemetry !== null) resp.domain_telemetry = telemetry;
+      return resp;
+    }
 
     return {
       ok: true,
@@ -1618,13 +1732,11 @@ class CommandAGISimSession {
       ee_pos: eeRight,
       ee_left_pos: eeLeft,
       pressed_keys: [...this.pressedKeys],
-      mouse_state: mouseState || (this.hasComputer
-        ? { x: MOUSE.startX, y: MOUSE.startY, yaw: 0, lift_mm: 0, tracking: true, local_friction: 0.25 }
-        : { x: 0.0, y: 0.0, yaw: 0.0, lift_mm: 0.0, tracking: false, local_friction: 0.25 }),
+      mouse_state: resolvedMouseState,
       peripheral_events: peripheralEvents,
       acoustic_events: acousticEvents,
       hardware: this.hardwareState,
-      audio_b64: this.audioBlock && Buffer.from(this.audioBlock.buffer).toString('base64'),
+      audio_b64: audioB64,
       dust_stats: {
         particle_count: pset?.count ?? 0,
         mean_key_dust: Number(meanKeyDust.toFixed(4)),
@@ -1649,21 +1761,26 @@ class CommandAGISimSession {
     const control = req.ik_target ?? req.action ?? (req.wrist_delta != null ? [req.wrist_delta] : null);
     this.action = control && {step:this.stepCount,time:this.engine.t,magnitude:Math.hypot(...control),
       detail:{target:control,side:req.ik_side,grip:req.grip}};
-    const frameBefore = this.engine.frame();
     const samples = Math.round(this.config.audioRate/this.config.controlHz);
-    this.audioBlock = new Float32Array(samples*2);
+    if (!this._audioBlockBuf || this._audioBlockBuf.length !== samples * 2) {
+      this._audioBlockBuf = new Float32Array(samples * 2);
+    }
+    this.audioBlock = this._audioBlockBuf;
     let cursor=0, consumed=0, observed=0;
+    const headRb = this._headRb ?? this.engine.bodies.get(this.built.robot.headBodyId)?.rb ?? null;
+    const earOffsets = this.built.robot.earOffsets;
+    const traceCtx = { action: this.action };
     const synthesize = (s,substeps,dt) => {
       if (this.hardware.length) this._stepDomainMechanisms(dt, acousticEvents);
       for (const mech of this.recorders) {
         for (const record of mech.consumeCausalRecords?.() ?? [])
-          this.trace.output(record,this.stepCount,this.engine.t);
+          this.trace.output(record,this.stepCount,this.engine.t,traceCtx);
       }
       while (observed < peripheralEvents.length) {
         const e = peripheralEvents[observed++];
         const id = e.type === 'key_down' ? this.audio.keys.get(e.key)
           : e.type === 'mouse_down' ? (e.button === 'left' ? 'mouse-lmb' : 'mouse-rmb') : null;
-        if (id) this.trace.output({sourceId:id,targetId:'computer',channel:e.type,detail:e},this.stepCount,this.engine.t);
+        if (id) this.trace.output({sourceId:id,targetId:'computer',channel:e.type,detail:e},this.stepCount,this.engine.t,traceCtx);
       }
       this.audio.contacts(this.engine.contacts,dt);
       if (this.nativeRobot) {
@@ -1672,11 +1789,16 @@ class CommandAGISimSession {
       }
       while (consumed<acousticEvents.length) this.audio.event(acousticEvents[consumed++],dt);
       const end=Math.round(samples*(s+1)/substeps);
-      const head=this.engine.bodies.get(this.built.robot.headBodyId)?.rb;
-      const p=head?.translation(), q=head?.rotation();
-      const ear = side => add3([p.x,p.y,p.z],rotq([q.x,q.y,q.z,q.w],this.built.robot.earOffsets[side]));
-      const ears=head ? {leftEar:ear('left'),rightEar:ear('right')} : null;
       if (end>cursor) {
+        let ears = null;
+        if (headRb) {
+          const p = headRb.translation(), q = headRb.rotation();
+          const pv = [p.x, p.y, p.z], qv = [q.x, q.y, q.z, q.w];
+          ears = {
+            leftEar: add3(pv, rotq(qv, earOffsets.left)),
+            rightEar: add3(pv, rotq(qv, earOffsets.right)),
+          };
+        }
         const out=this.mechanisms.renderAudio(end-cursor,ears);
         this.audioBlock.set(out.left,cursor);
         this.audioBlock.set(out.right,samples+cursor);
@@ -1686,6 +1808,7 @@ class CommandAGISimSession {
     const peripheralEvents = [];
     const acousticEvents = [];
     let mouseState = null;
+    let lastFrame = null;
 
     if (this.humanOperator) {
       const dtPhys = 1 / this.engine.hz;
@@ -1695,8 +1818,8 @@ class CommandAGISimSession {
         this._applyMouseRealism(dtPhys);
         this.engine.step();
         if ((s + 1) % 3 === 0 || s === substeps - 1) {
-          const f = this.engine.frame();
-          mouseState = this._processContactsAndPeripherals(f, peripheralEvents, acousticEvents, dtPhys * 3);
+          lastFrame = this.engine.frame(this.engine.tmpFrame);
+          mouseState = this._processContactsAndPeripherals(lastFrame, peripheralEvents, acousticEvents, dtPhys * 3);
         }
         synthesize(s,substeps,dtPhys);
       }
@@ -1725,7 +1848,7 @@ class CommandAGISimSession {
       const controlInterval = 10; // 50 Hz arm_sdk ticks
       for (let s = 0; s < substeps; s++) {
         if (s % controlInterval === 0) {
-          const f = this.engine.frame();
+          const f = this.engine.frame(this.engine.tmpFrame);
           if (targetPos && !this.hasComputer) {
             this.qTargets = this._computeIkTargets(f, {targetPos,side,useWaist:false,
               maxStepRad:Math.min(.045,req.ik_max_step ?? .045),damping:.16});
@@ -1744,8 +1867,8 @@ class CommandAGISimSession {
         this._applyMouseRealism(dtPhys);
         this.engine.step();
         if ((s + 1) % 6 === 0 || s === substeps - 1) {
-          const f = this.engine.frame();
-          mouseState = this._processContactsAndPeripherals(f, peripheralEvents, acousticEvents, dtPhys * 6);
+          lastFrame = this.engine.frame(this.engine.tmpFrame);
+          mouseState = this._processContactsAndPeripherals(lastFrame, peripheralEvents, acousticEvents, dtPhys * 6);
         }
         synthesize(s,substeps,dtPhys);
       }
@@ -1788,8 +1911,8 @@ class CommandAGISimSession {
         this._applyMouseRealism(dtPhys);
         this.engine.step();
         if ((s + 1) % 3 === 0 || s === substeps - 1) {
-          const f = this.engine.frame();
-          mouseState = this._processContactsAndPeripherals(f, peripheralEvents, acousticEvents, dtPhys * 3);
+          lastFrame = this.engine.frame(this.engine.tmpFrame);
+          mouseState = this._processContactsAndPeripherals(lastFrame, peripheralEvents, acousticEvents, dtPhys * 3);
         }
         synthesize(s,substeps,dtPhys);
       }
@@ -1798,6 +1921,7 @@ class CommandAGISimSession {
       let desiredTargets = [...this.qTargets];
 
       if (req.ik_target) {
+        const frameBefore = this.engine.frame(this.engine.tmpFrame);
         desiredTargets = this._computeIkTargets(frameBefore, {
           targetPos: req.ik_target,
           side: req.ik_side || 'right',
@@ -1837,15 +1961,15 @@ class CommandAGISimSession {
         this._applyMouseRealism(dtPhys);
         this.engine.step();
         if ((s + 1) % 3 === 0 || s === substeps - 1) {
-          const f = this.engine.frame();
-          mouseState = this._processContactsAndPeripherals(f, peripheralEvents, acousticEvents, dtPhys * 3);
+          lastFrame = this.engine.frame(this.engine.tmpFrame);
+          mouseState = this._processContactsAndPeripherals(lastFrame, peripheralEvents, acousticEvents, dtPhys * 3);
         }
         synthesize(s,substeps,dtPhys);
       }
     }
 
     this.stepCount += 1;
-    const frameAfter = this.engine.frame();
+    const frameAfter = lastFrame ?? this.engine.frame(this.engine.tmpFrame);
     const dtControl = 1 / Math.max(1, this.config.controlHz);
     if (!this.hardware.length) this.mechanisms.step({}, dtControl, false);
     this._auditDynamicBodies(frameAfter, dtControl);
@@ -1859,6 +1983,7 @@ class CommandAGISimSession {
       mouseState,
       renderCameras,
       includeDepth: req.include_depth ?? this.config.withDepth,
+      isStep: true,
     });
   }
 

@@ -1,17 +1,79 @@
 {
+  "metadata": {
+    "task": "Press and release only space",
+    "success_criteria": "keys == ['space'] and released == ['space'] and causality_report['ok'] is True",
+    "train_robot": "franka-emika-panda",
+    "train_robot_native_alias": "franka-research-3",
+    "train_environment": "modern_office",
+    "demo_seeds": [
+      7,
+      42,
+      103
+    ],
+    "eval_seeds": [
+      88,
+      101,
+      202
+    ],
+    "episode_steps": 42,
+    "dataset_rows": 126,
+    "policy_path": "benchmarks/results/space_policy.npz",
+    "dataset_path": "episodes/space",
+    "devices_root": "/Users/jacob/Code/commandagi/working/home+user-commandagi+global/devices",
+    "held_out_environments": [
+      "trading_desk",
+      "datacenter_noc",
+      "social_coworking",
+      "office_1970s",
+      "creative_studio"
+    ],
+    "held_out_robots": [
+      "apptronik-apollo",
+      "booster-t1",
+      "fourier-n1",
+      "franka-fr3-duo",
+      "universal-robots-ur10e",
+      "kinova-gen3",
+      "commandagi-centaur-002",
+      "stanford-tidybot",
+      "wonik-allegro-hand-right",
+      "boston-dynamics-spot",
+      "abb-yumi"
+    ],
+    "native_device_robots": [
+      "franka-research-3",
+      "universal-robots-ur5e",
+      "universal-robots-ur7e",
+      "ufactory-xarm6",
+      "ufactory-lite6",
+      "doosan-a0509",
+      "so101-follower-arm",
+      "unitree-z1",
+      "commandagi-deskassistant-002",
+      "unitree-g1"
+    ]
+  },
   "demonstrations": [
     {
       "robot": "franka-emika-panda",
       "preset": "modern_office",
       "seed": 7,
       "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 9,
+      "environment_held_out": false,
+      "embodiment_held_out": false,
       "keys": [
         "space"
       ],
       "released": [
         "space"
       ],
+      "clean_single_press": true,
       "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 3.22,
       "success": true
     },
     {
@@ -19,13 +81,21 @@
       "preset": "modern_office",
       "seed": 42,
       "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 9,
+      "environment_held_out": false,
+      "embodiment_held_out": false,
       "keys": [
         "space"
       ],
       "released": [
         "space"
       ],
+      "clean_single_press": true,
       "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 3.22,
       "success": true
     },
     {
@@ -33,30 +103,92 @@
       "preset": "modern_office",
       "seed": 103,
       "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 9,
+      "environment_held_out": false,
+      "embodiment_held_out": false,
       "keys": [
         "space"
       ],
       "released": [
         "space"
       ],
+      "clean_single_press": true,
       "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 3.22,
       "success": true
     }
   ],
-  "validation": {
-    "robot": "franka-emika-panda",
-    "preset": "modern_office",
-    "seed": 88,
-    "real_body": true,
-    "keys": [
-      "space"
-    ],
-    "released": [
-      "space"
-    ],
-    "audit": true,
-    "success": true
-  },
+  "validation": [
+    {
+      "robot": "franka-emika-panda",
+      "preset": "modern_office",
+      "seed": 88,
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 9,
+      "environment_held_out": false,
+      "embodiment_held_out": false,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 3.21,
+      "success": true
+    },
+    {
+      "robot": "franka-emika-panda",
+      "preset": "modern_office",
+      "seed": 101,
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 9,
+      "environment_held_out": false,
+      "embodiment_held_out": false,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 3.21,
+      "success": true
+    },
+    {
+      "robot": "franka-emika-panda",
+      "preset": "modern_office",
+      "seed": 202,
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 9,
+      "environment_held_out": false,
+      "embodiment_held_out": false,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 3.21,
+      "success": true
+    }
+  ],
   "rmse_m": 1.2730693701361563e-07,
   "held_out_environments": [
     {
@@ -64,13 +196,65 @@
       "preset": "trading_desk",
       "seed": 88,
       "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 9,
+      "environment_held_out": true,
+      "embodiment_held_out": false,
       "keys": [
         "space"
       ],
       "released": [
         "space"
       ],
+      "clean_single_press": true,
       "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 3.02,
+      "success": true
+    },
+    {
+      "robot": "franka-emika-panda",
+      "preset": "trading_desk",
+      "seed": 101,
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 9,
+      "environment_held_out": true,
+      "embodiment_held_out": false,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 3.02,
+      "success": true
+    },
+    {
+      "robot": "franka-emika-panda",
+      "preset": "trading_desk",
+      "seed": 202,
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 9,
+      "environment_held_out": true,
+      "embodiment_held_out": false,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 3.02,
       "success": true
     },
     {
@@ -78,13 +262,65 @@
       "preset": "datacenter_noc",
       "seed": 88,
       "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 9,
+      "environment_held_out": true,
+      "embodiment_held_out": false,
       "keys": [
         "space"
       ],
       "released": [
         "space"
       ],
+      "clean_single_press": true,
       "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 2.95,
+      "success": true
+    },
+    {
+      "robot": "franka-emika-panda",
+      "preset": "datacenter_noc",
+      "seed": 101,
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 9,
+      "environment_held_out": true,
+      "embodiment_held_out": false,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 2.95,
+      "success": true
+    },
+    {
+      "robot": "franka-emika-panda",
+      "preset": "datacenter_noc",
+      "seed": 202,
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 9,
+      "environment_held_out": true,
+      "embodiment_held_out": false,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 2.95,
       "success": true
     },
     {
@@ -92,13 +328,65 @@
       "preset": "social_coworking",
       "seed": 88,
       "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 9,
+      "environment_held_out": true,
+      "embodiment_held_out": false,
       "keys": [
         "space"
       ],
       "released": [
         "space"
       ],
+      "clean_single_press": true,
       "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 3.75,
+      "success": true
+    },
+    {
+      "robot": "franka-emika-panda",
+      "preset": "social_coworking",
+      "seed": 101,
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 9,
+      "environment_held_out": true,
+      "embodiment_held_out": false,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 3.75,
+      "success": true
+    },
+    {
+      "robot": "franka-emika-panda",
+      "preset": "social_coworking",
+      "seed": 202,
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 9,
+      "environment_held_out": true,
+      "embodiment_held_out": false,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 3.75,
       "success": true
     },
     {
@@ -106,13 +394,65 @@
       "preset": "office_1970s",
       "seed": 88,
       "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 9,
+      "environment_held_out": true,
+      "embodiment_held_out": false,
       "keys": [
         "space"
       ],
       "released": [
         "space"
       ],
+      "clean_single_press": true,
       "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 3.96,
+      "success": true
+    },
+    {
+      "robot": "franka-emika-panda",
+      "preset": "office_1970s",
+      "seed": 101,
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 9,
+      "environment_held_out": true,
+      "embodiment_held_out": false,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 3.96,
+      "success": true
+    },
+    {
+      "robot": "franka-emika-panda",
+      "preset": "office_1970s",
+      "seed": 202,
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 9,
+      "environment_held_out": true,
+      "embodiment_held_out": false,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 3.96,
       "success": true
     },
     {
@@ -120,13 +460,65 @@
       "preset": "creative_studio",
       "seed": 88,
       "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 9,
+      "environment_held_out": true,
+      "embodiment_held_out": false,
       "keys": [
         "space"
       ],
       "released": [
         "space"
       ],
+      "clean_single_press": true,
       "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 3.73,
+      "success": true
+    },
+    {
+      "robot": "franka-emika-panda",
+      "preset": "creative_studio",
+      "seed": 101,
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 9,
+      "environment_held_out": true,
+      "embodiment_held_out": false,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 3.73,
+      "success": true
+    },
+    {
+      "robot": "franka-emika-panda",
+      "preset": "creative_studio",
+      "seed": 202,
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 9,
+      "environment_held_out": true,
+      "embodiment_held_out": false,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 3.73,
       "success": true
     }
   ],
@@ -136,13 +528,65 @@
       "preset": "modern_office",
       "seed": 88,
       "real_body": false,
+      "native_device": false,
+      "robot_type": "humanoid",
+      "n_joints": 18,
+      "environment_held_out": false,
+      "embodiment_held_out": true,
       "keys": [
         "space"
       ],
       "released": [
         "space"
       ],
+      "clean_single_press": true,
       "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 4.07,
+      "success": true
+    },
+    {
+      "robot": "apptronik-apollo",
+      "preset": "modern_office",
+      "seed": 101,
+      "real_body": false,
+      "native_device": false,
+      "robot_type": "humanoid",
+      "n_joints": 18,
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 4.1,
+      "success": true
+    },
+    {
+      "robot": "apptronik-apollo",
+      "preset": "modern_office",
+      "seed": 202,
+      "real_body": false,
+      "native_device": false,
+      "robot_type": "humanoid",
+      "n_joints": 18,
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 4.14,
       "success": true
     },
     {
@@ -150,13 +594,65 @@
       "preset": "modern_office",
       "seed": 88,
       "real_body": false,
+      "native_device": false,
+      "robot_type": "humanoid",
+      "n_joints": 18,
+      "environment_held_out": false,
+      "embodiment_held_out": true,
       "keys": [
         "space"
       ],
       "released": [
         "space"
       ],
+      "clean_single_press": true,
       "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 3.04,
+      "success": true
+    },
+    {
+      "robot": "booster-t1",
+      "preset": "modern_office",
+      "seed": 101,
+      "real_body": false,
+      "native_device": false,
+      "robot_type": "humanoid",
+      "n_joints": 18,
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 3.04,
+      "success": true
+    },
+    {
+      "robot": "booster-t1",
+      "preset": "modern_office",
+      "seed": 202,
+      "real_body": false,
+      "native_device": false,
+      "robot_type": "humanoid",
+      "n_joints": 18,
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 3.09,
       "success": true
     },
     {
@@ -164,13 +660,65 @@
       "preset": "modern_office",
       "seed": 88,
       "real_body": false,
+      "native_device": false,
+      "robot_type": "humanoid",
+      "n_joints": 18,
+      "environment_held_out": false,
+      "embodiment_held_out": true,
       "keys": [
         "space"
       ],
       "released": [
         "space"
       ],
+      "clean_single_press": true,
       "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 3.41,
+      "success": true
+    },
+    {
+      "robot": "fourier-n1",
+      "preset": "modern_office",
+      "seed": 101,
+      "real_body": false,
+      "native_device": false,
+      "robot_type": "humanoid",
+      "n_joints": 18,
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 3.39,
+      "success": true
+    },
+    {
+      "robot": "fourier-n1",
+      "preset": "modern_office",
+      "seed": 202,
+      "real_body": false,
+      "native_device": false,
+      "robot_type": "humanoid",
+      "n_joints": 18,
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 2.95,
       "success": true
     },
     {
@@ -178,13 +726,67 @@
       "preset": "modern_office",
       "seed": 88,
       "real_body": false,
+      "native_device": false,
+      "robot_type": "dual_arm",
+      "n_joints": 18,
+      "environment_held_out": false,
+      "embodiment_held_out": true,
       "keys": [
         "m"
       ],
       "released": [
         "m"
       ],
+      "clean_single_press": false,
       "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 16.89,
+      "success": false
+    },
+    {
+      "robot": "franka-fr3-duo",
+      "preset": "modern_office",
+      "seed": 101,
+      "real_body": false,
+      "native_device": false,
+      "robot_type": "dual_arm",
+      "n_joints": 18,
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "keys": [
+        "m"
+      ],
+      "released": [
+        "m"
+      ],
+      "clean_single_press": false,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 16.61,
+      "success": false
+    },
+    {
+      "robot": "franka-fr3-duo",
+      "preset": "modern_office",
+      "seed": 202,
+      "real_body": false,
+      "native_device": false,
+      "robot_type": "dual_arm",
+      "n_joints": 18,
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "keys": [
+        "m",
+        "n"
+      ],
+      "released": [
+        "n",
+        "m"
+      ],
+      "clean_single_press": false,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 17.27,
       "success": false
     },
     {
@@ -192,6 +794,11 @@
       "preset": "modern_office",
       "seed": 88,
       "real_body": false,
+      "native_device": false,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "environment_held_out": false,
+      "embodiment_held_out": true,
       "keys": [
         "n",
         "space"
@@ -200,7 +807,58 @@
         "n",
         "space"
       ],
+      "clean_single_press": false,
       "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 4.77,
+      "success": false
+    },
+    {
+      "robot": "universal-robots-ur10e",
+      "preset": "modern_office",
+      "seed": 101,
+      "real_body": false,
+      "native_device": false,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "keys": [
+        "n",
+        "space"
+      ],
+      "released": [
+        "n",
+        "space"
+      ],
+      "clean_single_press": false,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 4.88,
+      "success": false
+    },
+    {
+      "robot": "universal-robots-ur10e",
+      "preset": "modern_office",
+      "seed": 202,
+      "real_body": false,
+      "native_device": false,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "keys": [
+        "n",
+        "space"
+      ],
+      "released": [
+        "n",
+        "space"
+      ],
+      "clean_single_press": false,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 4.81,
       "success": false
     },
     {
@@ -208,6 +866,11 @@
       "preset": "modern_office",
       "seed": 88,
       "real_body": false,
+      "native_device": false,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "environment_held_out": false,
+      "embodiment_held_out": true,
       "keys": [
         "n",
         "space"
@@ -216,7 +879,58 @@
         "n",
         "space"
       ],
+      "clean_single_press": false,
       "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 4.77,
+      "success": false
+    },
+    {
+      "robot": "kinova-gen3",
+      "preset": "modern_office",
+      "seed": 101,
+      "real_body": false,
+      "native_device": false,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "keys": [
+        "n",
+        "space"
+      ],
+      "released": [
+        "n",
+        "space"
+      ],
+      "clean_single_press": false,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 4.88,
+      "success": false
+    },
+    {
+      "robot": "kinova-gen3",
+      "preset": "modern_office",
+      "seed": 202,
+      "real_body": false,
+      "native_device": false,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "keys": [
+        "n",
+        "space"
+      ],
+      "released": [
+        "n",
+        "space"
+      ],
+      "clean_single_press": false,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 4.81,
       "success": false
     },
     {
@@ -224,13 +938,65 @@
       "preset": "modern_office",
       "seed": 88,
       "real_body": false,
+      "native_device": false,
+      "robot_type": "mobile_manipulator",
+      "n_joints": 18,
+      "environment_held_out": false,
+      "embodiment_held_out": true,
       "keys": [
         "space"
       ],
       "released": [
         "space"
       ],
+      "clean_single_press": true,
       "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 3.02,
+      "success": true
+    },
+    {
+      "robot": "commandagi-centaur-002",
+      "preset": "modern_office",
+      "seed": 101,
+      "real_body": false,
+      "native_device": false,
+      "robot_type": "mobile_manipulator",
+      "n_joints": 18,
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 3.0,
+      "success": true
+    },
+    {
+      "robot": "commandagi-centaur-002",
+      "preset": "modern_office",
+      "seed": 202,
+      "real_body": false,
+      "native_device": false,
+      "robot_type": "mobile_manipulator",
+      "n_joints": 18,
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 3.0,
       "success": true
     },
     {
@@ -238,13 +1004,65 @@
       "preset": "modern_office",
       "seed": 88,
       "real_body": false,
+      "native_device": false,
+      "robot_type": "mobile_manipulator",
+      "n_joints": 18,
+      "environment_held_out": false,
+      "embodiment_held_out": true,
       "keys": [
         "space"
       ],
       "released": [
         "space"
       ],
+      "clean_single_press": true,
       "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 4.07,
+      "success": true
+    },
+    {
+      "robot": "stanford-tidybot",
+      "preset": "modern_office",
+      "seed": 101,
+      "real_body": false,
+      "native_device": false,
+      "robot_type": "mobile_manipulator",
+      "n_joints": 18,
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 4.1,
+      "success": true
+    },
+    {
+      "robot": "stanford-tidybot",
+      "preset": "modern_office",
+      "seed": 202,
+      "real_body": false,
+      "native_device": false,
+      "robot_type": "mobile_manipulator",
+      "n_joints": 18,
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 4.14,
       "success": true
     },
     {
@@ -252,6 +1070,11 @@
       "preset": "modern_office",
       "seed": 88,
       "real_body": false,
+      "native_device": false,
+      "robot_type": "dexterous_hand",
+      "n_joints": 8,
+      "environment_held_out": false,
+      "embodiment_held_out": true,
       "keys": [
         "n",
         "space"
@@ -260,7 +1083,58 @@
         "n",
         "space"
       ],
+      "clean_single_press": false,
       "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 4.69,
+      "success": false
+    },
+    {
+      "robot": "wonik-allegro-hand-right",
+      "preset": "modern_office",
+      "seed": 101,
+      "real_body": false,
+      "native_device": false,
+      "robot_type": "dexterous_hand",
+      "n_joints": 8,
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "keys": [
+        "n",
+        "space"
+      ],
+      "released": [
+        "n",
+        "space"
+      ],
+      "clean_single_press": false,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 4.8,
+      "success": false
+    },
+    {
+      "robot": "wonik-allegro-hand-right",
+      "preset": "modern_office",
+      "seed": 202,
+      "real_body": false,
+      "native_device": false,
+      "robot_type": "dexterous_hand",
+      "n_joints": 8,
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "keys": [
+        "n",
+        "space"
+      ],
+      "released": [
+        "n",
+        "space"
+      ],
+      "clean_single_press": false,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 4.74,
       "success": false
     },
     {
@@ -268,6 +1142,11 @@
       "preset": "modern_office",
       "seed": 88,
       "real_body": false,
+      "native_device": false,
+      "robot_type": "quadruped",
+      "n_joints": 6,
+      "environment_held_out": false,
+      "embodiment_held_out": true,
       "keys": [
         "i",
         "o",
@@ -280,7 +1159,68 @@
         "n",
         "space"
       ],
+      "clean_single_press": false,
       "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 6.38,
+      "success": false
+    },
+    {
+      "robot": "boston-dynamics-spot",
+      "preset": "modern_office",
+      "seed": 101,
+      "real_body": false,
+      "native_device": false,
+      "robot_type": "quadruped",
+      "n_joints": 6,
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "keys": [
+        "i",
+        "o",
+        "space"
+      ],
+      "released": [
+        "i",
+        "o",
+        "space"
+      ],
+      "clean_single_press": false,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 6.92,
+      "success": false
+    },
+    {
+      "robot": "boston-dynamics-spot",
+      "preset": "modern_office",
+      "seed": 202,
+      "real_body": false,
+      "native_device": false,
+      "robot_type": "quadruped",
+      "n_joints": 6,
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "keys": [
+        "i",
+        "o",
+        "o",
+        "k",
+        "space",
+        "n"
+      ],
+      "released": [
+        "o",
+        "i",
+        "o",
+        "k",
+        "n",
+        "space"
+      ],
+      "clean_single_press": false,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 6.9,
       "success": false
     },
     {
@@ -288,14 +1228,1292 @@
       "preset": "modern_office",
       "seed": 88,
       "real_body": false,
+      "native_device": false,
+      "robot_type": "dual_arm",
+      "n_joints": 18,
+      "environment_held_out": false,
+      "embodiment_held_out": true,
       "keys": [
         "m"
       ],
       "released": [
         "m"
       ],
+      "clean_single_press": false,
       "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 16.89,
+      "success": false
+    },
+    {
+      "robot": "abb-yumi",
+      "preset": "modern_office",
+      "seed": 101,
+      "real_body": false,
+      "native_device": false,
+      "robot_type": "dual_arm",
+      "n_joints": 18,
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "keys": [
+        "m"
+      ],
+      "released": [
+        "m"
+      ],
+      "clean_single_press": false,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 16.61,
+      "success": false
+    },
+    {
+      "robot": "abb-yumi",
+      "preset": "modern_office",
+      "seed": 202,
+      "real_body": false,
+      "native_device": false,
+      "robot_type": "dual_arm",
+      "n_joints": 18,
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "keys": [
+        "m",
+        "n"
+      ],
+      "released": [
+        "n",
+        "m"
+      ],
+      "clean_single_press": false,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 17.27,
       "success": false
     }
-  ]
+  ],
+  "native_device_robots": [
+    {
+      "robot": "franka-research-3",
+      "preset": "modern_office",
+      "seed": 88,
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 9,
+      "environment_held_out": false,
+      "embodiment_held_out": false,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 3.21,
+      "success": true
+    },
+    {
+      "robot": "franka-research-3",
+      "preset": "modern_office",
+      "seed": 101,
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 9,
+      "environment_held_out": false,
+      "embodiment_held_out": false,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 3.21,
+      "success": true
+    },
+    {
+      "robot": "franka-research-3",
+      "preset": "modern_office",
+      "seed": 202,
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 9,
+      "environment_held_out": false,
+      "embodiment_held_out": false,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 3.21,
+      "success": true
+    },
+    {
+      "robot": "universal-robots-ur5e",
+      "preset": "modern_office",
+      "seed": 88,
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "keys": [],
+      "released": [],
+      "clean_single_press": false,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 147.85,
+      "success": false
+    },
+    {
+      "robot": "universal-robots-ur5e",
+      "preset": "modern_office",
+      "seed": 101,
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "keys": [],
+      "released": [],
+      "clean_single_press": false,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 147.85,
+      "success": false
+    },
+    {
+      "robot": "universal-robots-ur5e",
+      "preset": "modern_office",
+      "seed": 202,
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "keys": [],
+      "released": [],
+      "clean_single_press": false,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 147.85,
+      "success": false
+    },
+    {
+      "robot": "universal-robots-ur7e",
+      "preset": "modern_office",
+      "seed": 88,
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "keys": [
+        "t",
+        "y",
+        "f",
+        "g",
+        "h",
+        "j",
+        "v",
+        "b",
+        "n",
+        "space",
+        "c"
+      ],
+      "released": [],
+      "clean_single_press": false,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 561.65,
+      "success": false
+    },
+    {
+      "robot": "universal-robots-ur7e",
+      "preset": "modern_office",
+      "seed": 101,
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "keys": [
+        "t",
+        "y",
+        "f",
+        "g",
+        "h",
+        "j",
+        "v",
+        "b",
+        "n",
+        "space",
+        "c"
+      ],
+      "released": [],
+      "clean_single_press": false,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 561.65,
+      "success": false
+    },
+    {
+      "robot": "universal-robots-ur7e",
+      "preset": "modern_office",
+      "seed": 202,
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "keys": [
+        "t",
+        "y",
+        "f",
+        "g",
+        "h",
+        "j",
+        "v",
+        "b",
+        "n",
+        "space",
+        "c"
+      ],
+      "released": [],
+      "clean_single_press": false,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 561.65,
+      "success": false
+    },
+    {
+      "robot": "ufactory-xarm6",
+      "preset": "modern_office",
+      "seed": 88,
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "keys": [],
+      "released": [],
+      "clean_single_press": false,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 209.52,
+      "success": false
+    },
+    {
+      "robot": "ufactory-xarm6",
+      "preset": "modern_office",
+      "seed": 101,
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "keys": [],
+      "released": [],
+      "clean_single_press": false,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 209.49,
+      "success": false
+    },
+    {
+      "robot": "ufactory-xarm6",
+      "preset": "modern_office",
+      "seed": 202,
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "keys": [],
+      "released": [],
+      "clean_single_press": false,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 209.51,
+      "success": false
+    },
+    {
+      "robot": "ufactory-lite6",
+      "preset": "modern_office",
+      "seed": 88,
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "keys": [
+        "space",
+        "n",
+        "m",
+        "b",
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": false,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 48.1,
+      "success": false
+    },
+    {
+      "robot": "ufactory-lite6",
+      "preset": "modern_office",
+      "seed": 101,
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "keys": [
+        "space",
+        "n",
+        "m",
+        "b",
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": false,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 48.1,
+      "success": false
+    },
+    {
+      "robot": "ufactory-lite6",
+      "preset": "modern_office",
+      "seed": 202,
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "keys": [
+        "space",
+        "n",
+        "m",
+        "b",
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": false,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 48.1,
+      "success": false
+    },
+    {
+      "robot": "doosan-a0509",
+      "preset": "modern_office",
+      "seed": 88,
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "keys": [],
+      "released": [],
+      "clean_single_press": false,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 479.1,
+      "success": false
+    },
+    {
+      "robot": "doosan-a0509",
+      "preset": "modern_office",
+      "seed": 101,
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "keys": [],
+      "released": [],
+      "clean_single_press": false,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 479.1,
+      "success": false
+    },
+    {
+      "robot": "doosan-a0509",
+      "preset": "modern_office",
+      "seed": 202,
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "keys": [],
+      "released": [],
+      "clean_single_press": false,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 479.1,
+      "success": false
+    },
+    {
+      "robot": "so101-follower-arm",
+      "preset": "modern_office",
+      "seed": 88,
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "keys": [],
+      "released": [],
+      "clean_single_press": false,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 527.08,
+      "success": false
+    },
+    {
+      "robot": "so101-follower-arm",
+      "preset": "modern_office",
+      "seed": 101,
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "keys": [],
+      "released": [],
+      "clean_single_press": false,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 527.08,
+      "success": false
+    },
+    {
+      "robot": "so101-follower-arm",
+      "preset": "modern_office",
+      "seed": 202,
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "keys": [],
+      "released": [],
+      "clean_single_press": false,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 527.08,
+      "success": false
+    },
+    {
+      "robot": "unitree-z1",
+      "preset": "modern_office",
+      "seed": 88,
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 7,
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "keys": [
+        "v",
+        "b",
+        "n",
+        "space"
+      ],
+      "released": [
+        "n",
+        "v",
+        "b",
+        "space"
+      ],
+      "clean_single_press": false,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 6.64,
+      "success": false
+    },
+    {
+      "robot": "unitree-z1",
+      "preset": "modern_office",
+      "seed": 101,
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 7,
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "keys": [
+        "v",
+        "b",
+        "n",
+        "space"
+      ],
+      "released": [
+        "n",
+        "v",
+        "b",
+        "space"
+      ],
+      "clean_single_press": false,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 6.64,
+      "success": false
+    },
+    {
+      "robot": "unitree-z1",
+      "preset": "modern_office",
+      "seed": 202,
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 7,
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "keys": [
+        "v",
+        "b",
+        "n",
+        "space"
+      ],
+      "released": [
+        "n",
+        "v",
+        "b",
+        "space"
+      ],
+      "clean_single_press": false,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 6.64,
+      "success": false
+    },
+    {
+      "robot": "commandagi-deskassistant-002",
+      "preset": "modern_office",
+      "seed": 88,
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "dual_arm",
+      "n_joints": 29,
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "keys": [],
+      "released": [],
+      "clean_single_press": false,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 564.89,
+      "success": false
+    },
+    {
+      "robot": "commandagi-deskassistant-002",
+      "preset": "modern_office",
+      "seed": 101,
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "dual_arm",
+      "n_joints": 29,
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "keys": [],
+      "released": [],
+      "clean_single_press": false,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 564.89,
+      "success": false
+    },
+    {
+      "robot": "commandagi-deskassistant-002",
+      "preset": "modern_office",
+      "seed": 202,
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "dual_arm",
+      "n_joints": 29,
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "keys": [],
+      "released": [],
+      "clean_single_press": false,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 564.89,
+      "success": false
+    },
+    {
+      "robot": "unitree-g1",
+      "preset": "modern_office",
+      "seed": 88,
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "humanoid",
+      "n_joints": 17,
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "keys": [
+        "u",
+        "space"
+      ],
+      "released": [
+        "u",
+        "space"
+      ],
+      "clean_single_press": false,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 12.53,
+      "success": false
+    },
+    {
+      "robot": "unitree-g1",
+      "preset": "modern_office",
+      "seed": 101,
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "humanoid",
+      "n_joints": 17,
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "keys": [
+        "u",
+        "space"
+      ],
+      "released": [
+        "u",
+        "space"
+      ],
+      "clean_single_press": false,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 12.53,
+      "success": false
+    },
+    {
+      "robot": "unitree-g1",
+      "preset": "modern_office",
+      "seed": 202,
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "humanoid",
+      "n_joints": 17,
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "keys": [
+        "u"
+      ],
+      "released": [
+        "u"
+      ],
+      "clean_single_press": false,
+      "audit": true,
+      "causality_ok": true,
+      "min_ee_dist_mm": 12.53,
+      "success": false
+    }
+  ],
+  "summary": {
+    "validation": {
+      "total_trials": 3,
+      "passed_trials": 3,
+      "mean_pass_rate": 1.0,
+      "std_pass_rate_across_seeds": 0.0,
+      "clean_single_press_rate": 1.0,
+      "causality_ok_rate": 1.0,
+      "native_device_trials": 3,
+      "reduced_model_trials": 0,
+      "per_seed": {
+        "88": {
+          "passed": 1,
+          "total": 1,
+          "pass_rate": 1.0,
+          "causality_ok_rate": 1.0
+        },
+        "101": {
+          "passed": 1,
+          "total": 1,
+          "pass_rate": 1.0,
+          "causality_ok_rate": 1.0
+        },
+        "202": {
+          "passed": 1,
+          "total": 1,
+          "pass_rate": 1.0,
+          "causality_ok_rate": 1.0
+        }
+      },
+      "per_environment": {
+        "modern_office": {
+          "passed": 3,
+          "total": 3,
+          "pass_rate": 1.0,
+          "clean_single_press_rate": 1.0,
+          "causality_ok_rate": 1.0,
+          "native_device": true,
+          "embodiment_held_out": false,
+          "mean_min_ee_dist_mm": 3.21
+        }
+      }
+    },
+    "held_out_environments": {
+      "total_trials": 15,
+      "passed_trials": 15,
+      "mean_pass_rate": 1.0,
+      "std_pass_rate_across_seeds": 0.0,
+      "clean_single_press_rate": 1.0,
+      "causality_ok_rate": 1.0,
+      "native_device_trials": 15,
+      "reduced_model_trials": 0,
+      "per_seed": {
+        "88": {
+          "passed": 5,
+          "total": 5,
+          "pass_rate": 1.0,
+          "causality_ok_rate": 1.0
+        },
+        "101": {
+          "passed": 5,
+          "total": 5,
+          "pass_rate": 1.0,
+          "causality_ok_rate": 1.0
+        },
+        "202": {
+          "passed": 5,
+          "total": 5,
+          "pass_rate": 1.0,
+          "causality_ok_rate": 1.0
+        }
+      },
+      "per_environment": {
+        "trading_desk": {
+          "passed": 3,
+          "total": 3,
+          "pass_rate": 1.0,
+          "clean_single_press_rate": 1.0,
+          "causality_ok_rate": 1.0,
+          "native_device": true,
+          "embodiment_held_out": false,
+          "mean_min_ee_dist_mm": 3.02
+        },
+        "datacenter_noc": {
+          "passed": 3,
+          "total": 3,
+          "pass_rate": 1.0,
+          "clean_single_press_rate": 1.0,
+          "causality_ok_rate": 1.0,
+          "native_device": true,
+          "embodiment_held_out": false,
+          "mean_min_ee_dist_mm": 2.95
+        },
+        "social_coworking": {
+          "passed": 3,
+          "total": 3,
+          "pass_rate": 1.0,
+          "clean_single_press_rate": 1.0,
+          "causality_ok_rate": 1.0,
+          "native_device": true,
+          "embodiment_held_out": false,
+          "mean_min_ee_dist_mm": 3.75
+        },
+        "office_1970s": {
+          "passed": 3,
+          "total": 3,
+          "pass_rate": 1.0,
+          "clean_single_press_rate": 1.0,
+          "causality_ok_rate": 1.0,
+          "native_device": true,
+          "embodiment_held_out": false,
+          "mean_min_ee_dist_mm": 3.96
+        },
+        "creative_studio": {
+          "passed": 3,
+          "total": 3,
+          "pass_rate": 1.0,
+          "clean_single_press_rate": 1.0,
+          "causality_ok_rate": 1.0,
+          "native_device": true,
+          "embodiment_held_out": false,
+          "mean_min_ee_dist_mm": 3.73
+        }
+      }
+    },
+    "held_out_robots": {
+      "total_trials": 33,
+      "passed_trials": 15,
+      "mean_pass_rate": 0.4545,
+      "std_pass_rate_across_seeds": 0.0,
+      "clean_single_press_rate": 0.4545,
+      "causality_ok_rate": 1.0,
+      "native_device_trials": 0,
+      "reduced_model_trials": 33,
+      "per_seed": {
+        "88": {
+          "passed": 5,
+          "total": 11,
+          "pass_rate": 0.4545,
+          "causality_ok_rate": 1.0
+        },
+        "101": {
+          "passed": 5,
+          "total": 11,
+          "pass_rate": 0.4545,
+          "causality_ok_rate": 1.0
+        },
+        "202": {
+          "passed": 5,
+          "total": 11,
+          "pass_rate": 0.4545,
+          "causality_ok_rate": 1.0
+        }
+      },
+      "per_robot": {
+        "apptronik-apollo": {
+          "passed": 3,
+          "total": 3,
+          "pass_rate": 1.0,
+          "clean_single_press_rate": 1.0,
+          "causality_ok_rate": 1.0,
+          "native_device": false,
+          "embodiment_held_out": true,
+          "mean_min_ee_dist_mm": 4.1
+        },
+        "booster-t1": {
+          "passed": 3,
+          "total": 3,
+          "pass_rate": 1.0,
+          "clean_single_press_rate": 1.0,
+          "causality_ok_rate": 1.0,
+          "native_device": false,
+          "embodiment_held_out": true,
+          "mean_min_ee_dist_mm": 3.06
+        },
+        "fourier-n1": {
+          "passed": 3,
+          "total": 3,
+          "pass_rate": 1.0,
+          "clean_single_press_rate": 1.0,
+          "causality_ok_rate": 1.0,
+          "native_device": false,
+          "embodiment_held_out": true,
+          "mean_min_ee_dist_mm": 3.25
+        },
+        "franka-fr3-duo": {
+          "passed": 0,
+          "total": 3,
+          "pass_rate": 0.0,
+          "clean_single_press_rate": 0.0,
+          "causality_ok_rate": 1.0,
+          "native_device": false,
+          "embodiment_held_out": true,
+          "mean_min_ee_dist_mm": 16.92
+        },
+        "universal-robots-ur10e": {
+          "passed": 0,
+          "total": 3,
+          "pass_rate": 0.0,
+          "clean_single_press_rate": 0.0,
+          "causality_ok_rate": 1.0,
+          "native_device": false,
+          "embodiment_held_out": true,
+          "mean_min_ee_dist_mm": 4.82
+        },
+        "kinova-gen3": {
+          "passed": 0,
+          "total": 3,
+          "pass_rate": 0.0,
+          "clean_single_press_rate": 0.0,
+          "causality_ok_rate": 1.0,
+          "native_device": false,
+          "embodiment_held_out": true,
+          "mean_min_ee_dist_mm": 4.82
+        },
+        "commandagi-centaur-002": {
+          "passed": 3,
+          "total": 3,
+          "pass_rate": 1.0,
+          "clean_single_press_rate": 1.0,
+          "causality_ok_rate": 1.0,
+          "native_device": false,
+          "embodiment_held_out": true,
+          "mean_min_ee_dist_mm": 3.01
+        },
+        "stanford-tidybot": {
+          "passed": 3,
+          "total": 3,
+          "pass_rate": 1.0,
+          "clean_single_press_rate": 1.0,
+          "causality_ok_rate": 1.0,
+          "native_device": false,
+          "embodiment_held_out": true,
+          "mean_min_ee_dist_mm": 4.1
+        },
+        "wonik-allegro-hand-right": {
+          "passed": 0,
+          "total": 3,
+          "pass_rate": 0.0,
+          "clean_single_press_rate": 0.0,
+          "causality_ok_rate": 1.0,
+          "native_device": false,
+          "embodiment_held_out": true,
+          "mean_min_ee_dist_mm": 4.74
+        },
+        "boston-dynamics-spot": {
+          "passed": 0,
+          "total": 3,
+          "pass_rate": 0.0,
+          "clean_single_press_rate": 0.0,
+          "causality_ok_rate": 1.0,
+          "native_device": false,
+          "embodiment_held_out": true,
+          "mean_min_ee_dist_mm": 6.73
+        },
+        "abb-yumi": {
+          "passed": 0,
+          "total": 3,
+          "pass_rate": 0.0,
+          "clean_single_press_rate": 0.0,
+          "causality_ok_rate": 1.0,
+          "native_device": false,
+          "embodiment_held_out": true,
+          "mean_min_ee_dist_mm": 16.92
+        }
+      }
+    },
+    "native_device_robots_all": {
+      "total_trials": 30,
+      "passed_trials": 3,
+      "mean_pass_rate": 0.1,
+      "std_pass_rate_across_seeds": 0.0,
+      "clean_single_press_rate": 0.1,
+      "causality_ok_rate": 1.0,
+      "native_device_trials": 30,
+      "reduced_model_trials": 0,
+      "per_seed": {
+        "88": {
+          "passed": 1,
+          "total": 10,
+          "pass_rate": 0.1,
+          "causality_ok_rate": 1.0
+        },
+        "101": {
+          "passed": 1,
+          "total": 10,
+          "pass_rate": 0.1,
+          "causality_ok_rate": 1.0
+        },
+        "202": {
+          "passed": 1,
+          "total": 10,
+          "pass_rate": 0.1,
+          "causality_ok_rate": 1.0
+        }
+      },
+      "per_robot": {
+        "franka-research-3": {
+          "passed": 3,
+          "total": 3,
+          "pass_rate": 1.0,
+          "clean_single_press_rate": 1.0,
+          "causality_ok_rate": 1.0,
+          "native_device": true,
+          "embodiment_held_out": false,
+          "mean_min_ee_dist_mm": 3.21
+        },
+        "universal-robots-ur5e": {
+          "passed": 0,
+          "total": 3,
+          "pass_rate": 0.0,
+          "clean_single_press_rate": 0.0,
+          "causality_ok_rate": 1.0,
+          "native_device": true,
+          "embodiment_held_out": true,
+          "mean_min_ee_dist_mm": 147.85
+        },
+        "universal-robots-ur7e": {
+          "passed": 0,
+          "total": 3,
+          "pass_rate": 0.0,
+          "clean_single_press_rate": 0.0,
+          "causality_ok_rate": 1.0,
+          "native_device": true,
+          "embodiment_held_out": true,
+          "mean_min_ee_dist_mm": 561.65
+        },
+        "ufactory-xarm6": {
+          "passed": 0,
+          "total": 3,
+          "pass_rate": 0.0,
+          "clean_single_press_rate": 0.0,
+          "causality_ok_rate": 1.0,
+          "native_device": true,
+          "embodiment_held_out": true,
+          "mean_min_ee_dist_mm": 209.51
+        },
+        "ufactory-lite6": {
+          "passed": 0,
+          "total": 3,
+          "pass_rate": 0.0,
+          "clean_single_press_rate": 0.0,
+          "causality_ok_rate": 1.0,
+          "native_device": true,
+          "embodiment_held_out": true,
+          "mean_min_ee_dist_mm": 48.1
+        },
+        "doosan-a0509": {
+          "passed": 0,
+          "total": 3,
+          "pass_rate": 0.0,
+          "clean_single_press_rate": 0.0,
+          "causality_ok_rate": 1.0,
+          "native_device": true,
+          "embodiment_held_out": true,
+          "mean_min_ee_dist_mm": 479.1
+        },
+        "so101-follower-arm": {
+          "passed": 0,
+          "total": 3,
+          "pass_rate": 0.0,
+          "clean_single_press_rate": 0.0,
+          "causality_ok_rate": 1.0,
+          "native_device": true,
+          "embodiment_held_out": true,
+          "mean_min_ee_dist_mm": 527.08
+        },
+        "unitree-z1": {
+          "passed": 0,
+          "total": 3,
+          "pass_rate": 0.0,
+          "clean_single_press_rate": 0.0,
+          "causality_ok_rate": 1.0,
+          "native_device": true,
+          "embodiment_held_out": true,
+          "mean_min_ee_dist_mm": 6.64
+        },
+        "commandagi-deskassistant-002": {
+          "passed": 0,
+          "total": 3,
+          "pass_rate": 0.0,
+          "clean_single_press_rate": 0.0,
+          "causality_ok_rate": 1.0,
+          "native_device": true,
+          "embodiment_held_out": true,
+          "mean_min_ee_dist_mm": 564.89
+        },
+        "unitree-g1": {
+          "passed": 0,
+          "total": 3,
+          "pass_rate": 0.0,
+          "clean_single_press_rate": 0.0,
+          "causality_ok_rate": 1.0,
+          "native_device": true,
+          "embodiment_held_out": true,
+          "mean_min_ee_dist_mm": 12.53
+        }
+      }
+    },
+    "native_device_training_control": {
+      "total_trials": 3,
+      "passed_trials": 3,
+      "mean_pass_rate": 1.0,
+      "std_pass_rate_across_seeds": 0.0,
+      "clean_single_press_rate": 1.0,
+      "causality_ok_rate": 1.0,
+      "native_device_trials": 3,
+      "reduced_model_trials": 0,
+      "per_seed": {
+        "88": {
+          "passed": 1,
+          "total": 1,
+          "pass_rate": 1.0,
+          "causality_ok_rate": 1.0
+        },
+        "101": {
+          "passed": 1,
+          "total": 1,
+          "pass_rate": 1.0,
+          "causality_ok_rate": 1.0
+        },
+        "202": {
+          "passed": 1,
+          "total": 1,
+          "pass_rate": 1.0,
+          "causality_ok_rate": 1.0
+        }
+      },
+      "per_robot": {
+        "franka-research-3": {
+          "passed": 3,
+          "total": 3,
+          "pass_rate": 1.0,
+          "clean_single_press_rate": 1.0,
+          "causality_ok_rate": 1.0,
+          "native_device": true,
+          "embodiment_held_out": false,
+          "mean_min_ee_dist_mm": 3.21
+        }
+      }
+    },
+    "native_device_robots_held_out": {
+      "total_trials": 27,
+      "passed_trials": 0,
+      "mean_pass_rate": 0.0,
+      "std_pass_rate_across_seeds": 0.0,
+      "clean_single_press_rate": 0.0,
+      "causality_ok_rate": 1.0,
+      "native_device_trials": 27,
+      "reduced_model_trials": 0,
+      "per_seed": {
+        "88": {
+          "passed": 0,
+          "total": 9,
+          "pass_rate": 0.0,
+          "causality_ok_rate": 1.0
+        },
+        "101": {
+          "passed": 0,
+          "total": 9,
+          "pass_rate": 0.0,
+          "causality_ok_rate": 1.0
+        },
+        "202": {
+          "passed": 0,
+          "total": 9,
+          "pass_rate": 0.0,
+          "causality_ok_rate": 1.0
+        }
+      },
+      "per_robot": {
+        "universal-robots-ur5e": {
+          "passed": 0,
+          "total": 3,
+          "pass_rate": 0.0,
+          "clean_single_press_rate": 0.0,
+          "causality_ok_rate": 1.0,
+          "native_device": true,
+          "embodiment_held_out": true,
+          "mean_min_ee_dist_mm": 147.85
+        },
+        "universal-robots-ur7e": {
+          "passed": 0,
+          "total": 3,
+          "pass_rate": 0.0,
+          "clean_single_press_rate": 0.0,
+          "causality_ok_rate": 1.0,
+          "native_device": true,
+          "embodiment_held_out": true,
+          "mean_min_ee_dist_mm": 561.65
+        },
+        "ufactory-xarm6": {
+          "passed": 0,
+          "total": 3,
+          "pass_rate": 0.0,
+          "clean_single_press_rate": 0.0,
+          "causality_ok_rate": 1.0,
+          "native_device": true,
+          "embodiment_held_out": true,
+          "mean_min_ee_dist_mm": 209.51
+        },
+        "ufactory-lite6": {
+          "passed": 0,
+          "total": 3,
+          "pass_rate": 0.0,
+          "clean_single_press_rate": 0.0,
+          "causality_ok_rate": 1.0,
+          "native_device": true,
+          "embodiment_held_out": true,
+          "mean_min_ee_dist_mm": 48.1
+        },
+        "doosan-a0509": {
+          "passed": 0,
+          "total": 3,
+          "pass_rate": 0.0,
+          "clean_single_press_rate": 0.0,
+          "causality_ok_rate": 1.0,
+          "native_device": true,
+          "embodiment_held_out": true,
+          "mean_min_ee_dist_mm": 479.1
+        },
+        "so101-follower-arm": {
+          "passed": 0,
+          "total": 3,
+          "pass_rate": 0.0,
+          "clean_single_press_rate": 0.0,
+          "causality_ok_rate": 1.0,
+          "native_device": true,
+          "embodiment_held_out": true,
+          "mean_min_ee_dist_mm": 527.08
+        },
+        "unitree-z1": {
+          "passed": 0,
+          "total": 3,
+          "pass_rate": 0.0,
+          "clean_single_press_rate": 0.0,
+          "causality_ok_rate": 1.0,
+          "native_device": true,
+          "embodiment_held_out": true,
+          "mean_min_ee_dist_mm": 6.64
+        },
+        "commandagi-deskassistant-002": {
+          "passed": 0,
+          "total": 3,
+          "pass_rate": 0.0,
+          "clean_single_press_rate": 0.0,
+          "causality_ok_rate": 1.0,
+          "native_device": true,
+          "embodiment_held_out": true,
+          "mean_min_ee_dist_mm": 564.89
+        },
+        "unitree-g1": {
+          "passed": 0,
+          "total": 3,
+          "pass_rate": 0.0,
+          "clean_single_press_rate": 0.0,
+          "causality_ok_rate": 1.0,
+          "native_device": true,
+          "embodiment_held_out": true,
+          "mean_min_ee_dist_mm": 12.53
+        }
+      }
+    }
+  }
 }

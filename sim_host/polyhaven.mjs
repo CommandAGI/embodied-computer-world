@@ -76,7 +76,9 @@ export async function polyHaven(id, kind, download = false, cache = root) {
     if (!valid(data, model)) {
       if (!download) return null;
       const files = JSON.parse(await bytes('https://api.polyhaven.com/files/' + id, 2 ** 20));
-      const item = files[kind]?.['1k']?.[ext] ?? (model ? files.gltf?.['1k']?.glb : null);
+      const aliases = { diff: ['diff', 'Diffuse'], rough: ['rough', 'Rough'], nor_gl: ['nor_gl', 'nor_dx'], glb: ['glb', 'gltf'] };
+      const group = (aliases[kind] ?? [kind]).map(k => files[k]).find(Boolean);
+      const item = group?.['1k']?.[ext] ?? (model ? files.gltf?.['1k']?.glb : null);
       data = model && !item ? await packModel(files.gltf?.['1k']?.gltf) : await verified(item);
       if (!valid(data, model)) return null;
       await fs.mkdir(cache, { recursive: true });

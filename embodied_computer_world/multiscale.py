@@ -172,9 +172,24 @@ def make_env_for_profile(
     return env
 
 
-def _stack_observations(obs_list: list[dict[str, np.ndarray]]) -> dict[str, np.ndarray]:
+def _stack_observations(
+    obs_list: list[dict[str, np.ndarray]],
+    *,
+    zero_image_shape: tuple[int, ...] | None = None,
+    zero_depth_shape: tuple[int, ...] | None = None,
+) -> dict[str, np.ndarray]:
     keys = obs_list[0].keys()
-    return {k: np.stack([obs[k] for obs in obs_list], axis=0) for k in keys}
+    out = {k: np.stack([obs[k] for obs in obs_list], axis=0) for k in keys}
+    n = len(obs_list)
+    if zero_image_shape is not None and "image" not in out:
+        out["image"] = np.zeros((n, *zero_image_shape), dtype=np.uint8)
+    if zero_depth_shape is not None and "depth" not in out:
+        out["depth"] = np.zeros((n, *zero_depth_shape), dtype=np.float32)
+    return out
+
+
+def _strip_zero_visuals(obs: dict[str, np.ndarray]) -> dict[str, np.ndarray]:
+    return {k: v for k, v in obs.items() if k not in ("image", "depth")}
 
 
 def _vec_worker_main(
@@ -199,6 +214,7 @@ def _vec_worker_main(
         env = make_env_for_profile(profile, **env_kwargs)
         sim_proc = getattr(getattr(env, "_sim", None), "_proc", None)
         sim_pid = int(sim_proc.pid) if sim_proc is not None and sim_proc.pid is not None else None
+        strip_visuals = env.render_mode is None
         conn.send(
             (
                 "ready",
@@ -210,6 +226,7 @@ def _vec_worker_main(
                     "joint_names": list(env.joint_names),
                     "robot": env.robot_spec.slug,
                     "sim_pid": sim_pid,
+                    "strip_zero_visuals": strip_visuals,
                 },
             )
         )
@@ -230,6 +247,8 @@ def _vec_worker_main(
                         base_seed = int(seed)
                     episode_index = 0
                     obs, info = env.reset(seed=seed, options=options)
+                    if strip_visuals:
+                        obs = _strip_zero_visuals(obs)
                     conn.send(("ok", (obs, info)))
                 except Exception:
                     conn.send(("error", traceback.format_exc()))
@@ -239,12 +258,14 @@ def _vec_worker_main(
                     if auto_reset and (terminated or truncated):
                         episode_index += 1
                         info = dict(info)
-                        info["final_observation"] = obs
+                        info["final_observation"] = _strip_zero_visuals(obs) if strip_visuals else obs
                         info["final_info"] = dict(info)
                         info["auto_reset"] = True
                         next_seed = base_seed + episode_index * 10_007
                         obs, reset_info = env.reset(seed=next_seed)
                         info["reset_info"] = reset_info
+                    if strip_visuals:
+                        obs = _strip_zero_visuals(obs)
                     conn.send(("ok", (obs, float(reward), bool(terminated), bool(truncated), info)))
                 except Exception:
                     conn.send(("error", traceback.format_exc()))
@@ -261,12 +282,14 @@ def _vec_worker_main(
                     if auto_reset and (terminated or truncated):
                         episode_index += 1
                         info = dict(info)
-                        info["final_observation"] = obs
+                        info["final_observation"] = _strip_zero_visuals(obs) if strip_visuals else obs
                         info["final_info"] = dict(info)
                         info["auto_reset"] = True
                         next_seed = base_seed + episode_index * 10_007
                         obs, reset_info = env.reset(seed=next_seed)
                         info["reset_info"] = reset_info
+                    if strip_visuals:
+                        obs = _strip_zero_visuals(obs)
                     conn.send(("ok", (obs, float(reward), bool(terminated), bool(truncated), info)))
                 except Exception:
                     conn.send(("error", traceback.format_exc()))
@@ -443,6 +466,17 @@ class ParallelEmbodiedVecEnv:
             self.n_joints: int = int(meta0["n_joints"])
             self.joint_names: list[str] = list(meta0["joint_names"])
             self.robot: str = str(meta0["robot"])
+            self._strip_zero_visuals: bool = bool(meta0.get("strip_zero_visuals", False))
+            self._zero_image_shape: tuple[int, ...] | None = (
+                tuple(self.single_observation_space["image"].shape)
+                if self._strip_zero_visuals and "image" in self.single_observation_space.spaces
+                else None
+            )
+            self._zero_depth_shape: tuple[int, ...] | None = (
+                tuple(self.single_observation_space["depth"].shape)
+                if self._strip_zero_visuals and "depth" in self.single_observation_space.spaces
+                else None
+            )
         except Exception:
             self._closed = True
             _shutdown_workers(self._procs, self._conns, self._sim_pids)
@@ -495,7 +529,11 @@ class ParallelEmbodiedVecEnv:
             obs_list.append(obs)
             infos.append(info)
 
-        return _stack_observations(obs_list), infos
+        return _stack_observations(
+            obs_list,
+            zero_image_shape=self._zero_image_shape,
+            zero_depth_shape=self._zero_depth_shape,
+        ), infos
 
     def step(
         self,
@@ -521,13 +559,30 @@ class ParallelEmbodiedVecEnv:
             if status != "ok":
                 raise RuntimeError(f"Worker {worker_id} failed during step:\n{payload}")
             obs, reward, terminated, truncated, info = payload
+            if self._strip_zero_visuals and "final_observation" in info:
+                fo = dict(info["final_observation"])
+                if self._zero_image_shape is not None and "image" not in fo:
+                    fo["image"] = np.zeros(self._zero_image_shape, dtype=np.uint8)
+                if self._zero_depth_shape is not None and "depth" not in fo:
+                    fo["depth"] = np.zeros(self._zero_depth_shape, dtype=np.float32)
+                info["final_observation"] = fo
             obs_list.append(obs)
             rewards[worker_id] = reward
             terminateds[worker_id] = terminated
             truncateds[worker_id] = truncated
             infos.append(info)
 
-        return _stack_observations(obs_list), rewards, terminateds, truncateds, infos
+        return (
+            _stack_observations(
+                obs_list,
+                zero_image_shape=self._zero_image_shape,
+                zero_depth_shape=self._zero_depth_shape,
+            ),
+            rewards,
+            terminateds,
+            truncateds,
+            infos,
+        )
 
     def close(self) -> None:
         """Gracefully shut down all worker processes and their CommandAGI SimHost subprocesses."""

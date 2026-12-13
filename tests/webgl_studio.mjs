@@ -10,7 +10,8 @@ import { buildWorkplaceEnvironment, WORKPLACE_PRESETS } from '../core/packages/d
 const html = await readFile(new URL('../sim_host/webgl_studio.html', import.meta.url), 'utf8');
 const { imports } = JSON.parse(html.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]);
 const module = html.match(/<script type="module">([\s\S]*?)<\/script>/)[1];
-const context = { window: {}, atob, console, performance };
+const ProgressEventShim = globalThis.ProgressEvent ?? class ProgressEvent { constructor(type) { this.type = type; } };
+const context = { window: {}, atob, console, performance, ProgressEvent: ProgressEventShim };
 for (const [, symbol, name] of module.matchAll(/^import (.*?) from '(.+?)';/gm)) {
   const alias = Object.keys(imports).find(k => k === name || (k.endsWith('/') && name.startsWith(k)));
   const url = alias ? imports[alias] + name.slice(alias.length) : name;

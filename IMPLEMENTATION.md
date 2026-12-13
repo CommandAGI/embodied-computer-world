@@ -60,3 +60,23 @@ Mean aggregate throughput with 1, 2, 4 and 8 workers was 176.9, 332.3, 535.2 and
 The [BC policy](benchmarks/results/space_policy.npz) fits a Gaussian kernel ridge regressor to 126 rows of three recorded Panda demonstrations. It uses end-effector displacement from the calibrated space key and episode phase, with Cartesian servo offsets as actions. Success requires exactly one space press and release with a passing runtime report. At seed 88 it passed validation and all five held-out desktops, and succeeded on 5 of 11 reduced robot models. None of the 11 had native device dynamics in this run. This is a single-task, single-evaluation-seed smoke test.
 
 The [original split results](benchmarks/results/transfer-original-split.json) retain three successful environment trials and two excluded IDs. Four obsolete scene names in the original train and held-out pools could silently select the default office. The [corrected split](benchmarks/results/transfer.json) uses the 13 actual presets, grouping the five single-purpose fixtures with the training environments and reserving five distinct computer desks. The demonstrations used only the modern office. A held-out task requiring a unique fixture may use its training scene. `environment_held_out` distinguishes these cases from environment transfer.
+
+## Production GPU WebGL + Live Docker Linux & Takeover Measurements (`Antigravity`, 2026-12-13)
+
+See [CONTRIBUTIONS.md](CONTRIBUTIONS.md) for the full chronological attribution across Codex Astra-6.3 and Antigravity.
+
+- **Production Render (`walkthrough.mp4`, `preview: false`):** Rendered end-to-end with live Docker Linux Xfce (`commandagi/embodied-linux-desktop:latest`) and GPU WebGL PBR (Chrome + Three.js PMREM/IBL/SSAO/bump maps) at `1280×720`, `20 fps`, `24 kHz` stereo AAC, **`118.95 s`** (`22.36 MB`), and visually inspected across desktop, piano, exam, electronics, wet-lab, datacenter, retro office, and cabinet frames (`benchmarks/results/rollouts.json`; preview baseline preserved in `benchmarks/results/rollouts-preview.json`).
+- **Updated Rollout Outcomes (`seed = 42`, `causality_report.ok == true` on every step):**
+  - **Computer (`unitree-g1`):** Hit `h` on all 4 G1 desks (`social_coworking`: `['h']` isolated; `office_1970s`: `['g','h']`; `warehouse_dispatch` & `datacenter_noc`: `['h','j']`) with active mouse hold-drag on all 4; FR3 typed `['h','i']` cleanly on all 5 FR3 desks.
+  - **Piano (`unitree-g1`):** Pure isolated C4 (`midi=60`, **`0` extra notes**, `6.69 mm` travel, `1.037 m/s`, `linked: { piano_note: 1 }`). Honest reachability audit confirmed `piano-pedal-sustain` sits `28.3 cm` ahead of G1's locked `walk.onnx` BalanceStand right ankle (`UPPER_MOTORS` only).
+  - **Cabinet (`unitree-g1`):** Peak door opening **`76.2°`** (`1.330 rad`, surpassing `75°` target), peak drawer extension **`300.0 mm`** (full rail travel, surpassing `240 mm` target), wall toggle light switched OFF (`linked: { wall_light_switch: 1 }`).
+  - **Extension Robot Rollouts (`tests/test_extension_rollouts.py`):** Wet-lab FR3 micropipette delivered `174.43 µL` (`1.48e-21 m³` conservation error) and turned the microscope focus knob to `0.974 rad` (`focusScore = 0.956`); articulated robot drum kit (`188 Hz` snare, `228 Hz` tom), oil painting (`18,212` pixels, `score = 1.0`), and NVMe hot-swap (`3.39 mm` seat error, `score = 1.0`) all pass with `0`-output hover controls.
+- **Updated State-Only Throughput (`benchmarks/results/pareto.json`, 3 seeds `[7, 42, 103]`):**
+  - `rl_fast`: **`338.1 steps/s`** mean (`3.07 ms/step`, `43.83 mm` tip RMSE vs `reference_audit`), scaling to **`552.0` / `730.3` / `732.2 steps/s`** across 2 / 4 / 8 parallel workers (`36.6×` real-time).
+  - `standard`: **`77.2 steps/s`** (`15.95 mm` RMSE), `high_fidelity`: **`52.8 steps/s`**, `reference_audit`: **`43.3 steps/s`** (`0 mm` RMSE).
+- **Updated Multi-Seed Transfer (`benchmarks/results/transfer.json`, 3 seeds `[88, 101, 202]`, 84 rollouts, 100% causality pass):**
+  - In-dist `modern_office` (native FR3): **`3/3 (100%)`**
+  - Held-out desktop environments (5 presets × 3 seeds, `native_device: true`): **`15/15 (100%)`**
+  - Held-out reduced robot models (`native_device: false`): **`15/33 (45.5%)`**
+  - Held-out native GLB cross-embodiment robots (9 URDF/GLB robots × 3 seeds, `native_device: true`): **`0/27 (0.0%)`** (honest embodiment-gap baseline)
+- **Live Poly Haven CC0 Verification & Suite Status:** Fixed capitalized `Diffuse`/`Rough` manifest keys in `sim_host/polyhaven.mjs` (verified live download: `diff 1.23 MB`, `rough 878 KB`, `nor_gl 887 KB`) and `ProgressEvent` VM shim in `tests/webgl_studio.mjs`. Full test suite: **`48 passed`**.
