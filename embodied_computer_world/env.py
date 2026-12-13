@@ -26,6 +26,8 @@ import numpy as np
 from .acoustics import BinauralAcousticSynthesizer
 from .catalog import RobotCatalog, RobotSpec
 from .computer_backend import BuiltInDesktopBackend, ComputerBackend, PeripheralEvent
+from .real_os_backend import DockerLinuxDesktopBackend, is_docker_linux_desktop_available
+from .robot_meshes import compile_real_robot_meshes
 from .sim_client import CommandAGISimClient, decode_depth_b64, decode_rgb_b64
 from .tasks import ComputerTask, TypeTextTask
 
@@ -75,7 +77,7 @@ class EmbodiedComputerEnv(gym.Env):
         self,
         robot: str = "unitree-g1",
         task: ComputerTask | None = None,
-        computer: ComputerBackend | None = None,
+        computer: ComputerBackend | str | None = None,
         action_mode: str = "joint_delta",
         camera: str = "head_cam",
         render_width: int = 320,
@@ -87,13 +89,20 @@ class EmbodiedComputerEnv(gym.Env):
         max_steps: int = 400,
         seed: int = 42,
         realism: RealismConfig | None = None,
+        use_real_meshes: bool = True,
+        allow_mesh_download: bool = False,
         render_mode: str | None = "rgb_array",
     ) -> None:
         super().__init__()
         self.catalog = RobotCatalog.load()
         self.robot_spec: RobotSpec = self.catalog.get(robot)
         self.task: ComputerTask = task if task is not None else TypeTextTask("hello")
-        self.computer: ComputerBackend = computer if computer is not None else BuiltInDesktopBackend()
+        if computer == "linux" or (computer == "auto" and is_docker_linux_desktop_available()):
+            self.computer: ComputerBackend = DockerLinuxDesktopBackend()
+        elif isinstance(computer, ComputerBackend):
+            self.computer = computer
+        else:
+            self.computer = BuiltInDesktopBackend()
         self.action_mode = action_mode
         self.camera = camera
         self.render_width = int(render_width)
@@ -126,6 +135,15 @@ class EmbodiedComputerEnv(gym.Env):
         )
         self.recorded_hi_audio: list[np.ndarray] = []
 
+        mesh_bundle_path = None
+        if use_real_meshes:
+            try:
+                p = compile_real_robot_meshes(self.robot_spec, allow_download=allow_mesh_download)
+                mesh_bundle_path = str(p) if p is not None else None
+            except Exception:
+                mesh_bundle_path = None
+        self.mesh_bundle_path = mesh_bundle_path
+
         init_res = self._sim.init(
             {
                 "robot_spec": {
@@ -136,6 +154,7 @@ class EmbodiedComputerEnv(gym.Env):
                     "dof": self.robot_spec.dof,
                     "dimensions_mm": list(self.robot_spec.dimensions_mm) if self.robot_spec.dimensions_mm else None,
                 },
+                "mesh_bundle_path": mesh_bundle_path,
                 "seed": self.seed_val,
                 "dust_intensity": self.realism.dust_intensity,
                 "dust_particle_count": self.realism.dust_particle_count,

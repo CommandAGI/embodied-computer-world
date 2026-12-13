@@ -26,6 +26,8 @@ from .computer_backend import (
 )
 from .demo_policy import ControllerStepTrace, HumanoidCoordinateFrameController
 from .env import EmbodiedComputerEnv, RealismConfig
+from .real_os_backend import DockerLinuxDesktopBackend, is_docker_linux_desktop_available
+from .robot_meshes import compile_real_robot_meshes
 from .sim_client import CommandAGISimClient
 from .tasks import (
     CalculatorTask,
@@ -56,6 +58,7 @@ __all__ = [
     "ComputerBackend",
     "ComputerTask",
     "ControllerStepTrace",
+    "DockerLinuxDesktopBackend",
     "EmbodiedComputerEnv",
     "FormFillTask",
     "HumanoidCoordinateFrameController",
@@ -67,9 +70,11 @@ __all__ = [
     "RobotSpec",
     "ShellCommandTask",
     "TypeTextTask",
+    "compile_real_robot_meshes",
     "export_workstation_tsx",
     "fetch_upstream_mjcf",
     "get_robot",
+    "is_docker_linux_desktop_available",
     "list_robots",
     "load_catalog",
     "search_robots",

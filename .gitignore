@@ -9,5 +9,6 @@ node_modules/
 *.mp4
 *.wav
 *.png
+preview_frames/
 episodes/
 .DS_Store

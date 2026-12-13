@@ -104,3 +104,27 @@ def test_unitree_g1_humanoid_calibration_typing_mouse_and_dust_shedding() -> Non
         assert info_end["dust_stats"]["mean_key_dust"] <= dust_before
     finally:
         env.close()
+
+
+def test_real_linux_os_backend_when_docker_available() -> None:
+    """When Docker Linux desktop image is built locally, verify real X11 OS + real CAD Unitree G1 end-to-end."""
+    from embodied_computer_world import DockerLinuxDesktopBackend, is_docker_linux_desktop_available
+
+    if not is_docker_linux_desktop_available():
+        return
+    os_be = DockerLinuxDesktopBackend()
+    env = EmbodiedComputerEnv(
+        robot="unitree-g1",
+        task=TypeTextTask("hi", require_enter=False),
+        computer=os_be,
+        render_width=128,
+        render_height=96,
+        use_real_meshes=True,
+    )
+    try:
+        obs, info = env.reset(seed=42)
+        assert info["computer_state"]["os"] == "debian-linux-x11"
+        assert obs["image"].shape == (96, 128, 3)
+        assert obs["image"].std() > 15.0
+    finally:
+        env.close()

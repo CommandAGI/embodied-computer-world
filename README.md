@@ -27,14 +27,17 @@ Most benchmarks give agents clean API calls or cheat with floating Cartesian gan
 git clone --recursive https://github.com/CommandAGI/embodied-computer-world.git
 cd embodied-computer-world
 
-# Install CommandAGI Simulator WASM runtime (@dimforge/rapier3d-compat)
+# 1. Install CommandAGI Simulator WASM runtime (@dimforge/rapier3d-compat)
 npm install
 
-# Install Python Gymnasium environment (ZERO MuJoCo, ZERO OpenGL!)
+# 2. Install Python Gymnasium environment (ZERO MuJoCo, ZERO OpenGL!)
 pip install -e ".[dev]"
+
+# 3. Build the REAL Debian Linux X11 Desktop OS container (Openbox + bash + Mousepad + xdotool)
+docker build -f docker/Dockerfile.linux-desktop -t commandagi/embodied-linux-desktop:latest docker/
 ```
 
-## Quickstart
+## Quickstart (Real CAD Robots + Real Linux X11 OS)
 
 ```python
 from embodied_computer_world import (
@@ -45,7 +48,10 @@ from embodied_computer_world import (
 )
 
 env = EmbodiedComputerEnv(
-    robot="unitree-g1",  # Any of the 591 CommandAGI Assets Library robots!
+    robot="unitree-g1",        # Any of the 591 CommandAGI Assets Library robots (real SHA-256 verified CAD meshes!)
+    computer="auto",           # Boots REAL Debian Linux X11 OS via DockerLinuxDesktopBackend when built!
+    use_real_meshes=True,      # Loads official manufacturer STL/OBJ CAD meshes per link
+    allow_mesh_download=True,  # Fetches & SHA-256 verifies official CAD meshes once into ~/.cache
     task=TypeTextTask("hi", require_enter=False),
     realism=RealismConfig(dust_intensity=0.70, dust_particle_count=130),
 )

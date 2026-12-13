@@ -1,0 +1,46 @@
+FROM debian:bookworm-slim
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    DISPLAY=:99 \
+    HOME=/home/agent \
+    LANG=C.UTF-8 \
+    LC_ALL=C.UTF-8
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    xvfb \
+    openbox \
+    tint2 \
+    xdotool \
+    x11-utils \
+    xfce4-terminal \
+    mousepad \
+    galculator \
+    fonts-dejavu-core \
+    fonts-liberation \
+    adwaita-icon-theme \
+    gtk2-engines-pixbuf \
+    hsetroot \
+    python3 \
+    python3-pip \
+    python3-pil \
+    python3-numpy \
+    python3-xlib \
+    procps \
+    bash \
+    coreutils \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN pip3 install --no-cache-dir --break-system-packages mss
+
+RUN useradd -m -s /bin/bash agent && \
+    mkdir -p /home/agent/workspace /home/agent/.config/openbox /home/agent/.config/tint2 && \
+    chown -R agent:agent /home/agent
+
+COPY os_bridge.py /opt/os_bridge.py
+COPY tint2rc /home/agent/.config/tint2/tint2rc
+COPY openbox_rc.xml /home/agent/.config/openbox/rc.xml
+RUN chown -R agent:agent /home/agent/.config /opt/os_bridge.py
+
+USER agent
+EXPOSE 8765
+CMD ["python3", "/opt/os_bridge.py"]

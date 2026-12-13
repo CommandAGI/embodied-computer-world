@@ -1,0 +1,42 @@
+# Clean modern Linux desktop taskbar (tint2)
+rounded = 0
+border_width = 0
+background_color = #141821 96
+border_color = #2a3245 100
+
+rounded = 4
+border_width = 0
+background_color = #263248 100
+border_color = #3b82f6 100
+
+panel_items = LTSC
+panel_size = 100% 34
+panel_margin = 0 0
+panel_padding = 8 4 8
+panel_background_id = 1
+panel_position = bottom center horizontal
+panel_layer = top
+panel_monitor = all
+
+taskbar_mode = single_desktop
+taskbar_padding = 4 2 6
+taskbar_background_id = 0
+taskbar_active_background_id = 0
+
+task_text = 1
+task_icon = 1
+task_centered = 0
+task_font = DejaVu Sans 10
+task_font_color = #d8e1f0 100
+task_active_font_color = #ffffff 100
+task_background_id = 0
+task_active_background_id = 2
+task_padding = 10 4 6
+
+time1_format = %H:%M:%S
+time1_font = DejaVu Sans Bold 10
+time2_format = %Y-%m-%d
+time2_font = DejaVu Sans 8
+clock_font_color = #e2e8f0 100
+clock_padding = 10 2
+clock_background_id = 0

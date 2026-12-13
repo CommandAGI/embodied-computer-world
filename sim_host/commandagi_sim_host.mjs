@@ -14,12 +14,13 @@
  *   - Headless rendering via CommandAGI `scene-render.js` (`sceneMeshes` + `renderScene`)
  */
 
+import fs from 'node:fs';
 import readline from 'node:readline';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { SimEngine } from '../core/packages/runtime/adapters/sim-engine.js';
 import { bodyPose } from '../core/packages/domain/world/sim.js';
 import { buildWorkstationScene } from './workstation_builder.mjs';
-import { renderWorkstationView } from './workstation_renderer.mjs';
+import { renderWorkstationView, bindRealMeshBundle } from './workstation_renderer.mjs';
 import { DESK, KEYBOARD, MOUSEPAD, MOUSE, mousepadFrictionAt, mulberry32 } from './keyboard_layout.mjs';
 
 const rotq = ([x, y, z, w], [vx, vy, vz]) => {
@@ -71,6 +72,8 @@ class CommandAGISimSession {
   constructor() {
     this.engine = null;
     this.built = null;
+    this.boundCad = null;
+    this.meshBundle = null;
     this.cache = new Map();
     this.config = {};
     this.rng = mulberry32(42);
@@ -108,7 +111,12 @@ class CommandAGISimSession {
       renderHeight: cfg.render_height ?? 240,
       cameraName: cfg.camera_name ?? 'head_cam',
       withDepth: cfg.with_depth ?? true,
+      meshBundlePath: cfg.mesh_bundle_path ?? null,
     };
+    this.meshBundle = null;
+    if (this.config.meshBundlePath && fs.existsSync(this.config.meshBundlePath)) {
+      this.meshBundle = JSON.parse(fs.readFileSync(this.config.meshBundlePath, 'utf-8'));
+    }
     return this.reset({ seed: this.config.seed });
   }
 
@@ -127,6 +135,10 @@ class CommandAGISimSession {
     });
     this.engine = new SimEngine(this.built.scene, { rapier: RAPIER });
     this.cache = new Map();
+    const restFrame = this.engine.frame();
+    this.boundCad = this.meshBundle
+      ? bindRealMeshBundle({ meshBundle: this.meshBundle, robot: this.built.robot, engine: this.engine, restFrame })
+      : null;
     this.stepCount = 0;
     this.pressedKeys = new Set();
     this.keyBottomed = new Set();
@@ -595,6 +607,7 @@ class CommandAGISimSession {
         robot: this.built.robot,
         keys: this.built.keys,
         cache: this.cache,
+        boundCad: this.boundCad,
         cameraName: name,
         width: w,
         height: h,
@@ -755,6 +768,7 @@ class CommandAGISimSession {
       robot: this.built.robot,
       keys: this.built.keys,
       cache: this.cache,
+      boundCad: this.boundCad,
       cameraName: req.camera_name || 'desk_overview',
       width: req.width || 640,
       height: req.height || 480,
