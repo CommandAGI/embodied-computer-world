@@ -10,11 +10,12 @@ jobs:
   test:
     runs-on: ubuntu-latest
     env:
-      MUJOCO_GL: osmesa
+      MUJOCO_GL: egl
+      LIBGL_ALWAYS_SOFTWARE: "1"
     steps:
       - uses: actions/checkout@v4
-      - name: Install headless OpenGL (OSMesa)
-        run: sudo apt-get update && sudo apt-get install -y libosmesa6-dev libgl1-mesa-glx
+      - name: Install headless OpenGL (EGL + Mesa software renderer)
+        run: sudo apt-get update && sudo apt-get install -y libgl1 libegl1 libgles2 libgl1-mesa-dri
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
