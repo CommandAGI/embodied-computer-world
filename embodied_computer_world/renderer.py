@@ -67,8 +67,8 @@ class WorkstationRenderer:
         else:
             arr = np.ascontiguousarray(rgb[..., :3], dtype=np.uint8)
 
-        # MuJoCo 2D textures use bottom-to-top rows on box faces; flip vertically so top of screen is +Y up.
-        flipped = np.ascontiguousarray(arr[::-1, :, :])
+        # Upload top-to-bottom RGB directly so +Y on the monitor box face is right-side-up.
+        flipped = arr
         n_px = self._tex_w * self._tex_h
         if self._tex_nchan == 4:
             rgba = np.empty((self._tex_h, self._tex_w, 4), dtype=np.uint8)
