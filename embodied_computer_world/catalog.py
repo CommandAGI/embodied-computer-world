@@ -83,6 +83,14 @@ class RobotSpec:
     bodies: tuple[BodySpec, ...] = field(default_factory=tuple)
 
     @property
+    def slug(self) -> str:
+        return self.id
+
+    @property
+    def vendor(self) -> str:
+        return self.manufacturer
+
+    @property
     def license(self) -> str:
         return str((self.source or {}).get("license") or "unknown")
 
@@ -254,13 +262,18 @@ class RobotCatalog:
             out = [r for r in out if r.has_upstream_mjcf is has_upstream_mjcf]
         return out
 
-    def search(self, query: str, *, limit: int = 25) -> list[RobotSpec]:
+    @classmethod
+    def load(cls, path: Optional[Path] = None) -> "RobotCatalog":
+        return load_catalog(path)
+
+    def search(self, query: Optional[str] = None, *, category: Optional[str] = None, limit: int = 100) -> list[RobotSpec]:
+        pool = self.list(category=category) if category else list(self._robots)
+        if not query or not query.strip():
+            return pool[:limit]
         q = query.strip().lower()
-        if not q:
-            return list(self._robots[:limit])
         tokens = q.split()
         scored: list[tuple[int, RobotSpec]] = []
-        for r in self._robots:
+        for r in pool:
             hay = f"{r.id} {r.name} {r.manufacturer} {r.model_number} {r.category}".lower()
             if all(t in hay for t in tokens):
                 score = 0

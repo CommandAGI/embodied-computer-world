@@ -1,82 +1,93 @@
-# Embodied Computer World
+# CommandAGI Embodied Computer World
 
-A **100% local, zero-API-key, MIT-licensed 3D embodied computer-use RL environment** built on the **CommandAGI SDK** — offering **all 591 articulated robots from the CommandAGI Assets Library**.
+**Realistic 3D Embodied Computer Use RL Environment — powered 100% offline by the open-source [CommandAGI Simulator](https://github.com/CommandAGI/commandagi-core-public) (`SimEngine` + Rapier WASM + `scene-render.js`) — ZERO MuJoCo, ZERO gantry cheating, ZERO cloud API keys required.**
 
-Agents embody real physical robots (humanoids, robot arms, dual arms, dexterous hands, quadrupeds, mobile manipulators) at a 3D computer workstation and must **literally press physical 3D keycaps, slide and click a physical 3D optical mouse, and read a live monitor framebuffer through their own egocentric robot cameras** under real-world optical conditions (perspective, lighting, glare, defocus, noise).
+Embody **any of the 591 articulated robots** from the CommandAGI Assets Library — defaulting to a **Unitree G1 humanoid standing naturally on the floor at a realistic dusty workstation** — and force agents to operate real computers under real-world physical, optical, sensory, and acoustic conditions.
 
-## Highlights
+---
 
-- **All 591 CommandAGI Library Robots Out of the Box**:
-  - **330 Arms** (`franka-emika-panda`, `franka-research-3`, `universal-robots-ur5e`, `ufactory-xarm7`, `so101`, `unitree-z1`, `openarm-v2-right-arm`, …)
-  - **56 Humanoids** (`unitree-g1`, `unitree-g1-dex3`, `apptronik-apollo`, `booster-t1`, `agility-cassie`, `commandagi-centaur-001`, `commandagi-deskassistant-002`, …)
-  - **56 Dexterous Hands** (`shadow-hand-right`, `wonik-allegro-hand-right`, …)
-  - **32 Dual-Arm / Bimanual Robots** (`picknikrobotics-fr3-duo`, `reachy-2`, …)
-  - **21 Quadrupeds** (`boston-dynamics-spot`, `google-barkour-vb`, …)
-  - **30 Mobile Manipulators** (`stanford-tidybot`, `sigrobotics-lekiwi`, …)
-  - **22 Grippers** & **44 Other Articulated Mechanisms**
-  - Every robot works **instantly offline** from its CommandAGI kinematic/dynamic definition (`model_mode="instant"`), with optional **SHA-256-verified JIT download** of pinned upstream STL/OBJ/MJCF meshes (`model_mode="upstream_mjcf"`).
-- **Physical Peripherals — Zero Shortcuts**:
-  - **61-key ANSI mechanical keyboard**: every keycap is a real spring-loaded rigid body on a vertical prismatic joint (4 mm travel, 1.8 mm press / 1.2 mm release switch hysteresis).
-  - **Physical optical mouse**: 2D sliding body on a mousepad with DPI translation + physical spring-loaded left & right button joints.
-  - **Live 24" 16:9 monitor**: the OS framebuffer is uploaded live onto the 3D monitor's MuJoCo texture every step. Raw OS pixels are **never leaked** in `obs`.
-- **Pluggable Computer Backends (Lockstep Time)**:
-  - `computer="builtin"` — zero-dependency interactive Python desktop OS (terminal + shell + editor + calculator + clickable GUI buttons + forms).
-  - `computer="computaco"` — real stepped `unkernel` Linux/Windows/macOS (`computerworld.BrowserComputer(stepped=True)`), advancing OS virtual clock in lockstep with MuJoCo physics.
-  - `computer="commandagi_local"` — zero-API-key CommandAGI SDK `LocalComputer` (`commandagi-core-public` `desktop-vm-runtime`).
-  - `computer="commandagi_cloud"` — hosted CommandAGI SDK `Session`.
-- **Universal Task Wrapper + LeRobot Dataset Recording**:
-  - Built-in tasks: `type_text`, `click_button`, `shell_command`, `form_fill`, `calculator`, `multi_step_desktop`.
-  - Generic adapters: `CallableTask`, `OSWorldTaskAdapter`, `CommandAGIEvalTaskAdapter`.
-  - Direct drop-in compatibility with `commandagi.lerobot.RecordingWrapper` to record LeRobot datasets.
+## Why Real-World Realism (Not Easy Shortcuts)?
+
+Most benchmarks give agents clean API calls or cheat with floating Cartesian gantries over pristine keyboards. Real humanoid robots at real desks face messy physics, imperfect sensors, and noisy environments:
+
+| Realism Dimension | What's Simulated Inside CommandAGI `SimEngine` |
+|---|---|
+| **Real Open-Source CommandAGI Simulator** | Runs `SimEngine` + `@dimforge/rapier3d-compat` WASM + `scene-render.js` directly from the `core/` submodule (`CommandAGI/commandagi-core-public`). Zero MuJoCo, zero OpenGL/OSMesa. |
+| **No Gantry Cheating — Real Humanoid Embodiment** | Default robot is the **Unitree G1** standing on the floor (`z = 0`), leaning with its waist and reaching with articulated 7-DoF arms & fingers to type and operate the mouse — plus **all 591 CommandAGI Library robots** (humanoids, dual-arm, arms, dexterous hands on articulated forearms, quadrupeds, mobile manipulators). |
+| **Granular Dust & Sticky Mechanical Switches** | Real CommandAGI granular dust particles (`particles: [{ kind: 'granular' }]`) settle on the keyboard, desk & mousepad and scatter on impact. All 61 ANSI keys have variable spring stiffness, variable friction, hysteresis, and per-key dust accumulation that causes gritty drag and gradually sheds with use. |
+| **Dynamic 6-DoF Cabled Optical Mouse** | Free-standing 6-DoF mouse (can translate, yaw, tilt, and get bumped askew) with a **variable mousepad friction map** (worn smooth center vs. dusty rough edges), **braided USB cable elastic pullback & yaw torque**, **2.5 mm optical lift-off distance (LOD) cutoff**, and physical LMB/RMB microswitches. |
+| **3D Stereo Binaural Microphones (`obs["audio"]`)** | Real stereo PCM waveforms spatialized to the robot's live left/right head microphones (distance attenuation + ILD + ITD): tactile switch clicks, keycap bottom-out thock & stabilizer rattle, dusty stem grit, Omron mouse microswitch snaps, mousepad fabric scraping, wooden desk knocks, and PC tower fan hum. |
+| **Optical, Depth & Sensor Imperfections** | Wobbling monitor on an elastic stand (desk slams shake the screen!), window glare, glass fingerprints/smudges, z-buffer hand occlusion of the live OS display, Intel RealSense D435i distance-squared noisy depth (`obs["depth"]`), quantized noisy joint encoders, drifting pelvis IMU (`obs["imu"]`), and control bus latency. |
+
+---
+
+## Quick Install (100% Local & Offline)
+
+```bash
+git clone --recursive https://github.com/CommandAGI/embodied-computer-world.git
+cd embodied-computer-world
+
+# Install CommandAGI Simulator WASM runtime (@dimforge/rapier3d-compat)
+npm install
+
+# Install Python Gymnasium environment (ZERO MuJoCo, ZERO OpenGL!)
+pip install -e ".[dev]"
+```
 
 ## Quickstart
 
-```bash
-pip install -e .
-# List all 591 CommandAGI robots
-embodied-computer-world list-robots --category humanoid
-# Run a live physical typing demo
-embodied-computer-world demo --robot wonik-allegro-hand-right --text "hi"
-```
-
 ```python
-import gymnasium as gym
-import embodied_computer_world
-
-env = gym.make(
-    "EmbodiedComputer-v0",
-    robot="unitree-g1",          # or any of the 591 CommandAGI library robots!
-    task="shell_command",
-    computer="builtin",          # or "computaco" | "commandagi_local" | "commandagi_cloud"
-    randomize=True,              # real-world lighting, glare, monitor tilt, camera noise
+from embodied_computer_world import (
+    EmbodiedComputerEnv,
+    HumanoidCoordinateFrameController,
+    RealismConfig,
+    TypeTextTask,
 )
+
+env = EmbodiedComputerEnv(
+    robot="unitree-g1",  # Any of the 591 CommandAGI Assets Library robots!
+    task=TypeTextTask("hi", require_enter=False),
+    realism=RealismConfig(dust_intensity=0.70, dust_particle_count=130),
+)
+
 obs, info = env.reset(seed=42)
-print(obs["image"].shape)        # (240, 320, 3) robot egocentric head camera looking at monitor
-for _ in range(50):
-    obs, reward, terminated, truncated, info = env.step(env.action_space.sample())
-    if terminated or truncated:
-        break
+# obs["image"]       -> (240, 320, 3) uint8 G1 egocentric head camera RGB
+# obs["depth"]       -> (240, 320)    float32 RealSense D435i noisy depth (m)
+# obs["audio"]       -> (2, 800)      float32 stereo binaural head mic PCM @ 16 kHz
+# obs["qpos"/"qvel"] -> noisy quantized joint encoders
+# obs["imu"]         -> (10,)         drifting pelvis IMU [gyro, accel, quat]
+# obs["mouse_state"] -> (6,)          [x, y, yaw, lift_mm, tracking, local_friction]
+
+ctrl = HumanoidCoordinateFrameController(env)
+ctrl.calibrate_coordinate_frame()  # Establishes hand-eye coordinate frame via touch!
+ctrl.type_text("hi")               # Bimanual physical typing on dusty switches
+ctrl.operate_mouse(click=True)     # Slides cabled mouse & clicks LMB microswitch
 env.close()
 ```
 
-### Recording LeRobot Datasets via CommandAGI SDK
+### CLI & Walkthrough Video (with Synchronized Stereo Audio!)
 
-```python
-from commandagi.lerobot import RecordingWrapper
-from embodied_computer_world import EmbodiedComputerEnv, PhysicalDemoController
+```bash
+# Browse all 591 CommandAGI robots
+ecw robots --category humanoid
 
-env = RecordingWrapper(
-    EmbodiedComputerEnv(robot="wonik-allegro-hand-right", task="type_text", task_kwargs={"target": "hi"}),
-    root="./datasets/embodied_typing",
-    fps=20.0,
-    task='Type "hi" and press Enter on the physical keyboard',
-)
-env.reset(seed=42)
-PhysicalDemoController(env.env).type_string("hi", press_enter=True)
-env.save()
-env.close()
+# Run a live offline Unitree G1 demo
+ecw demo --robot unitree-g1 --text "hi"
+
+# Render an HD 1280x720 walkthrough MP4 with synchronized 44.1 kHz stereo binaural audio
+python examples/render_walkthrough_video.py
 ```
+
+---
+
+## Pluggable Real OS Backends & Task Adapters
+
+- **`BuiltInDesktopBackend`**: 100% self-contained deterministic Python OS (terminal, editor, forms, clickable buttons, calculator, virtual FS).
+- **`ComputaCoSteppedBackend`**: Real `unkernel` Linux/Windows/macOS OS via `computerworld.BrowserComputer(stepped=True)` with exact deterministic virtual-clock lockstep.
+- **`CommandAGILocalBackend`**: Zero-API-key CommandAGI SDK `LocalComputer` talking to local `desktop-vm-runtime`.
+- **`CommandAGICloudBackend`**: Hosted CommandAGI SDK sessions.
+- **LeRobot Dataset Recording**: Compatible out of the box with `commandagi.lerobot.RecordingWrapper`.
 
 ## License
 
-MIT (`Copyright (c) 2026 COMMANDAGI INC.`). See [ATTRIBUTION.md](ATTRIBUTION.md) for upstream robot catalog provenance and JIT mesh download licensing.
+MIT — powered by the open-source [CommandAGI Core](https://github.com/CommandAGI/commandagi-core-public).

@@ -1,109 +1,90 @@
-"""CLI for ``embodied-computer-world`` — browse all 591 CommandAGI robots, run demos, record LeRobot datasets."""
+"""Command-line interface for CommandAGI Embodied Computer World (`ecw`)."""
+
 from __future__ import annotations
 
 import argparse
 import json
 import sys
-from pathlib import Path
 
-from .catalog import get_robot, list_robots, load_catalog, search_robots
-from .commandagi_export import export_commandagi_scene_tsx
+from .catalog import RobotCatalog
+from .demo_policy import HumanoidCoordinateFrameController
+from .env import EmbodiedComputerEnv
+from .tasks import TypeTextTask
 
 
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(
-        prog="embodied-computer-world",
-        description="3D Embodied Computer-Use RL Environment over ALL 591 CommandAGI Assets Library robots.",
+    parser = argparse.ArgumentParser(
+        prog="ecw",
+        description="CommandAGI Embodied Computer World — 100% offline CommandAGI SimEngine RL environment",
     )
-    sub = p.add_subparsers(dest="cmd", required=True)
+    sub = parser.add_subparsers(dest="cmd", required=True)
 
-    p_list = sub.add_parser("list-robots", help="List articulated robots from the CommandAGI library")
-    p_list.add_argument("--category", default=None, help="Filter by category (humanoid, arm, dual_arm, dexterous_hand, quadruped, mobile_manipulator, gripper, other)")
-    p_list.add_argument("--min-dof", type=int, default=None)
-    p_list.add_argument("--max-dof", type=int, default=None)
-    p_list.add_argument("--limit", type=int, default=50)
-    p_list.add_argument("--json", action="store_true")
+    p_robots = sub.add_parser("robots", help="List or search all 591 CommandAGI Assets Library robots")
+    p_robots.add_argument("--category", default=None, help="Filter by category (humanoid, arm, dual_arm, ...)")
+    p_robots.add_argument("--search", default=None, help="Search by slug/name/vendor")
+    p_robots.add_argument("--limit", type=int, default=30)
 
-    p_search = sub.add_parser("search", help="Search the CommandAGI robot library")
-    p_search.add_argument("query")
-    p_search.add_argument("--limit", type=int, default=25)
+    p_demo = sub.add_parser("demo", help="Run a live Unitree G1 humanoid calibration + typing + mouse demo")
+    p_demo.add_argument("--robot", default="unitree-g1", help="Robot slug (default: unitree-g1)")
+    p_demo.add_argument("--text", default="hi", help="Text to physically type")
+    p_demo.add_argument("--no-calibrate", action="store_true", help="Skip uncalibrated frame probe phase")
 
-    p_info = sub.add_parser("info", help="Show detailed specs for one CommandAGI robot")
-    p_info.add_argument("robot")
+    p_info = sub.add_parser("info", help="Inspect a robot and print environment metadata")
+    p_info.add_argument("--robot", default="unitree-g1")
 
-    p_demo = sub.add_parser("demo", help="Run a physical typing demo with any CommandAGI robot")
-    p_demo.add_argument("--robot", default="wonik-allegro-hand-right")
-    p_demo.add_argument("--text", default="hi")
-    p_demo.add_argument("--computer", default="builtin")
-    p_demo.add_argument("--save-frame", default=None, help="Optional PNG path to save the robot's egocentric camera frame")
+    args = parser.parse_args(argv)
+    catalog = RobotCatalog.load()
 
-    p_exp = sub.add_parser("export-tsx", help="Export workstation + robot as a CommandAGI .3d.tsx scene")
-    p_exp.add_argument("robot")
-    p_exp.add_argument("-o", "--out", default=None)
-
-    args = p.parse_args(argv)
-
-    if args.cmd == "list-robots":
-        cat = load_catalog()
-        robots = list_robots(category=args.category, min_dof=args.min_dof, max_dof=args.max_dof)
-        if args.json:
-            print(json.dumps({"total": len(robots), "categories": cat.categories(), "robots": [r.summary() for r in robots[: args.limit]]}, indent=2))
-            return 0
-        print(f"CommandAGI Robot Assets Library: {len(cat)} articulated robots ({len(robots)} matched)")
-        print("Categories:", ", ".join(f"{k}={v}" for k, v in cat.categories().items()))
-        for r in robots[: args.limit]:
-            print(f"  {r.id:42s} {r.category:18s} {r.dof:2d} DoF  [{r.license}]  {r.name}")
-        if len(robots) > args.limit:
-            print(f"  ... ({len(robots) - args.limit} more; pass --limit {len(robots)} to see all)")
-        return 0
-
-    if args.cmd == "search":
-        hits = search_robots(args.query, limit=args.limit)
-        for r in hits:
-            print(f"  {r.id:42s} {r.category:18s} {r.dof:2d} DoF  {r.name}")
+    if args.cmd == "robots":
+        rows = catalog.search(query=args.search, category=args.category)
+        print(f"Found {len(rows)} / {len(catalog)} CommandAGI Assets Library robots:")
+        for spec in rows[: args.limit]:
+            print(f"  {spec.slug:40s} | {spec.category:18s} | {spec.dof:2d} DoF | {spec.vendor}")
+        if len(rows) > args.limit:
+            print(f"  ... ({len(rows) - args.limit} more; pass --limit to show more)")
         return 0
 
     if args.cmd == "info":
-        r = get_robot(args.robot)
-        print(json.dumps(r.summary(), indent=2))
-        print(f"Joints ({len(r.joints)}): " + ", ".join(j.name for j in r.joints[:20]) + (" ..." if len(r.joints) > 20 else ""))
-        return 0
-
-    if args.cmd == "export-tsx":
-        tsx = export_commandagi_scene_tsx(args.robot)
-        if args.out:
-            Path(args.out).write_text(tsx, encoding="utf-8")
-            print(f"Wrote {args.out}")
-        else:
-            print(tsx)
+        spec = catalog.get(args.robot)
+        print(
+            json.dumps(
+                {
+                    "engine": "commandagi-sim-engine",
+                    "slug": spec.slug,
+                    "name": spec.name,
+                    "vendor": spec.vendor,
+                    "category": spec.category,
+                    "dof": spec.dof,
+                    "catalog_total": len(catalog),
+                },
+                indent=2,
+            )
+        )
         return 0
 
     if args.cmd == "demo":
-        from PIL import Image
-        from .demo_policy import PhysicalDemoController
-        from .env import EmbodiedComputerEnv
-
-        env = EmbodiedComputerEnv(
-            robot=args.robot,
-            task="type_text",
-            task_kwargs={"target": args.text, "require_enter": True},
-            computer=args.computer,
-            action_mode="joint_position",
-            render_images=bool(args.save_frame),
-        )
+        env = EmbodiedComputerEnv(robot=args.robot, task=TypeTextTask(args.text), render_width=160, render_height=120)
         try:
             env.reset(seed=42)
-            ctrl = PhysicalDemoController(env)
-            info = ctrl.type_string(args.text, press_enter=True)
-            print(f"Robot: {env.robot_spec.id} ({env.robot_spec.dof} DoF)")
-            print(f"Physical key presses: {info.get('peripherals', {}).get('total_key_presses', 0)}")
-            print(f"OS typed_text: {info.get('computer_state', {}).get('typed_text', '')!r}")
-            print(f"Task success: {info.get('metrics', {}).get('success', False)}")
-            if args.save_frame:
-                frame = env.render()
-                if frame is not None:
-                    Image.fromarray(frame).save(args.save_frame)
-                    print(f"Saved robot head_cam view → {args.save_frame}")
+            ctrl = HumanoidCoordinateFrameController(env)
+            if not args.no_calibrate:
+                cal = ctrl.calibrate_coordinate_frame(skip_render=True)
+                print("Coordinate frame calibration:", json.dumps(cal))
+            typed = ctrl.type_text(args.text, skip_render=True)
+            ctrl.operate_mouse(skip_render=True)
+            state = env.computer.state()
+            print(
+                json.dumps(
+                    {
+                        "engine": "commandagi-sim-engine",
+                        "robot": env.robot_spec.slug,
+                        "keys_pressed": typed,
+                        "computer_state": state,
+                        "total_acoustic_events": env._total_acoustic_events,
+                    },
+                    indent=2,
+                )
+            )
         finally:
             env.close()
         return 0

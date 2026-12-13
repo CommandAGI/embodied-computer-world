@@ -1,398 +1,434 @@
-"""EmbodiedComputerEnv — Gymnasium RL environment for embodied robots physically operating a 3D computer.
+"""Gymnasium RL Environment powered 100% offline by the open-source CommandAGI Simulator (`SimEngine`).
 
-Compatible with:
-  - ``gymnasium.make("EmbodiedComputer-v0", robot="unitree-g1", task="type_text")``
-  - ALL 591 articulated robots from the CommandAGI Assets Library
-  - ``commandagi.lerobot.RecordingWrapper`` (exposes ``obs["image"]`` & ``obs["qpos"]`` directly)
-  - ``commandagi.LocalComputer``, ``commandagi.CommandAGI`` cloud sessions, ComputaCo stepped
-    ``BrowserComputer(stepped=True)``, and the zero-dependency built-in interactive desktop OS.
+Embodies ANY of the 591 articulated robots in the CommandAGI Assets Library (defaulting to the
+**Unitree G1 humanoid standing naturally at the desk** — zero gantry cheating!) inside a realistic
+3D workstation featuring:
+  - CommandAGI `SimEngine` + `@dimforge/rapier3d-compat` WASM physics (ZERO MuJoCo)
+  - 61-key ANSI physical mechanical keyboard with variable spring stiffness, dust stickiness & hysteresis
+  - Real CommandAGI granular dust particles (`kind: 'granular'`) settling & dispersing on impact
+  - Dynamic 6-DoF cabled optical mouse with variable mousepad friction, braided USB cable pullback & 2.5 mm LOD
+  - Elastic monitor mount that visibly wobbles on hard desk impacts + glare, smudges & z-buffer hand occlusion
+  - Stereo binaural head microphones (`obs["audio"]`) with physical switch clicks, scrapes, thuds & fan hum
+  - RealSense D435i noisy depth (`obs["depth"]`), noisy quantized joint encoders, drifting pelvis IMU & bus latency
+  - Live OS backends: BuiltInDesktopBackend, ComputaCoSteppedBackend, CommandAGILocalBackend, CommandAGICloudBackend
+  - Compatible with `commandagi.lerobot.RecordingWrapper` for LeRobot dataset collection
 """
+
 from __future__ import annotations
 
-from typing import Any, Literal, Optional
+from dataclasses import dataclass, field
+from typing import Any
 
 import gymnasium as gym
-import mujoco
-import numpy as np
 from gymnasium import spaces
+import numpy as np
 
-from .catalog import RobotSpec, get_robot
-from .computer_backend import ComputerBackend, make_computer_backend
-from .ik import solve_ee_ik
-from .peripherals import PeripheralEvent, PhysicalPeripheralBridge
-from .renderer import CameraRealismConfig, WorkstationRenderer
-from .robot_builder import BuiltRobotMeta, build_scene_xml
-from .tasks import ComputerTask, make_task
-from .workstation import WorkstationLayout
+from .acoustics import BinauralAcousticSynthesizer
+from .catalog import RobotCatalog, RobotSpec
+from .computer_backend import BuiltInDesktopBackend, ComputerBackend, PeripheralEvent
+from .sim_client import CommandAGISimClient, decode_depth_b64, decode_rgb_b64
+from .tasks import ComputerTask, TypeTextTask
 
-ActionMode = Literal["joint_position", "joint_delta", "ee_ik"]
+_KEY_TO_KEYSYM: dict[str, str] = {
+    "enter": "Return",
+    "backspace": "Backspace",
+    "tab": "Tab",
+    "esc": "Escape",
+    "lshift": "Shift_L",
+    "rshift": "Shift_R",
+    "capslock": "CapsLock",
+    "space": "space",
+    "minus": "-",
+    "equal": "=",
+    "lbracket": "[",
+    "rbracket": "]",
+    "backslash": "\\",
+    "semicolon": ";",
+    "apostrophe": "'",
+    "comma": ",",
+    "period": ".",
+    "slash": "/",
+}
+
+
+@dataclass
+class RealismConfig:
+    """Real-world physical, visual, sensory, and acoustic difficulty parameters."""
+
+    dust_intensity: float = 0.65       # 0.0 (clean lab) .. 1.0 (heavily dusty workstation)
+    dust_particle_count: int = 130     # live CommandAGI granular dust particles
+    friction_variance: float = 1.0     # per-key & mousepad spatial friction variability
+    action_delay_steps: int = 1        # realistic actuator control bus latency (steps)
+    sensor_noise: bool = True          # encoder quantization + IMU drift & noise
+    optics_noise: bool = True          # CMOS noise + lens vignetting on robot head_cam
+    glare_strength: float = 0.16       # diagonal window glare on monitor glass
+    smudge_strength: float = 0.08      # fingerprints & surface smudges on screen
+    ambient_audio_level: float = 0.018 # workstation PC tower fan & room floor
 
 
 class EmbodiedComputerEnv(gym.Env):
-    """3D physics workstation where an embodied CommandAGI robot physically operates mouse, keyboard & monitor.
-
-    The agent NEVER receives raw OS framebuffer pixels in its observation dictionary — it must
-    read the physical 3D monitor through its own egocentric robot camera (``obs["image"]``)
-    and physically depress 3D keycaps / push & click the 3D mouse.
-    """
+    """3D Embodied Computer Use environment running 100% locally on the CommandAGI Simulator."""
 
     metadata = {"render_modes": ["rgb_array"], "render_fps": 20}
 
     def __init__(
         self,
-        *,
-        robot: str | RobotSpec = "franka-emika-panda",
-        task: str | ComputerTask = "type_text",
-        task_kwargs: Optional[dict[str, Any]] = None,
-        computer: str | ComputerBackend = "builtin",
-        computer_kwargs: Optional[dict[str, Any]] = None,
-        action_mode: ActionMode = "joint_position",
-        control_dt: float = 0.05,
-        physics_dt: float = 0.002,
-        image_width: int = 320,
-        image_height: int = 240,
-        screen_width: int = 320,
-        screen_height: int = 180,
-        include_wrist_camera: bool = False,
-        include_overview_camera: bool = False,
-        include_tactile_keys: bool = False,
-        render_images: bool = True,
-        camera_realism: Optional[CameraRealismConfig] = None,
-        randomize: bool = False,
-        model_mode: str = "instant",
+        robot: str = "unitree-g1",
+        task: ComputerTask | None = None,
+        computer: ComputerBackend | None = None,
+        action_mode: str = "joint_delta",
+        camera: str = "head_cam",
+        render_width: int = 320,
+        render_height: int = 240,
+        control_hz: int = 20,
+        physics_hz: int = 240,
+        audio_sample_rate: int = 16_000,
+        record_video_audio_hz: int | None = None,
         max_steps: int = 400,
-        render_mode: Optional[str] = "rgb_array",
-    ):
+        seed: int = 42,
+        realism: RealismConfig | None = None,
+        render_mode: str | None = "rgb_array",
+    ) -> None:
         super().__init__()
-        self.robot_spec: RobotSpec = get_robot(robot) if isinstance(robot, str) else robot
-        self.task: ComputerTask = make_task(task, **(task_kwargs or {}))
-        self.computer: ComputerBackend = make_computer_backend(
-            computer, width=screen_width, height=screen_height, **(computer_kwargs or {})
-        )
-        self.action_mode: ActionMode = action_mode
-        self.control_dt = float(control_dt)
-        self.physics_dt = float(physics_dt)
-        self.n_substeps = max(1, int(round(self.control_dt / self.physics_dt)))
-        self.image_width = int(image_width)
-        self.image_height = int(image_height)
-        self.screen_width = int(screen_width)
-        self.screen_height = int(screen_height)
-        self.include_wrist_camera = bool(include_wrist_camera)
-        self.include_overview_camera = bool(include_overview_camera)
-        self.include_tactile_keys = bool(include_tactile_keys)
-        self.render_images = bool(render_images)
-        self.camera_realism = camera_realism or CameraRealismConfig(
-            enabled=randomize,
-            blur_radius=0.35 if randomize else 0.0,
-            noise_std=3.5 if randomize else 0.0,
-            glare_strength=0.14 if randomize else 0.0,
-        )
-        self.randomize = bool(randomize)
-        self.model_mode = model_mode
+        self.catalog = RobotCatalog.load()
+        self.robot_spec: RobotSpec = self.catalog.get(robot)
+        self.task: ComputerTask = task if task is not None else TypeTextTask("hello")
+        self.computer: ComputerBackend = computer if computer is not None else BuiltInDesktopBackend()
+        self.action_mode = action_mode
+        self.camera = camera
+        self.render_width = int(render_width)
+        self.render_height = int(render_height)
+        self.control_hz = int(control_hz)
+        self.physics_hz = int(physics_hz)
+        self.dt_step = 1.0 / max(1, self.control_hz)
+        self.audio_sample_rate = int(audio_sample_rate)
+        self.audio_samples_per_step = max(1, int(round(self.audio_sample_rate * self.dt_step)))
         self.max_steps = int(max_steps)
+        self.seed_val = int(seed)
+        self.realism = realism if realism is not None else RealismConfig()
         self.render_mode = render_mode
 
-        self._rng = np.random.default_rng(0)
-        self._step_count = 0
-        self._renderer: Optional[WorkstationRenderer] = None
-        self.model: mujoco.MjModel
-        self.data: mujoco.MjData
-        self.layout: WorkstationLayout
-        self.robot_meta: BuiltRobotMeta
-        self.peripherals: PhysicalPeripheralBridge
-        self._qpos_idx: np.ndarray
-        self._dof_idx: np.ndarray
-        self._ctrl_idx: np.ndarray
-        self._joint_low: np.ndarray
-        self._joint_high: np.ndarray
-        self._joint_home: np.ndarray
-        self._ee_site_id: int = -1
-
-        self._build_world(domain_params=None)
-        self._define_spaces()
-
-    def _sample_domain_params(self) -> dict[str, Any]:
-        rng = self._rng
-        return {
-            "keyboard_offset": (float(rng.uniform(-0.015, 0.015)), float(rng.uniform(-0.012, 0.012))),
-            "mouse_offset": (float(rng.uniform(-0.015, 0.015)), float(rng.uniform(-0.012, 0.012))),
-            "monitor_offset": (
-                float(rng.uniform(-0.02, 0.02)),
-                float(rng.uniform(-0.02, 0.02)),
-                float(rng.uniform(-0.015, 0.015)),
-            ),
-            "monitor_tilt_deg": float(rng.uniform(-12.0, 2.0)),
-            "screen_specular": float(rng.uniform(0.35, 0.85)),
-            "screen_shininess": float(rng.uniform(0.30, 0.75)),
-            "glare_light_intensity": float(rng.uniform(0.10, 0.45)),
-            "ambient_light": (
-                float(rng.uniform(0.28, 0.48)),
-                float(rng.uniform(0.28, 0.48)),
-                float(rng.uniform(0.30, 0.50)),
-            ),
-            "desk_rgba": (
-                float(rng.uniform(0.24, 0.48)),
-                float(rng.uniform(0.18, 0.36)),
-                float(rng.uniform(0.12, 0.28)),
-                1.0,
-            ),
-        }
-
-    def _build_world(self, domain_params: Optional[dict[str, Any]]) -> None:
-        if self._renderer is not None:
-            self._renderer.close()
-            self._renderer = None
-
-        self.scene_xml, self.layout, self.robot_meta = build_scene_xml(
-            self.robot_spec,
-            screen_width=self.screen_width,
-            screen_height=self.screen_height,
-            timestep=self.physics_dt,
-            domain_params=domain_params,
-            model_mode=self.model_mode,
+        # Start offline CommandAGI SimEngine subprocess
+        self._sim = CommandAGISimClient()
+        self._acoustics = BinauralAcousticSynthesizer(
+            sample_rate=self.audio_sample_rate,
+            seed=self.seed_val,
+            ambient_level=self.realism.ambient_audio_level,
         )
-        self.model = mujoco.MjModel.from_xml_string(self.scene_xml)
-        self.data = mujoco.MjData(self.model)
-        self.peripherals = PhysicalPeripheralBridge(self.model, self.layout)
-
-        qpos_idx: list[int] = []
-        dof_idx: list[int] = []
-        ctrl_idx: list[int] = []
-        lo: list[float] = []
-        hi: list[float] = []
-        home: list[float] = []
-
-        for jname, aname, (jlo, jhi), jhome in zip(
-            self.robot_meta.joint_names,
-            self.robot_meta.actuator_names,
-            self.robot_meta.joint_ranges,
-            self.robot_meta.joint_homes,
-        ):
-            jid = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_JOINT, jname)
-            aid = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_ACTUATOR, aname)
-            if jid >= 0 and aid >= 0:
-                qpos_idx.append(int(self.model.jnt_qposadr[jid]))
-                dof_idx.append(int(self.model.jnt_dofadr[jid]))
-                ctrl_idx.append(aid)
-                lo.append(float(jlo))
-                hi.append(float(jhi))
-                home.append(float(jhome))
-
-        self._qpos_idx = np.asarray(qpos_idx, dtype=np.int32)
-        self._dof_idx = np.asarray(dof_idx, dtype=np.int32)
-        self._ctrl_idx = np.asarray(ctrl_idx, dtype=np.int32)
-        self._joint_low = np.asarray(lo, dtype=np.float32)
-        self._joint_high = np.asarray(hi, dtype=np.float32)
-        self._joint_home = np.asarray(home, dtype=np.float32)
-        self._ee_site_id = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_SITE, self.robot_meta.ee_sites[0])
-
-        if self.render_images:
-            self._renderer = WorkstationRenderer(
-                self.model,
-                width=self.image_width,
-                height=self.image_height,
-                realism=self.camera_realism,
+        self._hi_acoustics: BinauralAcousticSynthesizer | None = (
+            BinauralAcousticSynthesizer(
+                sample_rate=int(record_video_audio_hz),
+                seed=self.seed_val + 999,
+                ambient_level=self.realism.ambient_audio_level,
             )
+            if record_video_audio_hz
+            else None
+        )
+        self.recorded_hi_audio: list[np.ndarray] = []
 
-    def _define_spaces(self) -> None:
-        n_act = len(self._ctrl_idx)
-        if self.action_mode == "joint_position":
-            self.action_space = spaces.Box(low=self._joint_low, high=self._joint_high, dtype=np.float32)
-        elif self.action_mode == "joint_delta":
-            self.action_space = spaces.Box(low=-1.0, high=1.0, shape=(n_act,), dtype=np.float32)
-        elif self.action_mode == "ee_ik":
-            # Target end-effector delta (dx, dy, dz) in meters (clamped to ±0.08 m per step)
-            self.action_space = spaces.Box(low=-0.08, high=0.08, shape=(3,), dtype=np.float32)
+        init_res = self._sim.init(
+            {
+                "robot_spec": {
+                    "slug": self.robot_spec.slug,
+                    "name": self.robot_spec.name,
+                    "category": self.robot_spec.category,
+                    "dof": self.robot_spec.dof,
+                },
+                "seed": self.seed_val,
+                "dust_intensity": self.realism.dust_intensity,
+                "dust_particle_count": self.realism.dust_particle_count,
+                "friction_variance": self.realism.friction_variance,
+                "action_delay_steps": self.realism.action_delay_steps,
+                "sensor_noise": self.realism.sensor_noise,
+                "optics_noise": self.realism.optics_noise,
+                "glare_strength": self.realism.glare_strength,
+                "smudge_strength": self.realism.smudge_strength,
+                "hz": self.physics_hz,
+                "control_hz": self.control_hz,
+                "render_width": self.render_width,
+                "render_height": self.render_height,
+                "camera_name": self.camera,
+                "with_depth": True,
+            }
+        )
+
+        self.n_joints: int = int(init_res["n_joints"])
+        self.joint_names: list[str] = list(init_res["joint_names"])
+        self.joint_limits: np.ndarray = np.asarray(init_res["joint_limits"], dtype=np.float32)
+        self.robot_type: str = str(init_res.get("robot_type", self.robot_spec.category))
+
+        # Action space: normalized joint deltas/positions OR 3D target deltas for IK
+        if action_mode == "ee_ik_delta":
+            self.action_space = spaces.Box(low=-1.0, high=1.0, shape=(4,), dtype=np.float32)
         else:
-            raise ValueError(f"Unknown action_mode={self.action_mode!r}")
+            self.action_space = spaces.Box(low=-1.0, high=1.0, shape=(self.n_joints,), dtype=np.float32)
 
-        obs: dict[str, spaces.Space] = {
-            "qpos": spaces.Box(-np.inf, np.inf, shape=(n_act,), dtype=np.float32),
-            "qvel": spaces.Box(-np.inf, np.inf, shape=(n_act,), dtype=np.float32),
-            "ee_pos": spaces.Box(-10.0, 10.0, shape=(3,), dtype=np.float32),
-            "mouse_state": spaces.Box(-1.0, 1.0, shape=(4,), dtype=np.float32),
-        }
-        if self.include_tactile_keys:
-            obs["keys_pressed"] = spaces.Box(0.0, 1.0, shape=(len(self.layout.keys),), dtype=np.float32)
-        if self.render_images:
-            img_space = spaces.Box(0, 255, shape=(self.image_height, self.image_width, 3), dtype=np.uint8)
-            obs["image"] = img_space
-            if self.include_wrist_camera and self.robot_meta.wrist_camera:
-                obs["wrist_image"] = img_space
-            if self.include_overview_camera:
-                obs["overview_image"] = img_space
-        self.observation_space = spaces.Dict(obs)
+        # Multimodal observation space: egocentric RGB + D435i Depth + Stereo Binaural Audio + Encoders + IMU + Mouse
+        self.observation_space = spaces.Dict(
+            {
+                "image": spaces.Box(
+                    low=0, high=255, shape=(self.render_height, self.render_width, 3), dtype=np.uint8
+                ),
+                "depth": spaces.Box(
+                    low=0.0, high=10.0, shape=(self.render_height, self.render_width), dtype=np.float32
+                ),
+                "audio": spaces.Box(
+                    low=-1.0, high=1.0, shape=(2, self.audio_samples_per_step), dtype=np.float32
+                ),
+                "qpos": spaces.Box(low=-np.inf, high=np.inf, shape=(self.n_joints,), dtype=np.float32),
+                "qvel": spaces.Box(low=-np.inf, high=np.inf, shape=(self.n_joints,), dtype=np.float32),
+                "imu": spaces.Box(low=-np.inf, high=np.inf, shape=(10,), dtype=np.float32),
+                "ee_pos": spaces.Box(low=-np.inf, high=np.inf, shape=(3,), dtype=np.float32),
+                "mouse_state": spaces.Box(low=-np.inf, high=np.inf, shape=(6,), dtype=np.float32),
+            }
+        )
 
-    def ee_position(self) -> np.ndarray:
-        if self._ee_site_id >= 0:
-            return self.data.site_xpos[self._ee_site_id].astype(np.float32).copy()
-        return np.zeros(3, dtype=np.float32)
+        self._step_count = 0
+        self._last_res: dict[str, Any] = init_res
+        self._last_screen: np.ndarray | None = None
+        self._last_audio = np.zeros((2, self.audio_samples_per_step), dtype=np.float32)
+        self._total_events = 0
+        self._total_acoustic_events = 0
+        self._episode_keys_pressed: list[str] = []
 
-    def key_position(self, key: str) -> np.ndarray:
-        """World 3D position of the top surface of a physical keycap (by key_id or OS character)."""
-        k_id = self.layout.os_key_to_id.get(key) or self.layout.os_key_to_id.get(key.lower())
-        if not k_id or k_id not in self.layout.keys:
-            raise KeyError(f"Key {key!r} is not on the 61-key ANSI workstation keyboard")
-        return np.asarray(self.layout.keys[k_id].world_pos, dtype=np.float32)
+    def get_key_positions(self) -> dict[str, Any]:
+        """Return world 3D centers & per-key dust/stiffness/friction metadata from CommandAGI SimEngine."""
+        return self._sim.get_keys()
 
-    def mouse_button_position(self, button: str = "left") -> np.ndarray:
-        """Current live 3D world position of the physical mouse's left or right button."""
-        geom_name = "geom_mouse_btn_left" if button == "left" else "geom_mouse_btn_right"
-        gid = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_GEOM, geom_name)
-        if gid >= 0:
-            pos = self.data.geom_xpos[gid].copy()
-            pos[2] += 0.004
-            return pos.astype(np.float32)
-        return np.asarray(
-            self.layout.mouse_left_btn_pos if button == "left" else self.layout.mouse_right_btn_pos,
+    def _apply_peripheral_events(self, events: list[dict[str, Any]], sim_time: float = 0.0) -> None:
+        for ev in events:
+            et = ev.get("type")
+            if et == "key_down":
+                raw_key = str(ev["key"])
+                self._episode_keys_pressed.append(raw_key)
+                keysym = _KEY_TO_KEYSYM.get(raw_key, raw_key)
+                self.computer.apply_event(PeripheralEvent(kind="key_down", timestamp=sim_time, key=keysym))
+            elif et == "key_up":
+                raw_key = str(ev["key"])
+                keysym = _KEY_TO_KEYSYM.get(raw_key, raw_key)
+                self.computer.apply_event(PeripheralEvent(kind="key_up", timestamp=sim_time, key=keysym))
+            elif et == "mouse_move":
+                self.computer.apply_event(
+                    PeripheralEvent(kind="mouse_move", timestamp=sim_time, dx=int(ev["dx"]), dy=int(ev["dy"]))
+                )
+            elif et == "mouse_down":
+                self.computer.apply_event(
+                    PeripheralEvent(kind="mouse_down", timestamp=sim_time, button=str(ev.get("button", "left")))
+                )
+            elif et == "mouse_up":
+                self.computer.apply_event(
+                    PeripheralEvent(kind="mouse_up", timestamp=sim_time, button=str(ev.get("button", "left")))
+                )
+
+    def _pack_observation(self, res: dict[str, Any], audio_chunk: np.ndarray) -> dict[str, np.ndarray]:
+        render_map = res.get("renders", {})
+        cam_data = render_map.get(self.camera)
+        if cam_data:
+            rgb = decode_rgb_b64(cam_data["rgb_b64"], cam_data["width"], cam_data["height"])
+        else:
+            rgb = np.zeros((self.render_height, self.render_width, 3), dtype=np.uint8)
+        depth = decode_depth_b64(res.get("depth_b64"), self.render_width, self.render_height)
+
+        imu = res.get("imu", {})
+        imu_vec = np.asarray(
+            list(imu.get("gyro", [0.0, 0.0, 0.0]))
+            + list(imu.get("accel", [0.0, 0.0, 9.81]))
+            + list(imu.get("quat", [0.0, 0.0, 0.0, 1.0])),
+            dtype=np.float32,
+        )
+        ms = res.get("mouse_state", {})
+        mouse_vec = np.asarray(
+            [
+                float(ms.get("x", 0.245)),
+                float(ms.get("y", 0.285)),
+                float(ms.get("yaw", 0.0)),
+                float(ms.get("lift_mm", 0.0)),
+                1.0 if ms.get("tracking", True) else 0.0,
+                float(ms.get("local_friction", 0.25)),
+            ],
             dtype=np.float32,
         )
 
-    def solve_ik_target(self, target_world_pos: np.ndarray, *, max_step_rad: float = 0.22) -> np.ndarray:
-        """Compute one morphology-agnostic IK step toward ``target_world_pos`` (returns joint_position targets)."""
-        return solve_ee_ik(
-            self.model,
-            self.data,
-            site_name=self.robot_meta.ee_sites[0],
-            target_pos=np.asarray(target_world_pos, dtype=np.float64),
-            dof_indices=self._dof_idx,
-            qpos_indices=self._qpos_idx,
-            joint_low=self._joint_low,
-            joint_high=self._joint_high,
-            max_step_rad=max_step_rad,
-        )
-
-    def _collect_obs(self, screen_rgb: np.ndarray) -> dict[str, np.ndarray]:
-        qpos = self.data.qpos[self._qpos_idx].astype(np.float32) if len(self._qpos_idx) else np.zeros(0, dtype=np.float32)
-        qvel = self.data.qvel[self._dof_idx].astype(np.float32) if len(self._dof_idx) else np.zeros(0, dtype=np.float32)
-        obs: dict[str, np.ndarray] = {
-            "qpos": qpos,
-            "qvel": qvel,
-            "ee_pos": self.ee_position(),
-            "mouse_state": self.peripherals.mouse_state(self.data),
+        return {
+            "image": rgb,
+            "depth": depth,
+            "audio": audio_chunk,
+            "qpos": np.asarray(res["sensed_qpos"], dtype=np.float32),
+            "qvel": np.asarray(res["sensed_qvel"], dtype=np.float32),
+            "imu": imu_vec,
+            "ee_pos": np.asarray(res["ee_pos"], dtype=np.float32),
+            "mouse_state": mouse_vec,
         }
-        if self.include_tactile_keys:
-            obs["keys_pressed"] = self.peripherals.pressed_vector()
-        if self.render_images and self._renderer is not None:
-            self._renderer.upload_screen(screen_rgb)
-            obs["image"] = self._renderer.render(self.data, camera=self.robot_meta.head_camera, apply_realism=True)
-            if self.include_wrist_camera and self.robot_meta.wrist_camera:
-                obs["wrist_image"] = self._renderer.render(self.data, camera=self.robot_meta.wrist_camera, apply_realism=True)
-            if self.include_overview_camera:
-                obs["overview_image"] = self._renderer.render(self.data, camera="desk_overview", apply_realism=False)
-        return obs
 
     def reset(
         self,
         *,
-        seed: Optional[int] = None,
-        options: Optional[dict[str, Any]] = None,
+        seed: int | None = None,
+        options: dict[str, Any] | None = None,
     ) -> tuple[dict[str, np.ndarray], dict[str, Any]]:
         super().reset(seed=seed)
         if seed is not None:
-            self._rng = np.random.default_rng(seed)
+            self.seed_val = int(seed)
+        self._step_count = 0
+        self._total_events = 0
+        self._total_acoustic_events = 0
+        self._episode_keys_pressed = []
+        self.recorded_hi_audio = []
 
-        if self.randomize:
-            self._build_world(domain_params=self._sample_domain_params())
-            if self._renderer is not None and seed is not None:
-                self._renderer.seed(seed)
-
-        mujoco.mj_resetData(self.model, self.data)
-        if len(self._qpos_idx):
-            self.data.qpos[self._qpos_idx] = self._joint_home
-            self.data.ctrl[self._ctrl_idx] = self._joint_home
-        mujoco.mj_forward(self.model, self.data)
-        # Settle initial contact state gently for 10 substeps
-        for _ in range(10):
-            mujoco.mj_step(self.model, self.data)
-
-        self.peripherals.reset(self.data)
         self.computer.reset(scenario=self.task.scenario())
         self.task.on_reset(self.computer)
-        self._step_count = 0
+        self._last_screen = self.computer.framebuffer()
 
-        screen_rgb = self.computer.framebuffer()
-        obs = self._collect_obs(screen_rgb)
-        info = {
-            "robot_id": self.robot_spec.id,
-            "robot_dof": len(self._ctrl_idx),
-            "task": self.task.name,
-            "instruction": self.task.instruction,
-            "screen_rgb": screen_rgb.copy(),
-            "computer_state": self.computer.state(),
-            "peripherals": self.peripherals.stats(),
-            "events": [],
-        }
+        self._acoustics.reset(seed=self.seed_val)
+        if self._hi_acoustics is not None:
+            self._hi_acoustics.reset(seed=self.seed_val + 999)
+
+        self._sim.reset(seed=self.seed_val)
+        # Render initial frame WITH the live OS desktop projected onto the 3D monitor
+        res = self._sim.step(
+            action=[0.0] * self.n_joints,
+            action_mode="joint_delta",
+            delta_scale=0.0,
+            screen_rgb=self._last_screen,
+            render_cameras=[self.camera],
+            include_depth=True,
+        )
+        self._last_res = res
+        audio = self._acoustics.synthesize_step([], res.get("head_ears"), dt_step=self.dt_step)
+        self._last_audio = audio
+        obs = self._pack_observation(res, audio)
+        info = self._build_info(res, reward=0.0, task_done=False)
         return obs, info
 
     def step(
         self,
-        action: np.ndarray,
+        action: np.ndarray | list[float],
     ) -> tuple[dict[str, np.ndarray], float, bool, bool, dict[str, Any]]:
         act = np.asarray(action, dtype=np.float32).reshape(-1)
-        if len(self._ctrl_idx):
-            if self.action_mode == "joint_position":
-                targets = np.clip(act, self._joint_low, self._joint_high)
-            elif self.action_mode == "joint_delta":
-                cur = self.data.qpos[self._qpos_idx].astype(np.float32)
-                targets = np.clip(cur + np.clip(act, -1.0, 1.0) * 0.15, self._joint_low, self._joint_high)
-            elif self.action_mode == "ee_ik":
-                delta = np.clip(act[:3], -0.08, 0.08)
-                target_pos = self.ee_position() + delta
-                targets = self.solve_ik_target(target_pos)
-            else:
-                raise ValueError(f"Unsupported action_mode={self.action_mode!r}")
-            self.data.ctrl[self._ctrl_idx] = targets
+        if self.action_mode == "ee_ik_delta":
+            cur = np.asarray(self._last_res["ee_pos"], dtype=np.float32)
+            target = (cur + act[:3] * 0.035).tolist()
+            side = "left" if (len(act) >= 4 and act[3] < -0.25) else "right"
+            return self.step_ik(target_pos=target, side=side)
 
-        step_events: list[PeripheralEvent] = []
-        for _ in range(self.n_substeps):
-            mujoco.mj_step(self.model, self.data)
-            evts = self.peripherals.poll(self.data)
-            for e in evts:
-                self.computer.apply_event(e)
-                step_events.append(e)
+        res = self._sim.step(
+            action=act.tolist(),
+            action_mode=self.action_mode,
+            screen_rgb=self._last_screen,
+            render_cameras=[self.camera],
+            include_depth=True,
+        )
+        return self._finish_step(res)
 
-        # Lockstep deterministic OS virtual clock advancement
-        self.computer.step_clock(self.control_dt * 1000.0)
+    def step_ik(
+        self,
+        target_pos: list[float] | np.ndarray,
+        side: str = "right",
+        max_step_rad: float = 0.09,
+        use_waist: bool = True,
+        skip_render: bool = False,
+    ) -> tuple[dict[str, np.ndarray], float, bool, bool, dict[str, Any]]:
+        """Step the robot using closed-loop DLS Jacobian IK over its real articulated joints (NO gantry!)."""
+        res = self._sim.step(
+            ik_target=[float(x) for x in target_pos],
+            ik_side=side,
+            ik_max_step=max_step_rad,
+            ik_use_waist=use_waist,
+            screen_rgb=self._last_screen,
+            render_cameras=[] if skip_render else [self.camera],
+            skip_render=skip_render,
+            include_depth=not skip_render,
+        )
+        return self._finish_step(res)
+
+    def _finish_step(
+        self,
+        res: dict[str, Any],
+    ) -> tuple[dict[str, np.ndarray], float, bool, bool, dict[str, Any]]:
         self._step_count += 1
+        self._last_res = res
 
-        screen_rgb = self.computer.framebuffer()
-        obs = self._collect_obs(screen_rgb)
+        # 1. Deliver real physical keyboard/mouse events from CommandAGI SimEngine to the live OS backend!
+        periph_events = res.get("peripheral_events", [])
+        self._total_events += len(periph_events)
+        self._apply_peripheral_events(periph_events, sim_time=float(res.get("sim_time", 0.0)))
+        self.computer.step_clock(self.dt_step * 1000.0)
+        self._last_screen = self.computer.framebuffer()
 
-        info: dict[str, Any] = {
+        # 2. Synthesize 3D binaural stereo microphone audio from live SimEngine contact & switch events!
+        acoustic_events = res.get("acoustic_events", [])
+        self._total_acoustic_events += len(acoustic_events)
+        head_ears = res.get("head_ears")
+        audio = self._acoustics.synthesize_step(acoustic_events, head_ears, dt_step=self.dt_step)
+        self._last_audio = audio
+        if self._hi_acoustics is not None:
+            hi_chunk = self._hi_acoustics.synthesize_step(acoustic_events, head_ears, dt_step=self.dt_step)
+            self.recorded_hi_audio.append(hi_chunk)
+
+        # 3. Evaluate wrapped task on the live computer state
+        info_pre = self._build_info(res, reward=0.0, task_done=False)
+        reward, terminated, task_metrics = self.task.evaluate(self.computer, info_pre)
+        reward = float(reward)
+        terminated = bool(terminated)
+        truncated = bool(self._step_count >= self.max_steps and not terminated)
+
+        obs = self._pack_observation(res, audio)
+        info = self._build_info(res, reward=reward, task_done=terminated, task_info=task_metrics)
+        return obs, reward, terminated, truncated, info
+
+    def _build_info(
+        self,
+        res: dict[str, Any],
+        *,
+        reward: float,
+        task_done: bool,
+        task_info: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        return {
+            "engine": "commandagi-sim-engine",
+            "robot": self.robot_spec.slug,
+            "robot_name": self.robot_spec.name,
+            "robot_category": self.robot_spec.category,
             "step": self._step_count,
-            "robot_id": self.robot_spec.id,
-            "task": self.task.name,
-            "instruction": self.task.instruction,
-            "events": step_events,
-            "peripherals": self.peripherals.stats(),
+            "sim_time": float(res.get("sim_time", 0.0)),
+            "ee_pos": list(res.get("ee_pos", [0.0, 0.0, 0.0])),
+            "ee_left_pos": list(res.get("ee_left_pos", [0.0, 0.0, 0.0])),
+            "pressed_keys": list(res.get("pressed_keys", [])),
+            "mouse_state": dict(res.get("mouse_state", {})),
+            "dust_stats": dict(res.get("dust_stats", {})),
+            "peripheral_events": list(res.get("peripheral_events", [])),
+            "acoustic_events": list(res.get("acoustic_events", [])),
+            "total_events": self._total_events,
+            "total_acoustic_events": self._total_acoustic_events,
+            "audio_rms": float(np.sqrt(np.mean(self._last_audio**2))),
+            "task_done": task_done,
+            "task_reward": reward,
+            "task_info": task_info or {},
             "computer_state": self.computer.state(),
-            "screen_rgb": screen_rgb.copy(),
         }
-        reward, terminated, metrics = self.task.evaluate(self.computer, info)
-        info["metrics"] = metrics
-        truncated = self._step_count >= self.max_steps and not terminated
-        return obs, float(reward), bool(terminated), bool(truncated), info
 
-    def render(self) -> Optional[np.ndarray]:
-        if self._renderer is None:
-            self._renderer = WorkstationRenderer(
-                self.model, width=self.image_width, height=self.image_height, realism=self.camera_realism
-            )
-        self._renderer.upload_screen(self.computer.framebuffer())
-        return self._renderer.render(self.data, camera=self.robot_meta.head_camera, apply_realism=True)
+    def render_camera(
+        self,
+        camera_name: str = "desk_overview",
+        width: int = 640,
+        height: int = 480,
+        with_depth: bool = False,
+    ) -> np.ndarray | tuple[np.ndarray, np.ndarray]:
+        rgb, depth = self._sim.render_camera(
+            camera_name=camera_name,
+            width=width,
+            height=height,
+            screen_rgb=self._last_screen,
+            with_depth=with_depth,
+        )
+        if with_depth:
+            assert depth is not None
+            return rgb, depth
+        return rgb
 
-    def render_camera(self, camera: str = "desk_overview") -> np.ndarray:
-        """Render any named camera (``head_cam``, ``wrist_cam``, ``desk_overview``, ``peripherals_cam``)."""
-        if self._renderer is None:
-            self._renderer = WorkstationRenderer(
-                self.model, width=self.image_width, height=self.image_height, realism=self.camera_realism
-            )
-        self._renderer.upload_screen(self.computer.framebuffer())
-        return self._renderer.render(self.data, camera=camera, apply_realism=(camera == "head_cam"))
+    def render(self) -> np.ndarray:
+        return self.render_camera(self.camera, width=self.render_width, height=self.render_height)
 
     def close(self) -> None:
-        if self._renderer is not None:
-            self._renderer.close()
-            self._renderer = None
+        self._sim.close()
         self.computer.close()

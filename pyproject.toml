@@ -1,47 +1,51 @@
 [build-system]
-requires = ["hatchling"]
-build-backend = "hatchling.build"
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
 
 [project]
 name = "embodied-computer-world"
-version = "0.1.0"
-description = "3D Embodied Computer-Use RL Environment built on the CommandAGI SDK — ALL 629+ robots from the CommandAGI Assets Library physically operating a real keyboard, mouse, and live monitor."
+version = "0.2.0"
+description = "Realistic 3D Embodied Computer Use RL Environment powered 100% offline by the open-source CommandAGI Simulator (SimEngine + Rapier WASM), featuring all 591 CommandAGI Assets Library robots, granular dust, variable friction, binaural stereo microphones, and real OS backends."
 readme = "README.md"
+license = {text = "MIT"}
 requires-python = ">=3.10"
-license = { text = "MIT" }
-authors = [{ name = "CommandAGI" }]
+authors = [{name = "CommandAGI", email = "engineering@commandagi.com"}]
 keywords = [
     "robotics",
-    "reinforcement-learning",
-    "computer-use",
     "embodied-ai",
-    "mujoco",
+    "computer-use",
+    "reinforcement-learning",
     "gymnasium",
     "commandagi",
-    "lerobot",
+    "humanoid",
+    "unitree-g1",
+    "sim-to-real",
+    "acoustics",
 ]
 dependencies = [
-    "commandagi>=0.6.0",
-    "gymnasium>=0.29",
-    "mujoco>=3.1.0",
-    "numpy>=1.24",
-    "pillow>=10.0",
+    "gymnasium>=0.29.0",
+    "numpy>=1.24.0",
+    "pillow>=10.0.0",
 ]
 
 [project.optional-dependencies]
-lerobot = ["pyarrow>=14.0"]
-dev = ["pytest>=8.0", "pyarrow>=14.0"]
+sdk = [
+    "commandagi>=0.1.0",
+]
+dev = [
+    "pytest>=8.0.0",
+    "pyarrow>=15.0.0",
+]
 
 [project.scripts]
-embodied-computer-world = "embodied_computer_world.cli:main"
+ecw = "embodied_computer_world.cli:main"
 
-[project.urls]
-Homepage = "https://commandagi.com"
-Repository = "https://github.com/CommandAGI/embodied-computer-world"
+[tool.setuptools.packages.find]
+include = ["embodied_computer_world*"]
 
-[tool.hatch.build.targets.wheel]
-packages = ["embodied_computer_world"]
+[tool.setuptools.package-data]
+embodied_computer_world = ["data/*.json.gz"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-q"
+addopts = "-ra"

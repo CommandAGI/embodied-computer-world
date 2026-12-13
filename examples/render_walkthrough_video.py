@@ -1,297 +1,289 @@
-"""Render an HD 4-panel walkthrough MP4 of Embodied Computer World.
+"""Render an HD 1280x720 walkthrough video WITH SYNCHRONIZED 44.1 kHz STEREO BINAURAL AUDIO!
 
-Panels (1280x720 @ 24 fps):
-  - Top-Left:     3D Desk Overview camera (desk_overview)
-  - Top-Right:    Robot Egocentric Eye camera (head_cam — what the RL policy sees!)
-  - Bottom-Left:  Close-up Keyboard & Mouse camera (peripherals_cam)
-  - Bottom-Right: Live OS Framebuffer + Real-Time Telemetry HUD
-
-Walks through 3 real MuJoCo physics scenes:
-  1. Wonik Allegro Hand (16 DoF) physically typing `touch ok` + Enter on 3D keycaps
-  2. Unitree G1 Humanoid (29 DoF) operating at the workstation + live monitor
-  3. Franka Emika Panda (9 DoF) + physical 3D mouse click solving ClickButtonTask
+Showcases:
+  - 100% open-source, 100% offline CommandAGI Simulator (`SimEngine` + Rapier WASM + `scene-render.js`) — ZERO MuJoCo!
+  - Real **Unitree G1 humanoid** standing on the floor at a realistic dusty workstation — ZERO gantry!
+  - **Phase 1 — Coordinate-Frame Calibration Struggle**: G1 starts 34 mm miscalibrated, reaches out, bumps
+    the dusty desk/keyboard, hits neighboring keys, observes feedback, refines its hand-eye frame, and backspaces.
+  - **Phase 2 — Bimanual Humanoid Typing**: G1 reaches with its real articulated arms to depress dusty
+    mechanical keycaps with variable stiffness & friction while scattering live granular dust particles.
+  - **Phase 3 — Dynamic Cabled Optical Mouse**: G1 nudges the 6-DoF mouse across the variable-friction
+    mousepad against braided USB cable drag and clicks the physical LMB microswitch.
+  - **Live 4-Panel View + Stereo Binaural Audio**:
+      Top-Left:     3/4 Studio Camera (Unitree G1 standing at the dusty desk, arms & torso moving!)
+      Top-Right:    G1 Head Camera (egocentric D435i RGB with glare, smudges, CMOS noise & hand occlusion!)
+      Bottom-Left:  G1 RealSense D435i Depth + Live Stereo Microphone Waveform (L/R ear channels!)
+      Bottom-Right: Live OS Framebuffer + Live Physics/Dust/Acoustics Telemetry
 """
+
 from __future__ import annotations
 
-import argparse
+import shutil
 import subprocess
+import tempfile
 from pathlib import Path
-from typing import Any
 
 import numpy as np
 from PIL import Image, ImageDraw
 
 from embodied_computer_world import (
-    CameraRealismConfig,
     EmbodiedComputerEnv,
-    PhysicalDemoController,
+    HumanoidCoordinateFrameController,
+    RealismConfig,
+    TypeTextTask,
+    write_stereo_wav,
 )
 
 
-def _panel_with_label(rgb: np.ndarray, title: str, accent: tuple[int, int, int] = (56, 152, 240)) -> Image.Image:
-    im = Image.fromarray(rgb)
-    d = ImageDraw.Draw(im)
-    w, _ = im.size
-    d.rectangle([0, 0, w - 1, 22], fill=(12, 16, 24))
-    d.rectangle([0, 0, 5, 22], fill=accent)
-    d.text((12, 5), title, fill=(235, 242, 255))
-    return im
+def _depth_to_colormap(depth: np.ndarray) -> np.ndarray:
+    """Convert D435i depth in metres to a crisp turbo-like false-color RGB visualization."""
+    valid = depth > 0.05
+    norm = np.clip((depth - 0.25) / 1.45, 0.0, 1.0)
+    # Near = bright cyan/yellow, mid = teal/blue, far = deep indigo, invalid = dark slate
+    r = np.where(valid, np.clip(1.6 - np.abs(norm - 0.18) * 3.2, 0.0, 1.0) * 255, 18)
+    g = np.where(valid, np.clip(1.2 - np.abs(norm - 0.42) * 2.4, 0.0, 1.0) * 255, 22)
+    b = np.where(valid, np.clip(1.2 - np.abs(norm - 0.72) * 2.2, 0.0, 1.0) * 255, 30)
+    return np.stack([r, g, b], axis=-1).astype(np.uint8)
 
 
-def _hud_panel(
+def _draw_waveform_strip(audio_chunk: np.ndarray, width: int, height: int) -> Image.Image:
+    """Render live stereo Left/Right head microphone waveform strip."""
+    img = Image.new("RGB", (width, height), (14, 17, 23))
+    draw = ImageDraw.Draw(img)
+    mid_l = height // 3
+    mid_r = (2 * height) // 3
+    draw.line([(0, mid_l), (width, mid_l)], fill=(38, 44, 58), width=1)
+    draw.line([(0, mid_r), (width, mid_r)], fill=(38, 44, 58), width=1)
+
+    n = audio_chunk.shape[1]
+    step = max(1, n // max(1, width - 80))
+    pts_l, pts_r = [], []
+    for x in range(width - 80):
+        idx = min(n - 1, x * step)
+        vl = float(np.clip(audio_chunk[0, idx] * 2.8, -1.0, 1.0))
+        vr = float(np.clip(audio_chunk[1, idx] * 2.8, -1.0, 1.0))
+        pts_l.append((76 + x, int(mid_l - vl * (height * 0.26))))
+        pts_r.append((76 + x, int(mid_r - vr * (height * 0.26))))
+
+    if len(pts_l) > 1:
+        draw.line(pts_l, fill=(95, 225, 255), width=2)
+        draw.line(pts_r, fill=(255, 175, 90), width=2)
+
+    rms_l = float(np.sqrt(np.mean(audio_chunk[0] ** 2)))
+    rms_r = float(np.sqrt(np.mean(audio_chunk[1] ** 2)))
+    draw.text((8, mid_l - 6), f"MIC L {rms_l:.2f}", fill=(95, 225, 255))
+    draw.text((8, mid_r - 6), f"MIC R {rms_r:.2f}", fill=(255, 175, 90))
+    return img
+
+
+def _compose_panel(
+    *,
+    overview_rgb: np.ndarray,
+    head_rgb: np.ndarray,
+    head_depth: np.ndarray,
     screen_rgb: np.ndarray,
-    *,
-    width: int,
-    height: int,
-    scene_title: str,
-    robot_name: str,
-    robot_meta: str,
-    instruction: str,
-    info: dict[str, Any],
-    reward: float,
-    success: bool,
-) -> Image.Image:
-    canvas = Image.new("RGB", (width, height), (14, 18, 28))
-    d = ImageDraw.Draw(canvas)
-
-    # Header bar
-    hdr_color = (34, 168, 92) if success else (56, 152, 240)
-    d.rectangle([0, 0, width - 1, 22], fill=(12, 16, 24))
-    d.rectangle([0, 0, 5, 22], fill=hdr_color)
-    d.text((12, 5), f"LIVE OS FRAMEBUFFER & TELEMETRY  |  {scene_title}", fill=(235, 242, 255))
-
-    # Crisp live OS screen inset on top portion
-    scr_w, scr_h = 384, 216
-    scr_im = Image.fromarray(screen_rgb).resize((scr_w, scr_h), Image.NEAREST)
-    scr_x = (width - scr_w) // 2
-    scr_y = 30
-    d.rectangle([scr_x - 2, scr_y - 2, scr_x + scr_w + 1, scr_y + scr_h + 1], outline=(76, 102, 140), width=2)
-    canvas.paste(scr_im, (scr_x, scr_y))
-
-    # Telemetry footer below screen
-    y = scr_y + scr_h + 10
-    periph = info.get("peripherals") or {}
-    pressed = periph.get("pressed_keys") or []
-    status_txt = "SOLVED (reward=1.0)" if success else f"RUNNING (reward={reward:.2f})"
-    status_col = (85, 240, 140) if success else (245, 200, 95)
-
-    d.text((16, y), f"Robot: {robot_name} ({robot_meta})", fill=(220, 232, 250))
-    d.text((16, y + 18), f"Task:  {instruction}", fill=(185, 205, 235))
-    d.text(
-        (16, y + 36),
-        f"Physical Key Presses: {periph.get('total_key_presses', 0)}   "
-        f"Mouse Clicks: {periph.get('total_mouse_clicks', 0)}   "
-        f"Active Keys: {','.join(pressed) if pressed else '-'}",
-        fill=(165, 220, 185),
-    )
-    d.text((16, y + 54), f"Status: {status_txt}", fill=status_col)
-    return canvas
-
-
-def _compose_quad(
-    env: EmbodiedComputerEnv,
-    *,
-    scene_title: str,
-    info: dict[str, Any],
-    reward: float,
-    pw: int = 640,
-    ph: int = 360,
+    audio_chunk: np.ndarray,
+    phase: str,
+    status: str,
+    calib_err_mm: float,
+    info: dict,
+    step_idx: int,
 ) -> np.ndarray:
-    overview = env.render_camera("desk_overview")
-    head = env.render_camera("head_cam")
-    periph = env.render_camera("peripherals_cam")
-    screen = info.get("screen_rgb", env.computer.framebuffer())
-    success = bool((info.get("metrics") or {}).get("success", False))
+    W, H = 1280, 720
+    header_h = 44
+    pw, ph = W // 2, (H - header_h) // 2  # 640 x 338
 
-    p_tl = _panel_with_label(overview, f"3D WORKSTATION OVERVIEW  |  {env.robot_spec.id}", (56, 152, 240))
-    p_tr = _panel_with_label(head, "ROBOT HEAD CAMERA (RL POLICY OBS - REAL PERSPECTIVE + GLARE)", (235, 130, 52))
-    p_bl = _panel_with_label(periph, "PHYSICAL 61-KEY KEYBOARD & OPTICAL MOUSE CLOSE-UP", (162, 98, 240))
-    p_br = _hud_panel(
-        screen,
-        width=pw,
-        height=ph,
-        scene_title=scene_title,
-        robot_name=env.robot_spec.name[:34],
-        robot_meta=f"{env.robot_spec.category}, {env.robot_spec.dof} DoF",
-        instruction=env.task.instruction,
-        info=info,
-        reward=reward,
-        success=success,
+    canvas = Image.new("RGB", (W, H), (16, 18, 24))
+    draw = ImageDraw.Draw(canvas)
+
+    # Top title banner
+    draw.rectangle([(0, 0), (W, header_h)], fill=(20, 24, 34))
+    phase_colors = {"CALIBRATION": (245, 165, 55), "TYPING": (70, 215, 130), "MOUSE": (95, 185, 255)}
+    pcol = phase_colors.get(phase, (160, 170, 190))
+    draw.rectangle([(12, 9), (146, 35)], fill=pcol)
+    draw.text((22, 16), phase, fill=(14, 16, 20))
+    draw.text(
+        (160, 15),
+        f"CommandAGI SimEngine (100% Offline, ZERO MuJoCo) | Unitree G1 Humanoid | {status}",
+        fill=(235, 240, 248),
+    )
+    draw.text(
+        (W - 220, 15),
+        f"t={info['sim_time']:.2f}s | err={calib_err_mm:.1f}mm",
+        fill=(185, 205, 230),
     )
 
-    full = Image.new("RGB", (pw * 2, ph * 2), (8, 10, 14))
-    full.paste(p_tl, (0, 0))
-    full.paste(p_tr, (pw, 0))
-    full.paste(p_bl, (0, ph))
-    full.paste(p_br, (pw, ph))
+    def place(img_arr: np.ndarray, x: int, y: int, w: int, h: int, label: str) -> None:
+        pil = Image.fromarray(img_arr).resize((w, h), Image.Resampling.BILINEAR)
+        canvas.paste(pil, (x, y))
+        draw.rectangle([(x, y), (x + w - 1, y + h - 1)], outline=(52, 60, 78), width=1)
+        draw.rectangle([(x + 6, y + 6), (x + 6 + len(label) * 6 + 16, y + 26)], fill=(14, 17, 24))
+        draw.text((x + 12, y + 10), label, fill=(230, 236, 245))
 
-    d = ImageDraw.Draw(full)
-    d.line([(pw, 0), (pw, ph * 2)], fill=(45, 55, 72), width=2)
-    d.line([(0, ph), (pw * 2, ph)], fill=(45, 55, 72), width=2)
-    return np.asarray(full, dtype=np.uint8)
+    # Top-left: 3/4 Studio Camera showing Unitree G1 humanoid standing at the dusty workstation!
+    place(overview_rgb, 0, header_h, pw, ph, "STUDIO CAM (Unitree G1 Humanoid + Granular Dust + Cabled Mouse)")
 
+    # Top-right: G1 Egocentric Head Camera (RealSense D435i RGB with glare, smudges & CMOS noise)
+    place(head_rgb, pw, header_h, pw, ph, "G1 HEAD CAM (Egocentric D435i RGB + Glare/Smudges/Occlusion)")
 
-def _title_card(lines: list[str], *, width: int = 1280, height: int = 720, n_frames: int = 28) -> list[np.ndarray]:
-    img = Image.new("RGB", (width, height), (14, 19, 30))
-    d = ImageDraw.Draw(img)
-    d.rectangle([80, 180, width - 80, height - 180], fill=(20, 28, 44), outline=(56, 152, 240), width=3)
-    y = 250
-    for idx, line in enumerate(lines):
-        col = (245, 250, 255) if idx == 0 else ((110, 200, 255) if idx == 1 else (180, 198, 224))
-        d.text((140, y), line, fill=col)
-        y += 42 if idx == 0 else 32
-    arr = np.asarray(img, dtype=np.uint8)
-    return [arr] * n_frames
+    # Bottom-left: D435i Noisy Depth (top 228 px) + Live Stereo Head Mic Waveform (bottom 110 px)
+    depth_h = ph - 110
+    depth_rgb = _depth_to_colormap(head_depth)
+    place(depth_rgb, 0, header_h + ph, pw, depth_h, "G1 D435i DEPTH (Distance-Squared Stereo Noise)")
+    wave_img = _draw_waveform_strip(audio_chunk, pw, 110)
+    canvas.paste(wave_img, (0, header_h + ph + depth_h))
+    draw.rectangle([(0, header_h + ph + depth_h), (pw - 1, H - 1)], outline=(52, 60, 78), width=1)
 
+    # Bottom-right: Live OS Framebuffer (top 246 px) + Live Physical Realism Telemetry (bottom 92 px)
+    os_h = ph - 92
+    place(screen_rgb, pw, header_h + ph, pw, os_h, "LIVE OS MONITOR (Physical Keystrokes & Mouse Only)")
 
-def render_walkthrough(out_mp4: Path, *, fps: int = 24, preview_png: Path | None = None) -> None:
-    pw, ph = 640, 360
-    W, H = pw * 2, ph * 2
-    frames: list[np.ndarray] = []
-
-    # Intro card
-    frames.extend(
-        _title_card(
-            [
-                "COMMANDAGI EMBODIED COMPUTER WORLD",
-                "All 591 CommandAGI Assets Library Robots  |  Physical 3D Keyboard, Mouse & Live Monitor",
-                "Zero API keys  |  100% Local MuJoCo Co-Simulation  |  CommandAGI SDK + LeRobot Compatible",
-                "Walkthrough: (1) Physical Typing -> Shell File Creation   (2) Unitree G1 Humanoid   (3) Physical Mouse Click",
-            ],
-            width=W,
-            height=H,
-            n_frames=36,
-        )
+    ty = header_h + ph + os_h
+    draw.rectangle([(pw, ty), (W - 1, H - 1)], fill=(18, 22, 30), outline=(52, 60, 78))
+    dust = info["dust_stats"]
+    ms = info["mouse_state"]
+    ev_kinds = sorted({e.get("kind", "") for e in info["acoustic_events"]})
+    draw.text(
+        (pw + 12, ty + 10),
+        f"Dust Particles: {dust['particle_count']} granular | Mean Key Dust: {dust['mean_key_dust']*100:.1f}% | Acoustic Events: {info['total_acoustic_events']}",
+        fill=(220, 210, 175),
+    )
+    draw.text(
+        (pw + 12, ty + 32),
+        f"Mousepad mu={ms.get('local_friction', 0.25):.2f} | Lift={ms.get('lift_mm', 0.0):.1f}mm (LOD 2.5mm) | Tracking={'ON' if ms.get('tracking', True) else 'OFF'}",
+        fill=(155, 210, 250),
+    )
+    draw.text(
+        (pw + 12, ty + 54),
+        f"Pressed Keys: {info['pressed_keys'] or '[]'} | Live Sounds: {', '.join(ev_kinds) or 'pc_fan_hum'}",
+        fill=(140, 235, 170),
     )
 
-    # ── SCENE 1: Physical typing `touch ok` + Enter on 3D keycaps ───────────────────
-    env1 = EmbodiedComputerEnv(
-        robot="wonik-allegro-hand-right",
-        task="shell_command",
-        task_kwargs={"command": "touch ok", "expected_file": "ok"},
-        action_mode="joint_position",
-        image_width=pw,
-        image_height=ph,
-        screen_width=320,
-        screen_height=180,
-        camera_realism=CameraRealismConfig(enabled=True, blur_radius=0.2, noise_std=2.0, glare_strength=0.10),
-        max_steps=800,
-    )
-    try:
-        _, info = env1.reset(seed=42)
-        frames.append(_compose_quad(env1, scene_title="SCENE 1: PHYSICAL TYPING", info=info, reward=0.0, pw=pw, ph=ph))
-        ctrl = PhysicalDemoController(env1)
+    return np.asarray(canvas, dtype=np.uint8)
 
-        orig_step = env1.step
-        step_idx = [0]
 
-        def tracked_step(action):
-            obs, r, term, trunc, inf = orig_step(action)
-            step_idx[0] += 1
-            # Record every 2nd step (and every step with an event or completion) for smooth ~8s pacing
-            if step_idx[0] % 2 == 0 or inf.get("events") or term:
-                frames.append(_compose_quad(env1, scene_title="SCENE 1: PHYSICAL TYPING", info=inf, reward=r, pw=pw, ph=ph))
-            return obs, r, term, trunc, inf
+def main() -> None:
+    repo_root = Path(__file__).resolve().parent.parent
+    out_mp4 = repo_root / "walkthrough.mp4"
+    preview_dir = repo_root / "preview_frames"
+    preview_dir.mkdir(exist_ok=True)
 
-        env1.step = tracked_step  # type: ignore[method-assign]
-        final_info = ctrl.type_string("touch ok", press_enter=True)
-        # Hold solved frame for 1.5s so viewer can clearly read `touch ok` & SOLVED!
-        solved_frame = _compose_quad(env1, scene_title="SCENE 1: PHYSICAL TYPING", info=final_info, reward=1.0, pw=pw, ph=ph)
-        frames.extend([solved_frame] * 32)
-        if preview_png is not None:
-            Image.fromarray(solved_frame).save(preview_png)
-    finally:
-        env1.close()
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        raise RuntimeError("ffmpeg is required to encode walkthrough.mp4 with synchronized stereo audio.")
 
-    # ── SCENE 2: Unitree G1 Humanoid (29 DoF) at the workstation ────────────────────
-    env2 = EmbodiedComputerEnv(
+    fps = 20
+    audio_sr = 44_100
+    env = EmbodiedComputerEnv(
         robot="unitree-g1",
-        task="type_text",
-        task_kwargs={"target": "hello", "require_enter": True},
-        action_mode="joint_position",
-        image_width=pw,
-        image_height=ph,
-        screen_width=320,
-        screen_height=180,
-        camera_realism=CameraRealismConfig(enabled=True, blur_radius=0.25, noise_std=2.5, glare_strength=0.12),
-        max_steps=120,
+        task=TypeTextTask("hi", require_enter=False),
+        render_width=320,
+        render_height=240,
+        control_hz=fps,
+        record_video_audio_hz=audio_sr,
+        max_steps=600,
+        seed=42,
+        realism=RealismConfig(
+            dust_intensity=0.75,
+            dust_particle_count=140,
+            friction_variance=1.0,
+            action_delay_steps=1,
+            sensor_noise=True,
+            optics_noise=True,
+            glare_strength=0.18,
+            smudge_strength=0.09,
+            ambient_audio_level=0.022,
+        ),
     )
+
+    frames: list[np.ndarray] = []
+    step_counter = [0]
+
+    def record_frame(phase: str, status: str, calib_err_mm: float, obs: dict, info: dict) -> None:
+        overview_rgb = env.render_camera("desk_overview", width=480, height=320)
+        panel = _compose_panel(
+            overview_rgb=overview_rgb,
+            head_rgb=obs["image"],
+            head_depth=obs["depth"],
+            screen_rgb=env.computer.framebuffer(),
+            audio_chunk=obs["audio"],
+            phase=phase,
+            status=status,
+            calib_err_mm=calib_err_mm,
+            info=info,
+            step_idx=step_counter[0],
+        )
+        frames.append(panel)
+        step_counter[0] += 1
+
     try:
-        _, info = env2.reset(seed=7)
-        home = env2._joint_home.copy()
-        # Smooth sinusoidal reaching motion of G1 shoulders/elbows/waist toward the keyboard
-        for t in range(48):
-            phase = t / 48.0 * 2.0 * np.pi
-            act = home.copy()
-            for idx, jn in enumerate(env2.robot_meta.joint_names):
-                if "right_shoulder_pitch" in jn or "left_shoulder_pitch" in jn:
-                    act[idx] = home[idx] - 0.55 * np.sin(phase * 0.5)
-                elif "elbow" in jn:
-                    act[idx] = home[idx] - 0.35 * np.sin(phase)
-                elif "waist_yaw" in jn:
-                    act[idx] = 0.18 * np.sin(phase)
-            _, r, _, _, inf = env2.step(act)
-            frames.append(_compose_quad(env2, scene_title="SCENE 2: UNITREE G1 (29 DoF)", info=inf, reward=r, pw=pw, ph=ph))
+        print("1/4 Resetting Unitree G1 humanoid in CommandAGI SimEngine...")
+        obs0, info0 = env.reset(seed=42)
+        ctrl = HumanoidCoordinateFrameController(env, initial_frame_bias=(0.026, -0.022, -0.005))
+
+        # 12 frames (0.6 s) establishing shot showing Unitree G1 standing at dusty desk with fan hum
+        for _ in range(12):
+            obs, _r, _t, _tr, info = env.step([0.0] * env.n_joints)
+            record_frame("CALIBRATION", "Standing at dusty desk (uncalibrated hand-eye frame)", ctrl.residual_bias_mm, obs, info)
+
+        def on_step(tr) -> None:
+            record_frame(tr.phase, tr.status, tr.calib_error_mm, tr.obs, tr.info)
+
+        print("2/4 Running Phase 1: Coordinate-frame discovery & physical touch calibration...")
+        cal = ctrl.calibrate_coordinate_frame(probe_key="h", probes=2, on_step=on_step)
+        print("    Calibration result:", cal)
+
+        print("3/4 Running Phase 2: Bimanual Unitree G1 typing on dusty mechanical keyboard...")
+        typed = ctrl.type_text("hi ", on_step=on_step)
+        print("    Typed keys:", typed)
+
+        print("4/4 Running Phase 3: Sliding dynamic cabled mouse & clicking LMB microswitch...")
+        ctrl.operate_mouse(nudge_dx=-0.025, nudge_dy=0.025, click=True, on_step=on_step)
+
+        # Save 4 key preview PNGs for visual inspection
+        idxs = [5, len(frames) // 3, (2 * len(frames)) // 3, len(frames) - 10]
+        for k, idx in enumerate(idxs):
+            idx = max(0, min(len(frames) - 1, idx))
+            Image.fromarray(frames[idx]).save(preview_dir / f"frame_{k}.png")
+
+        # Write synchronized 44.1 kHz stereo WAV and mux with H.264 MP4!
+        with tempfile.TemporaryDirectory() as tmp:
+            wav_path = write_stereo_wav(Path(tmp) / "audio.wav", env.recorded_hi_audio, sample_rate=audio_sr)
+            raw_vid = Path(tmp) / "video.rgb"
+            with open(raw_vid, "wb") as f:
+                for fr in frames:
+                    f.write(fr.tobytes())
+
+            subprocess.run(
+                [
+                    ffmpeg,
+                    "-y",
+                    "-f", "rawvideo",
+                    "-vcodec", "rawvideo",
+                    "-s", "1280x720",
+                    "-pix_fmt", "rgb24",
+                    "-r", str(fps),
+                    "-i", str(raw_vid),
+                    "-i", str(wav_path),
+                    "-c:v", "libx264",
+                    "-pix_fmt", "yuv420p",
+                    "-crf", "20",
+                    "-preset", "fast",
+                    "-c:a", "aac",
+                    "-b:a", "192k",
+                    "-shortest",
+                    str(out_mp4),
+                ],
+                check=True,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.PIPE,
+            )
+
+        print(f"SUCCESS! Wrote {out_mp4} ({len(frames)} frames @ {fps} fps = {len(frames)/fps:.1f}s) with 44.1 kHz stereo audio!")
+        print(f"Total physical acoustic events: {env._total_acoustic_events}")
     finally:
-        env2.close()
-
-    # ── SCENE 3: Physical 3D mouse button click solving ClickButtonTask ─────────────
-    env3 = EmbodiedComputerEnv(
-        robot="wonik-allegro-hand-right",
-        task="click_button",
-        task_kwargs={"button_id": "confirm", "label": "CONFIRM", "rect": (45, 65, 160, 120)},
-        action_mode="joint_position",
-        image_width=pw,
-        image_height=ph,
-        screen_width=320,
-        screen_height=180,
-        camera_realism=CameraRealismConfig(enabled=True, blur_radius=0.2, noise_std=2.0, glare_strength=0.10),
-        max_steps=200,
-    )
-    try:
-        _, info = env3.reset(seed=2)
-        frames.append(_compose_quad(env3, scene_title="SCENE 3: PHYSICAL 3D MOUSE CLICK", info=info, reward=0.0, pw=pw, ph=ph))
-        ctrl3 = PhysicalDemoController(env3)
-        orig_step3 = env3.step
-
-        def tracked_step3(action):
-            obs, r, term, trunc, inf = orig_step3(action)
-            frames.append(_compose_quad(env3, scene_title="SCENE 3: PHYSICAL 3D MOUSE CLICK", info=inf, reward=r, pw=pw, ph=ph))
-            return obs, r, term, trunc, inf
-
-        env3.step = tracked_step3  # type: ignore[method-assign]
-        final_click = ctrl3.click_mouse_button("left")
-        click_frame = _compose_quad(env3, scene_title="SCENE 3: PHYSICAL 3D MOUSE CLICK", info=final_click, reward=1.0, pw=pw, ph=ph)
-        frames.extend([click_frame] * 32)
-    finally:
-        env3.close()
-
-    # Encode crisp H.264 MP4 via ffmpeg stdin pipe
-    out_mp4.parent.mkdir(parents=True, exist_ok=True)
-    cmd = [
-        "ffmpeg", "-y",
-        "-f", "rawvideo", "-vcodec", "rawvideo",
-        "-s", f"{W}x{H}", "-pix_fmt", "rgb24", "-r", str(fps),
-        "-i", "-",
-        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "20", "-movflags", "+faststart",
-        str(out_mp4),
-    ]
-    proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE)
-    assert proc.stdin is not None
-    for f in frames:
-        proc.stdin.write(f.tobytes())
-    proc.stdin.close()
-    stderr = proc.stderr.read().decode("utf-8", errors="ignore") if proc.stderr else ""
-    rc = proc.wait()
-    if rc != 0:
-        raise RuntimeError(f"ffmpeg failed (exit {rc}): {stderr[-400:]}")
-    print(f"Rendered {len(frames)} frames ({len(frames)/fps:.1f}s @ {fps}fps, {W}x{H}) -> {out_mp4}")
+        env.close()
 
 
 if __name__ == "__main__":
-    p = argparse.ArgumentParser()
-    p.add_argument("-o", "--out", default="walkthrough.mp4")
-    p.add_argument("--preview", default=None)
-    p.add_argument("--fps", type=int, default=24)
-    args = p.parse_args()
-    render_walkthrough(Path(args.out), fps=args.fps, preview_png=Path(args.preview) if args.preview else None)
+    main()

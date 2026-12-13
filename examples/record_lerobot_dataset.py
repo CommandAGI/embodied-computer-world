@@ -1,32 +1,39 @@
-"""Collect physical keyboard-typing demonstrations as a LeRobot dataset via the CommandAGI SDK."""
+"""Record real Unitree G1 embodied computer-use demonstrations directly to LeRobot dataset format."""
+
+from pathlib import Path
 from commandagi.lerobot import RecordingWrapper
-from embodied_computer_world import EmbodiedComputerEnv, PhysicalDemoController
+
+from embodied_computer_world import (
+    EmbodiedComputerEnv,
+    HumanoidCoordinateFrameController,
+    TypeTextTask,
+)
 
 
-def main():
-    base_env = EmbodiedComputerEnv(
-        robot="wonik-allegro-hand-right",
-        task="type_text",
-        task_kwargs={"target": "hi", "require_enter": True},
-        action_mode="joint_position",
-        image_width=160,
-        image_height=120,
+def main() -> None:
+    out_dir = Path("episodes/g1_computer_use")
+    env = EmbodiedComputerEnv(
+        robot="unitree-g1",
+        task=TypeTextTask("hi", require_enter=False),
+        render_width=240,
+        render_height=180,
+        max_steps=200,
     )
-    env = RecordingWrapper(
-        base_env,
-        root="./datasets/embodied_typing_demo",
-        fps=20.0,
-        task='Physically type "hi" and press Enter on the 3D keyboard',
+    wrapped = RecordingWrapper(
+        env,
+        root=str(out_dir),
+        task="Calibrate hand-eye frame and physically type on dusty mechanical keyboard",
+        fps=20,
     )
     try:
-        env.reset(seed=42)
-        ctrl = PhysicalDemoController(env)
-        info = ctrl.type_string("hi", press_enter=True)
-        print("Typed text:", repr(info["computer_state"]["typed_text"]), "Success:", info["metrics"]["success"])
-        out = env.save()
-        print("Saved LeRobot dataset →", out)
+        wrapped.reset(seed=42)
+        ctrl = HumanoidCoordinateFrameController(env)
+        ctrl.calibrate_coordinate_frame(probe_key="h", probes=1)
+        ctrl.type_text("hi")
+        wrapped.save()
+        print(f"Saved LeRobot dataset to {out_dir.resolve()}")
     finally:
-        env.close()
+        wrapped.close()
 
 
 if __name__ == "__main__":

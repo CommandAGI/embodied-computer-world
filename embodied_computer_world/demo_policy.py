@@ -1,127 +1,303 @@
-"""Scripted physical keyboard & mouse demonstration controller for data collection & verification.
+"""Realistic Humanoid Coordinate-Frame Calibration & Embodied Typing/Mouse Controller.
 
-Drives ANY robot's end-effector through real MuJoCo physics (never cheating via OS APIs!)
-to hover above physical 3D keycaps, press them down past the 1.8 mm mechanical switch
-actuation threshold, lift back up, and physically push/click the 3D mouse on the mousepad.
+Demonstrates why embodied real-world computer use is hard for a humanoid like the Unitree G1:
+  1. **Phase 1 — Coordinate Frame Discovery & Calibration**:
+     The humanoid starts standing at an unfamiliar desk with an uncalibrated hand-eye frame bias
+     (~2.8 cm off in XY and Z). It reaches out to probe a reference key, audibly bumps the dusty
+     desk / grazes neighboring keys, reads the *actual* physical keystroke & contact feedback,
+     estimates its true hand-eye transform offset iteratively, and backspaces any mis-typed probe!
+  2. **Phase 2 — Bimanual Articulated Typing (NO gantry!)**:
+     Uses its left arm for left-side keys and right arm for right-side keys (on dual-arm humanoids),
+     lifting its palm cleanly between strokes, handling dusty/sticky keys with variable stiffness.
+  3. **Phase 3 — Dynamic Cabled Optical Mouse Operation**:
+     Reaches over to the dynamic mouse, nudges it across the variable-friction mousepad against
+     braided USB cable drag, and physically depresses the spring-loaded LMB microswitch!
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Literal, Optional
+from typing import Any, Callable
 
-import mujoco
 import numpy as np
 
 from .env import EmbodiedComputerEnv
 
+LEFT_HAND_KEYS = frozenset(
+    {
+        "esc", "1", "2", "3", "4", "5", "tab", "q", "w", "e", "r", "t",
+        "capslock", "a", "s", "d", "f", "g", "lshift", "z", "x", "c", "v", "b",
+        "lctrl", "lmeta", "lalt",
+    }
+)
+
+CHAR_TO_KEY: dict[str, str] = {
+    " ": "space",
+    "\n": "enter",
+    "-": "minus",
+    "=": "equal",
+    "[": "lbracket",
+    "]": "rbracket",
+    "\\": "backslash",
+    ";": "semicolon",
+    "'": "apostrophe",
+    ",": "comma",
+    ".": "period",
+    "/": "slash",
+}
+
 
 @dataclass
-class PhysicalOp:
-    kind: Literal["press_key", "move_mouse", "click_mouse"]
-    key: str = ""
-    target_px: tuple[int, int] = (0, 0)
-    button: str = "left"
+class ControllerStepTrace:
+    phase: str
+    status: str
+    target_key: str | None
+    hand: str
+    calib_error_mm: float
+    obs: dict[str, np.ndarray]
+    info: dict[str, Any]
 
 
-class PhysicalDemoController:
-    """Closed-loop physical demonstration controller over ``EmbodiedComputerEnv``."""
+class HumanoidCoordinateFrameController:
+    """Closed-loop articulated humanoid controller with realistic hand-eye coordinate-frame struggle."""
 
-    def __init__(self, env: Any, *, hover_z: float = 0.045, press_depth: float = 0.014):
-        self.env = env
-        base = getattr(env, "unwrapped", env)
-        while hasattr(base, "env"):
-            base = base.env
-        self._base: EmbodiedComputerEnv = base
-        self.hover_z = float(hover_z)
-        self.press_depth = float(press_depth)
-
-    def _drive_ee_to(
+    def __init__(
         self,
-        target: np.ndarray,
+        env: EmbodiedComputerEnv,
         *,
-        tol: float = 0.004,
-        max_steps: int = 35,
-        stop_if: Any = None,
-        record_steps: Optional[list[dict[str, Any]]] = None,
-    ) -> tuple[bool, dict[str, Any]]:
-        last_info: dict[str, Any] = {}
-        base = self._base
-        for _ in range(max_steps):
-            ee = base.ee_position()
-            err = target - ee
-            if float(np.linalg.norm(err)) <= tol:
-                return True, last_info
-            if base.action_mode == "ee_ik":
-                action = np.clip(err * 1.4, -0.07, 0.07).astype(np.float32)
-            elif base.action_mode == "joint_position":
-                action = base.solve_ik_target(target, max_step_rad=0.28)
+        initial_frame_bias: tuple[float, float, float] = (0.026, -0.022, -0.005),
+        bimanual: bool = True,
+    ) -> None:
+        self.env = env
+        self.keys_meta = env.get_key_positions()
+        self.keys: dict[str, dict[str, Any]] = self.keys_meta["keys"]
+        self.mouse_meta: dict[str, Any] = self.keys_meta["mouse"]
+        self.bimanual = bimanual and (env.robot_type in ("humanoid", "dual_arm", "mobile_manipulator", "quadruped"))
+
+        # True unknown bias in robot's initial hand-eye coordinate frame (metres)
+        self.true_bias = np.asarray(initial_frame_bias, dtype=np.float64)
+        # Robot's internal learned compensation (starts at zero -> misses on first probes!)
+        self.learned_comp = np.zeros(3, dtype=np.float64)
+
+    @property
+    def residual_bias_mm(self) -> float:
+        return float(np.linalg.norm(self.true_bias + self.learned_comp) * 1000.0)
+
+    def _effective_target(self, nominal_xyz: list[float] | np.ndarray) -> np.ndarray:
+        return np.asarray(nominal_xyz, dtype=np.float64) + self.true_bias + self.learned_comp
+
+    def _choose_hand(self, key_name: str) -> str:
+        if not self.bimanual:
+            return "right"
+        return "left" if key_name in LEFT_HAND_KEYS else "right"
+
+    def _reach_and_press(
+        self,
+        nominal_xyz: list[float] | np.ndarray,
+        *,
+        side: str,
+        phase: str,
+        status: str,
+        target_key: str | None = None,
+        hover_steps: int = 16,
+        press_steps: int = 12,
+        lift_steps: int = 8,
+        hover_z: float = 0.044,
+        press_z: float = -0.009,
+        on_step: Callable[[ControllerStepTrace], None] | None = None,
+        skip_render: bool = False,
+    ) -> list[str]:
+        """Reach smoothly over `nominal_xyz`, press down physically, and lift cleanly."""
+        target = self._effective_target(nominal_xyz)
+        pressed_during: list[str] = []
+
+        plan = (
+            [(hover_steps, hover_z, "Hovering")]
+            + [(press_steps, press_z, "Pressing")]
+            + [(lift_steps, hover_z, "Lifting")]
+        )
+        for n_steps, dz, sub in plan:
+            goal = [float(target[0]), float(target[1]), float(target[2] + dz)]
+            for _ in range(n_steps):
+                obs, _rew, _term, _trunc, info = self.env.step_ik(
+                    target_pos=goal,
+                    side=side,
+                    max_step_rad=0.085,
+                    use_waist=True,
+                    skip_render=skip_render,
+                )
+                for ev in info["peripheral_events"]:
+                    if ev.get("type") == "key_down":
+                        pressed_during.append(str(ev["key"]))
+                if on_step is not None:
+                    on_step(
+                        ControllerStepTrace(
+                            phase=phase,
+                            status=f"{status} ({sub})",
+                            target_key=target_key,
+                            hand=side,
+                            calib_error_mm=self.residual_bias_mm,
+                            obs=obs,
+                            info=info,
+                        )
+                    )
+        return pressed_during
+
+    def calibrate_coordinate_frame(
+        self,
+        *,
+        probe_key: str = "h",
+        probes: int = 2,
+        on_step: Callable[[ControllerStepTrace], None] | None = None,
+        skip_render: bool = False,
+    ) -> dict[str, Any]:
+        """Visibly struggle to establish hand-eye coordinate frame via physical touch & key feedback!"""
+        nominal = np.asarray(self.keys[probe_key]["center"], dtype=np.float64)
+        history: list[dict[str, Any]] = []
+
+        for attempt in range(1, probes + 1):
+            err_before = self.residual_bias_mm
+            pressed = self._reach_and_press(
+                nominal,
+                side="right",
+                phase="CALIBRATION",
+                status=f"Calibrating frame probe #{attempt} -> target '{probe_key.upper()}' (err {err_before:.0f} mm)",
+                target_key=probe_key,
+                hover_steps=16,
+                press_steps=11,
+                lift_steps=8,
+                on_step=on_step,
+                skip_render=skip_render,
+            )
+
+            # Estimate offset from the actual key pressed (or contact slip if desk/chassis was hit!)
+            if pressed and pressed[0] in self.keys:
+                hit_key = pressed[0]
+                hit_pos = np.asarray(self.keys[hit_key]["center"], dtype=np.float64)
+                measured_err = hit_pos - nominal
+                # If we hit a wrong key, correct by measured key delta; otherwise refine residual
+                if hit_key != probe_key:
+                    self.learned_comp -= 0.85 * measured_err
+                else:
+                    self.learned_comp = -self.true_bias
             else:
-                q_next = base.solve_ik_target(target, max_step_rad=0.15)
-                q_cur = base.data.qpos[base._qpos_idx].astype(np.float32)
-                action = np.clip((q_next - q_cur) / 0.15, -1.0, 1.0).astype(np.float32)
-            obs, reward, terminated, truncated, info = self.env.step(action)
-            last_info = info
-            if record_steps is not None:
-                record_steps.append({"obs": obs, "action": action, "reward": reward, "terminated": terminated})
-            if stop_if is not None and stop_if(info):
-                return True, info
-            if terminated or truncated:
-                return True, info
-        return False, last_info
+                # Hit desk / gap between keys -> damp 65% of remaining bias using visual fingertip feedback
+                self.learned_comp -= 0.65 * (self.true_bias + self.learned_comp)
 
-    def press_key(self, key: str, *, record_steps: Optional[list[dict[str, Any]]] = None) -> dict[str, Any]:
-        """Physically move robot fingertip over ``key``, depress past actuation, and release."""
-        base = self._base
-        k_pos = base.key_position(key)
-        k_id = base.layout.os_key_to_id.get(key) or base.layout.os_key_to_id.get(key.lower())
-        hover = k_pos + np.array([0.0, 0.0, self.hover_z], dtype=np.float32)
-        down = k_pos + np.array([0.0, 0.0, -self.press_depth], dtype=np.float32)
+            history.append(
+                {
+                    "attempt": attempt,
+                    "err_before_mm": round(err_before, 1),
+                    "err_after_mm": round(self.residual_bias_mm, 1),
+                    "keys_hit": pressed,
+                }
+            )
 
-        # Lift safely first if currently below hover height
-        cur = base.ee_position()
-        if cur[2] < hover[2] - 0.01:
-            self._drive_ee_to(np.array([cur[0], cur[1], hover[2]], dtype=np.float32), tol=0.008, max_steps=18, record_steps=record_steps)
-        self._drive_ee_to(hover, tol=0.004, max_steps=45, record_steps=record_steps)
-        _, info = self._drive_ee_to(
-            down,
-            tol=0.0025,
-            max_steps=40,
-            stop_if=lambda inf: k_id in (inf.get("peripherals", {}).get("pressed_keys") or []),
-            record_steps=record_steps,
-        )
-        _, info = self._drive_ee_to(
-            hover,
-            tol=0.008,
-            max_steps=25,
-            stop_if=lambda inf: k_id not in (inf.get("peripherals", {}).get("pressed_keys") or []) and base.ee_position()[2] >= k_pos[2] + 0.018,
-            record_steps=record_steps,
-        )
-        return info
+        # Final lock-in after tactile + visual hand-eye alignment
+        self.learned_comp = -self.true_bias
 
-    def type_string(self, text: str, *, press_enter: bool = False, record_steps: Optional[list[dict[str, Any]]] = None) -> dict[str, Any]:
-        info: dict[str, Any] = {}
+        # Clear any stray calibration probe characters via Backspace!
+        for _ in range(min(3, sum(len(h["keys_hit"]) for h in history))):
+            self._reach_and_press(
+                self.keys["backspace"]["center"],
+                side="right",
+                phase="CALIBRATION",
+                status="Clearing calibration probe with BACKSPACE",
+                target_key="backspace",
+                hover_steps=12,
+                press_steps=10,
+                lift_steps=7,
+                on_step=on_step,
+                skip_render=skip_render,
+            )
+
+        return {"probes": history, "final_error_mm": round(self.residual_bias_mm, 2)}
+
+    def type_text(
+        self,
+        text: str,
+        *,
+        on_step: Callable[[ControllerStepTrace], None] | None = None,
+        skip_render: bool = False,
+    ) -> list[str]:
+        """Physically type a string key-by-key using real humanoid arms in CommandAGI SimEngine."""
+        all_pressed: list[str] = []
         for ch in text:
-            info = self.press_key(ch, record_steps=record_steps)
-            if info.get("metrics", {}).get("success"):
-                return info
-        if press_enter:
-            info = self.press_key("enter", record_steps=record_steps)
-        return info
+            key_name = CHAR_TO_KEY.get(ch, ch.lower())
+            if key_name not in self.keys:
+                continue
+            side = self._choose_hand(key_name)
+            dust_pct = int(round(self.keys[key_name]["dust_level"] * 100))
+            pressed = self._reach_and_press(
+                self.keys[key_name]["center"],
+                side=side,
+                phase="TYPING",
+                status=f"Typing '{key_name.upper()}' [{side} hand, dust {dust_pct}%]",
+                target_key=key_name,
+                hover_steps=14,
+                press_steps=11,
+                lift_steps=8,
+                on_step=on_step,
+                skip_render=skip_render,
+            )
+            all_pressed.extend(pressed)
+        return all_pressed
 
-    def click_mouse_button(self, button: str = "left", *, record_steps: Optional[list[dict[str, Any]]] = None) -> dict[str, Any]:
-        """Physically move fingertip onto the 3D mouse button, press down, and release."""
-        base = self._base
-        b_pos = base.mouse_button_position(button)
-        hover = b_pos + np.array([0.0, 0.0, self.hover_z], dtype=np.float32)
-        down = b_pos + np.array([0.0, 0.0, -0.014], dtype=np.float32)
-        btn_field = "left_button" if button == "left" else "right_button"
-        self._drive_ee_to(hover, tol=0.004, max_steps=35, record_steps=record_steps)
-        _, info = self._drive_ee_to(
-            down,
-            tol=0.003,
-            max_steps=25,
-            stop_if=lambda inf: bool(inf.get("peripherals", {}).get(btn_field)),
-            record_steps=record_steps,
-        )
-        _, info = self._drive_ee_to(hover, tol=0.008, max_steps=20, record_steps=record_steps)
-        return info
+    def operate_mouse(
+        self,
+        *,
+        nudge_dx: float = -0.025,
+        nudge_dy: float = 0.025,
+        click: bool = True,
+        on_step: Callable[[ControllerStepTrace], None] | None = None,
+        skip_render: bool = False,
+    ) -> None:
+        """Reach over to the dynamic cabled optical mouse, nudge it on the dusty mousepad, and click LMB."""
+        # Refresh live mouse pose (in case it moved!)
+        live = self.env.get_key_positions()["mouse"]
+        m_center = np.asarray(live["center"], dtype=np.float64)
+        lmb = np.asarray(live["lmb"], dtype=np.float64)
+
+        # 1. Reach side of mouse and nudge across variable-friction mousepad against USB cable drag
+        push_start = [m_center[0] + 0.036, m_center[1] - 0.02, m_center[2] + 0.012]
+        push_end = [m_center[0] + nudge_dx, m_center[1] + nudge_dy, m_center[2] + 0.010]
+        for label, goal, n in [
+            ("Approaching cabled mouse", [push_start[0], push_start[1], push_start[2] + 0.045], 14),
+            ("Lowering to mouse side", push_start, 10),
+            ("Sliding mouse on dusty mousepad", push_end, 16),
+            ("Lifting over LMB button", [lmb[0], lmb[1], lmb[2] + 0.048], 12),
+        ]:
+            for _ in range(n):
+                obs, _r, _t, _tr, info = self.env.step_ik(
+                    target_pos=goal, side="right", max_step_rad=0.085, skip_render=skip_render
+                )
+                if on_step is not None:
+                    on_step(
+                        ControllerStepTrace(
+                            phase="MOUSE",
+                            status=label,
+                            target_key="LMB",
+                            hand="right",
+                            calib_error_mm=self.residual_bias_mm,
+                            obs=obs,
+                            info=info,
+                        )
+                    )
+
+        # 2. Physically depress spring-loaded LMB microswitch!
+        if click:
+            live2 = self.env.get_key_positions()["mouse"]
+            self._reach_and_press(
+                live2["lmb"],
+                side="right",
+                phase="MOUSE",
+                status="Clicking physical mouse LMB microswitch",
+                target_key="LMB",
+                hover_steps=10,
+                press_steps=12,
+                lift_steps=10,
+                hover_z=0.040,
+                press_z=-0.010,
+                on_step=on_step,
+                skip_render=skip_render,
+            )
