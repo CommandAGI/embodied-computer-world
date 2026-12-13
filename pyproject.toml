@@ -1,0 +1,47 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "embodied-computer-world"
+version = "0.1.0"
+description = "3D Embodied Computer-Use RL Environment built on the CommandAGI SDK — ALL 629+ robots from the CommandAGI Assets Library physically operating a real keyboard, mouse, and live monitor."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "CommandAGI" }]
+keywords = [
+    "robotics",
+    "reinforcement-learning",
+    "computer-use",
+    "embodied-ai",
+    "mujoco",
+    "gymnasium",
+    "commandagi",
+    "lerobot",
+]
+dependencies = [
+    "commandagi>=0.6.0",
+    "gymnasium>=0.29",
+    "mujoco>=3.1.0",
+    "numpy>=1.24",
+    "pillow>=10.0",
+]
+
+[project.optional-dependencies]
+lerobot = ["pyarrow>=14.0"]
+dev = ["pytest>=8.0", "pyarrow>=14.0"]
+
+[project.scripts]
+embodied-computer-world = "embodied_computer_world.cli:main"
+
+[project.urls]
+Homepage = "https://commandagi.com"
+Repository = "https://github.com/CommandAGI/embodied-computer-world"
+
+[tool.hatch.build.targets.wheel]
+packages = ["embodied_computer_world"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
