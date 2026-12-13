@@ -124,7 +124,36 @@ def test_real_linux_os_backend_when_docker_available() -> None:
     try:
         obs, info = env.reset(seed=42)
         assert info["computer_state"]["os"] == "debian-linux-x11"
+        assert info["grounding_ok"] is True
         assert obs["image"].shape == (96, 128, 3)
         assert obs["image"].std() > 15.0
     finally:
         env.close()
+
+
+def test_zero_floating_grounded_workstation_in_core_kernel() -> None:
+    """Verify CommandAGI core/office-workstation.js audits zero floating objects across seeds."""
+    import json
+    import subprocess
+    from pathlib import Path
+
+    repo = Path(__file__).resolve().parent.parent
+    out = subprocess.check_output(
+        [
+            "node",
+            "-e",
+            (
+                "import('./core/packages/domain/world/office-workstation.js').then(m => {"
+                "  for (const seed of [1, 42, 99]) {"
+                "    const ws = m.buildGroundedOfficeWorkstation({ seed });"
+                "    const a = m.auditWorkstationGrounding(ws.bodies);"
+                "    if (!a.ok) throw Error(JSON.stringify(a));"
+                "  }"
+                "  console.log(JSON.stringify({ ok: true }));"
+                "});"
+            ),
+        ],
+        cwd=str(repo),
+        text=True,
+    )
+    assert json.loads(out.strip())["ok"] is True

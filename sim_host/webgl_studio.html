@@ -1,0 +1,575 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <style>
+    html, body { margin: 0; padding: 0; overflow: hidden; background: #101216; }
+    canvas { display: block; }
+  </style>
+</head>
+<body>
+<script type="module">
+import * as THREE from '/node_modules/three/build/three.module.js';
+
+// Z-up coordinate system matching CommandAGI SimEngine (metres, Z up, +Y forward toward monitor!)
+THREE.Object3D.DEFAULT_UP.set(0, 0, 1);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(1);
+renderer.setSize(960, 540);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.08;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1b1f27);
+scene.fog = new THREE.Fog(0x1b1f27, 4.5, 11.0);
+
+// Studio Office Lighting: hemisphere bounce + warm overhead pendant key light (with 2048px soft shadows) + cool window fill!
+const hemi = new THREE.HemisphereLight(0xf6f8ff, 0x5c4a38, 0.65);
+scene.add(hemi);
+
+const keyLight = new THREE.DirectionalLight(0xfff5e4, 1.95);
+keyLight.position.set(-0.9, -0.7, 2.55);
+keyLight.castShadow = true;
+keyLight.shadow.mapSize.set(2048, 2048);
+keyLight.shadow.camera.near = 0.4;
+keyLight.shadow.camera.far = 6.0;
+keyLight.shadow.camera.left = -1.6;
+keyLight.shadow.camera.right = 1.6;
+keyLight.shadow.camera.top = 1.6;
+keyLight.shadow.camera.bottom = -1.6;
+keyLight.shadow.bias = -0.0004;
+keyLight.shadow.normalBias = 0.012;
+scene.add(keyLight);
+
+const fillLight = new THREE.DirectionalLight(0xcbe0ff, 0.65);
+fillLight.position.set(1.6, -1.2, 1.5);
+scene.add(fillLight);
+
+const rimLight = new THREE.DirectionalLight(0xffe7c8, 0.42);
+rimLight.position.set(0.2, 1.8, 1.8);
+scene.add(rimLight);
+
+const camera = new THREE.PerspectiveCamera(46, 960 / 540, 0.02, 20);
+
+// Procedural PBR Textures (zero network, 100% offline!)
+function makeWoodTexture(baseHex, grainHex, planks = false) {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 512;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = baseHex;
+  ctx.fillRect(0, 0, 512, 512);
+  let s = 1337;
+  const rnd = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
+  for (let i = 0; i < 420; i++) {
+    ctx.strokeStyle = grainHex;
+    ctx.globalAlpha = 0.04 + rnd() * 0.09;
+    ctx.lineWidth = 1 + rnd() * 2.5;
+    const y = rnd() * 512;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.bezierCurveTo(170, y + (rnd() - 0.5) * 14, 340, y + (rnd() - 0.5) * 14, 512, y + (rnd() - 0.5) * 8);
+    ctx.stroke();
+  }
+  if (planks) {
+    ctx.globalAlpha = 0.22;
+    ctx.strokeStyle = '#2d1e12';
+    ctx.lineWidth = 2;
+    for (let y = 0; y < 512; y += 64) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(512, y); ctx.stroke();
+      const ox = (y / 64) % 2 === 0 ? 128 : 320;
+      ctx.beginPath(); ctx.moveTo(ox, y); ctx.lineTo(ox, y + 64); ctx.stroke();
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+function makeFabricTexture() {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#1f232c';
+  ctx.fillRect(0, 0, 256, 256);
+  // Subtle worn smooth sheen in center + woven grain
+  const grad = ctx.createRadialGradient(128, 128, 12, 128, 128, 115);
+  grad.addColorStop(0, 'rgba(65,72,88,0.32)');
+  grad.addColorStop(1, 'rgba(20,22,28,0.0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 256, 256);
+  ctx.fillStyle = 'rgba(255,255,255,0.035)';
+  for (let y = 0; y < 256; y += 4) for (let x = 0; x < 256; x += 4) {
+    if ((x + y) % 8 === 0) ctx.fillRect(x, y, 2, 2);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function makeKeycapTexture(legend, bgRgb, dustLevel, aspect = 1.0) {
+  const h = 128;
+  const w = Math.max(128, Math.round(h * Math.max(1.0, aspect)));
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const ctx = c.getContext('2d');
+  const r = Math.round(bgRgb[0] * 255), g = Math.round(bgRgb[1] * 255), b = Math.round(bgRgb[2] * 255);
+  ctx.fillStyle = `rgb(${r},${g},${b})`;
+  ctx.fillRect(0, 0, w, h);
+  // Subtle concave spherical dish shading
+  const gr = ctx.createRadialGradient(w * 0.5, h * 0.5, 10, w * 0.5, h * 0.5, Math.max(w, h) * 0.52);
+  gr.addColorStop(0, 'rgba(0,0,0,0.10)');
+  gr.addColorStop(1, 'rgba(255,255,255,0.05)');
+  ctx.fillStyle = gr;
+  ctx.fillRect(0, 0, w, h);
+  // Crisp PBT dye-sub legend (zero aspect distortion on wide keys like SPACE/ENTER/SHIFT!)
+  ctx.fillStyle = 'rgba(238,242,248,0.92)';
+  const fontSize = legend.length === 1 ? 52 : (legend.length <= 4 ? 32 : 28);
+  ctx.font = `600 ${fontSize}px -apple-system, BlinkMacSystemFont, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(legend === 'SPACE' ? '' : legend, w * 0.5, h * 0.52);
+  if (legend === 'SPACE') {
+    // Subtle minimalist bar mark on spacebar like a real PBT keycap
+    ctx.fillStyle = 'rgba(220,226,236,0.35)';
+    ctx.fillRect(w * 0.42, h * 0.48, w * 0.16, 4);
+  }
+  // Realistic subtle micro-dust on dusty keys
+  if (dustLevel > 0.25) {
+    let s = legend.charCodeAt(0) * 997 + 17;
+    const n = Math.round(dustLevel * 22);
+    ctx.fillStyle = 'rgba(202,196,184,0.32)';
+    for (let i = 0; i < n; i++) {
+      s = (s * 48271) % 2147483647; const x = (s % (w - 12)) + 6;
+      s = (s * 48271) % 2147483647; const y = (s % (h - 12)) + 6;
+      ctx.fillRect(x, y, 2, 2);
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+/** Smooth high-subdivision sculpted ergonomic wired optical mouse visual shell (sits flush on bottom z = -0.017). */
+function buildSculptedMouseVisual() {
+  const g = new THREE.Group();
+  const shellMat = new THREE.MeshStandardMaterial({ color: 0x22262e, roughness: 0.34, metalness: 0.14 });
+  const rubberMat = new THREE.MeshStandardMaterial({ color: 0x15171c, roughness: 0.82, metalness: 0.04 });
+  const metalMat = new THREE.MeshStandardMaterial({ color: 0x8e96a3, roughness: 0.24, metalness: 0.82 });
+  const ptfeMat = new THREE.MeshStandardMaterial({ color: 0xe6e8ec, roughness: 0.28, metalness: 0.02 });
+
+  // Loft smooth arched ergonomic mouse body from a 24x20 parametric surface (X=width, Y=length, Z=height)
+  const nu = 24, nv = 18;
+  const positions = [];
+  const indices = [];
+  const zBot = -0.017; // exact bottom skate contact plane
+  for (let iv = 0; iv <= nv; iv++) {
+    const v = iv / nv; // 0 = rear heel (-0.058), 1 = front nose (+0.058)
+    const y = -0.058 + v * 0.116;
+    // Ergonomic width profile: slightly wider at palm, gentle waist grip, tapered nose
+    const wProfile = Math.sin(Math.pow(v, 0.78) * Math.PI) * (0.0315 + 0.0028 * Math.sin(v * Math.PI * 2));
+    // Ergonomic arch height profile: peaks around v=0.40 (37 mm total height), slopes down cleanly toward front paddles
+    const hPeak = Math.sin(Math.pow(v, 0.72) * Math.PI) * 0.036 * (1.0 - 0.18 * Math.pow(v, 2.2));
+    for (let iu = 0; iu <= nu; iu++) {
+      const u = (iu / nu) * 2 - 1; // -1 = left, +1 = right
+      const theta = u * Math.PI * 0.5;
+      // Slight right-handed ergonomic tilt (left side a hair taller)
+      const x = Math.sin(theta) * wProfile;
+      const dome = Math.pow(Math.max(0, Math.cos(theta)), 0.68);
+      const z = zBot + 0.004 + hPeak * dome * (1.0 - 0.05 * u);
+      positions.push(x, y, z);
+    }
+  }
+  const stride = nu + 1;
+  for (let iv = 0; iv < nv; iv++) {
+    for (let iu = 0; iu < nu; iu++) {
+      const a = iv * stride + iu;
+      const b = a + 1;
+      const c = a + stride;
+      const d = c + 1;
+      indices.push(a, b, d, a, d, c);
+    }
+  }
+  const bodyGeom = new THREE.BufferGeometry();
+  bodyGeom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  bodyGeom.setIndex(indices);
+  bodyGeom.computeVertexNormals();
+  const bodyMesh = new THREE.Mesh(bodyGeom, shellMat);
+  bodyMesh.castShadow = true;
+  bodyMesh.receiveShadow = true;
+  g.add(bodyMesh);
+
+  // Dark matte base plate & low-friction PTFE skates flush at z = zBot
+  const baseGeom = new THREE.CylinderGeometry(0.028, 0.029, 0.005, 24);
+  baseGeom.rotateX(Math.PI / 2);
+  baseGeom.scale(1.0, 1.92, 1.0);
+  const baseMesh = new THREE.Mesh(baseGeom, rubberMat);
+  baseMesh.position.set(0, -0.001, zBot + 0.0028);
+  baseMesh.castShadow = true;
+  g.add(baseMesh);
+
+  // Subtle recessed center LMB/RMB split groove (flush inside the front arch, never protruding!)
+  const seamGeom = new THREE.BoxGeometry(0.0014, 0.026, 0.002);
+  const seamMesh = new THREE.Mesh(seamGeom, rubberMat);
+  seamMesh.position.set(0, 0.036, 0.004);
+  seamMesh.rotation.x = 0.28;
+  g.add(seamMesh);
+
+  // Knurled rubber scroll wheel with brushed aluminum side hubs
+  const wheelGeom = new THREE.CylinderGeometry(0.0085, 0.0085, 0.0062, 24);
+  wheelGeom.rotateZ(Math.PI / 2); // wheel axle along X
+  const wheelMesh = new THREE.Mesh(wheelGeom, rubberMat);
+  wheelMesh.position.set(0, 0.027, 0.0115);
+  wheelMesh.castShadow = true;
+  g.add(wheelMesh);
+
+  const hubGeom = new THREE.CylinderGeometry(0.0064, 0.0064, 0.0068, 20);
+  hubGeom.rotateZ(Math.PI / 2);
+  const hubMesh = new THREE.Mesh(hubGeom, metalMat);
+  hubMesh.position.set(0, 0.027, 0.0115);
+  g.add(hubMesh);
+
+  // Subtle side thumb buttons on left flank (forward / back)
+  for (const by of [0.004, 0.020]) {
+    const sb = new THREE.Mesh(new THREE.BoxGeometry(0.003, 0.013, 0.0045), metalMat);
+    sb.position.set(-0.0295, by, -0.002);
+    g.add(sb);
+  }
+  // Subtle braided cable strain-relief boot at front nose
+  const bootGeom = new THREE.CylinderGeometry(0.0028, 0.0036, 0.010, 12);
+  const bootMesh = new THREE.Mesh(bootGeom, rubberMat);
+  bootMesh.position.set(0, 0.058, zBot + 0.006);
+  g.add(bootMesh);
+
+  return g;
+}
+
+/** Realistic hollow ceramic coffee mug with curved handle + dark espresso inside (grounded flush at z = -0.047). */
+function buildCoffeeMugVisual() {
+  const g = new THREE.Group();
+  const ceramicMat = new THREE.MeshStandardMaterial({ color: 0xeae5db, roughness: 0.20, metalness: 0.04 });
+  const coffeeMat = new THREE.MeshStandardMaterial({ color: 0x26150a, roughness: 0.12, metalness: 0.08 });
+  // Lathe profile for real thick-walled hollow ceramic mug (Y=height in Three Lathe, rotated +90 deg X -> Z up!)
+  const pts = [
+    new THREE.Vector2(0.000, -0.047),
+    new THREE.Vector2(0.036, -0.047),
+    new THREE.Vector2(0.040, -0.043),
+    new THREE.Vector2(0.040,  0.045),
+    new THREE.Vector2(0.038,  0.047),
+    new THREE.Vector2(0.034,  0.045),
+    new THREE.Vector2(0.034, -0.036),
+    new THREE.Vector2(0.000, -0.036),
+  ];
+  const lathe = new THREE.LatheGeometry(pts, 32);
+  lathe.rotateX(Math.PI / 2);
+  const mug = new THREE.Mesh(lathe, ceramicMat);
+  mug.castShadow = true;
+  mug.receiveShadow = true;
+  g.add(mug);
+
+  // Coffee liquid surface inside mug
+  const liq = new THREE.Mesh(new THREE.CircleGeometry(0.0345, 28), coffeeMat);
+  liq.position.set(0, 0, 0.028);
+  g.add(liq);
+
+  // Curved ceramic D-handle on the -X side
+  const hCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.038, 0,  0.024),
+    new THREE.Vector3(-0.062, 0,  0.020),
+    new THREE.Vector3(-0.064, 0, -0.004),
+    new THREE.Vector3(-0.058, 0, -0.024),
+    new THREE.Vector3(-0.038, 0, -0.026),
+  ]);
+  const handle = new THREE.Mesh(new THREE.TubeGeometry(hCurve, 20, 0.0052, 10, false), ceramicMat);
+  handle.castShadow = true;
+  g.add(handle);
+  return g;
+}
+
+const oakDeskTex = makeWoodTexture('#a37b52', '#5b3d22', false);
+oakDeskTex.repeat.set(2, 1);
+const oakFloorTex = makeWoodTexture('#8a6846', '#4a331d', true);
+oakFloorTex.repeat.set(6, 6);
+const fabricTex = makeFabricTexture();
+
+const objectsById = new Map();
+let screenMesh = null;
+let screenTex = null;
+let screenCanvas = null;
+let screenCtx = null;
+let dustInstanced = null;
+let cableLine = null;
+let cableAnchor = [0.25, 0.70, 0.746];
+const dustDummy = new THREE.Object3D();
+
+function makeGeometryFromTriangles(positionsMm, normals) {
+  const geom = new THREE.BufferGeometry();
+  const posM = new Float32Array(positionsMm.length);
+  for (let i = 0; i < positionsMm.length; i++) posM[i] = positionsMm[i] / 1000;
+  geom.setAttribute('position', new THREE.BufferAttribute(posM, 3));
+  if (normals && normals.length === positionsMm.length) {
+    geom.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(normals), 3));
+  } else {
+    geom.computeVertexNormals();
+  }
+  return geom;
+}
+
+function srgbColor(arr) {
+  const c = new THREE.Color();
+  if (arr && arr.length >= 3) c.setRGB(arr[0], arr[1], arr[2], THREE.SRGBColorSpace);
+  else c.setRGB(0.5, 0.5, 0.5, THREE.SRGBColorSpace);
+  return c;
+}
+
+function makeMaterialForBody(spec) {
+  const id = spec.id;
+  const col = srgbColor(spec.color);
+  if (id === 'floor') return new THREE.MeshStandardMaterial({ map: oakFloorTex, roughness: 0.62, metalness: 0.04 });
+  if (id === 'desk') return new THREE.MeshStandardMaterial({ map: oakDeskTex, roughness: 0.48, metalness: 0.05 });
+  if (id === 'mousepad') return new THREE.MeshStandardMaterial({ map: fabricTex, roughness: 0.88, metalness: 0.02 });
+  if (id === 'back-wall' || id === 'side-wall-r') return new THREE.MeshStandardMaterial({ color: col, roughness: 0.92, metalness: 0.0 });
+  if (id === 'mon-base' || id === 'mon-neck') return new THREE.MeshStandardMaterial({ color: col, roughness: 0.28, metalness: 0.78 });
+  if (id === 'kb-case' || id === 'pc-tower') return new THREE.MeshStandardMaterial({ color: col, roughness: 0.36, metalness: 0.55 });
+  if (id === 'mouse' || id === 'mouse-lmb' || id === 'mouse-rmb') return new THREE.MeshStandardMaterial({ color: col, roughness: 0.35, metalness: 0.12 });
+  if (id === 'coffee-mug') return new THREE.MeshStandardMaterial({ color: col, roughness: 0.18, metalness: 0.05 });
+  if (spec.material) {
+    return new THREE.MeshStandardMaterial({
+      color: col,
+      roughness: spec.material.roughness ?? 0.45,
+      metalness: spec.material.metallic ?? 0.25,
+    });
+  }
+  return new THREE.MeshStandardMaterial({ color: col, roughness: 0.50, metalness: 0.15 });
+}
+
+window.initScene = (payload) => {
+  // Clear previous scene items
+  for (const obj of objectsById.values()) scene.remove(obj);
+  objectsById.clear();
+  if (dustInstanced) { scene.remove(dustInstanced); dustInstanced = null; }
+  if (cableLine) { scene.remove(cableLine); cableLine = null; }
+
+  cableAnchor = payload.cableAnchor || [0.25, 0.70, 0.746];
+  const keyMeta = payload.keyMeta || {};
+
+  for (const item of payload.items) {
+    const group = new THREE.Group();
+    if (item.id === 'mouse') {
+      group.add(buildSculptedMouseVisual());
+      scene.add(group);
+      objectsById.set(item.id, group);
+      continue;
+    }
+    if (item.id === 'mouse-wheel' || item.id === 'mouse-lmb' || item.id === 'mouse-rmb') {
+      // Rendered seamlessly as flush contoured parts of the smooth ergonomic mouse body!
+      scene.add(group);
+      objectsById.set(item.id, group);
+      continue;
+    }
+    if (item.id === 'coffee-mug') {
+      group.add(buildCoffeeMugVisual());
+      scene.add(group);
+      objectsById.set(item.id, group);
+      continue;
+    }
+    for (const part of item.parts) {
+      let geom;
+      if (part.box) {
+        geom = new THREE.BoxGeometry(part.box[0] * 2, part.box[1] * 2, part.box[2] * 2);
+      } else if (part.cyl) {
+        geom = new THREE.CylinderGeometry(part.cyl[0], part.cyl[0], part.cyl[1] * 2, 24);
+        geom.rotateX(Math.PI / 2); // align Three cylinder Y-axis -> SimEngine Z-axis
+      } else {
+        geom = makeGeometryFromTriangles(part.positionsMm, part.normals);
+      }
+
+      let mat;
+      const km = keyMeta[item.id];
+      if (km) {
+        geom.computeBoundingBox();
+        const bb = geom.boundingBox;
+        const topW = Math.max(0.008, (bb.max.x - bb.min.x) * 0.78);
+        const topD = Math.max(0.008, (bb.max.y - bb.min.y) * 0.76);
+        const capTex = makeKeycapTexture(km.legend, part.color || item.color || [0.3, 0.32, 0.36], km.dustLevel || 0, topW / topD);
+        const sideMat = new THREE.MeshStandardMaterial({
+          color: srgbColor(part.color || item.color || [0.3, 0.32, 0.36]),
+          roughness: 0.52,
+          metalness: 0.06,
+        });
+        if (part.box) {
+          mat = [sideMat, sideMat, sideMat, sideMat, new THREE.MeshStandardMaterial({ map: capTex, roughness: 0.48, metalness: 0.05 }), sideMat];
+        } else {
+          // Tapered convex OEM keycap: solid PBT body + crisp aspect-correct top legend plane flush on the top dish
+          mat = sideMat;
+          const capPlane = new THREE.PlaneGeometry(topW, topD);
+          const capMesh = new THREE.Mesh(
+            capPlane,
+            new THREE.MeshStandardMaterial({ map: capTex, roughness: 0.48, metalness: 0.04 })
+          );
+          capMesh.position.set(0, 0, bb.max.z + 0.00018);
+          capMesh.receiveShadow = true;
+          group.add(capMesh);
+        }
+      } else {
+        mat = makeMaterialForBody({ id: item.id, color: part.color || item.color, material: part.material });
+      }
+
+      const mesh = new THREE.Mesh(geom, mat);
+      mesh.castShadow = !['floor', 'back-wall', 'side-wall-r', 'mousepad'].includes(item.id);
+      mesh.receiveShadow = true;
+      group.add(mesh);
+    }
+
+    // Attach crisp live OS monitor screen quad directly as child of `monitor` body (wobbles with monitor!)
+    if (item.id === 'monitor' && payload.monitorScreen) {
+      const ms = payload.monitorScreen;
+      screenCanvas = document.createElement('canvas');
+      screenCanvas.width = 1024;
+      screenCanvas.height = 640;
+      screenCtx = screenCanvas.getContext('2d');
+      screenTex = new THREE.CanvasTexture(screenCanvas);
+      screenTex.colorSpace = THREE.SRGBColorSpace;
+      screenTex.anisotropy = 8;
+      const scrGeom = new THREE.PlaneGeometry(ms.width, ms.height);
+      // PlaneGeometry lies in XY facing +Z; rotate +90 deg X so it lies in XZ facing -Y (toward the robot!)
+      scrGeom.rotateX(Math.PI / 2);
+      const scrMat = new THREE.MeshStandardMaterial({
+        map: screenTex,
+        emissiveMap: screenTex,
+        emissive: new THREE.Color(0xffffff),
+        emissiveIntensity: 0.55,
+        roughness: 0.16,
+        metalness: 0.08,
+      });
+      screenMesh = new THREE.Mesh(scrGeom, scrMat);
+      screenMesh.position.set(0, -(ms.depth / 2 + 0.0012), 0);
+      group.add(screenMesh);
+    }
+
+    scene.add(group);
+    objectsById.set(item.id, group);
+  }
+
+  // Instanced organic granular micro-dust particles + desk USB cable grommet ring
+  const grommet = new THREE.Mesh(
+    new THREE.RingGeometry(0.005, 0.015, 24),
+    new THREE.MeshStandardMaterial({ color: 0x1e2026, roughness: 0.55, metalness: 0.35 })
+  );
+  grommet.position.set(cableAnchor[0], cableAnchor[1], cableAnchor[2] + 0.0004);
+  scene.add(grommet);
+  objectsById.set('__grommet', grommet);
+
+  const maxDust = payload.maxDust || 160;
+  const dGeom = new THREE.IcosahedronGeometry(0.00085, 0);
+  const dMat = new THREE.MeshStandardMaterial({ color: 0x9b9486, roughness: 0.96, metalness: 0.0 });
+  dustInstanced = new THREE.InstancedMesh(dGeom, dMat, maxDust);
+  dustInstanced.count = 0;
+  scene.add(dustInstanced);
+
+  return { ok: true, count: objectsById.size };
+};
+
+window.updateScreenBase64 = (b64Png) => new Promise((resolve) => {
+  if (!screenCtx || !screenTex) return resolve(false);
+  const img = new Image();
+  img.onload = () => {
+    screenCtx.drawImage(img, 0, 0, screenCanvas.width, screenCanvas.height);
+    screenTex.needsUpdate = true;
+    resolve(true);
+  };
+  img.onerror = () => resolve(false);
+  img.src = 'data:image/png;base64,' + b64Png;
+});
+
+window.updateScreenRgbBase64 = (b64Rgb, w, h) => {
+  if (!screenCtx || !screenTex || !b64Rgb) return false;
+  const bin = atob(b64Rgb);
+  if (screenCanvas.width !== w || screenCanvas.height !== h) {
+    screenCanvas.width = w;
+    screenCanvas.height = h;
+  }
+  const imgData = screenCtx.createImageData(w, h);
+  const dst = imgData.data;
+  const n = w * h;
+  for (let i = 0, j = 0, k = 0; i < n; i++, j += 3, k += 4) {
+    dst[k] = bin.charCodeAt(j);
+    dst[k + 1] = bin.charCodeAt(j + 1);
+    dst[k + 2] = bin.charCodeAt(j + 2);
+    dst[k + 3] = 255;
+  }
+  screenCtx.putImageData(imgData, 0, 0);
+  screenTex.needsUpdate = true;
+  return true;
+};
+
+window.renderFrame = ({ poses, dust, cameraSpec, width, height, hideIds = [] }) => {
+  if (renderer.domElement.width !== width || renderer.domElement.height !== height) {
+    renderer.setSize(width, height);
+    camera.aspect = width / height;
+  }
+  const hidden = new Set(hideIds);
+  for (const [id, obj] of objectsById) {
+    obj.visible = !hidden.has(id);
+    const pose = poses[id];
+    if (pose) {
+      obj.position.set(pose.p[0], pose.p[1], pose.p[2]);
+      obj.quaternion.set(pose.q[0], pose.q[1], pose.q[2], pose.q[3]);
+    }
+  }
+
+  // Update curved braided USB mouse cable
+  const mp = poses.mouse;
+  if (mp) {
+    const q = new THREE.Quaternion(mp.q[0], mp.q[1], mp.q[2], mp.q[3]);
+    const nose = new THREE.Vector3(0, 0.056, -0.008).applyQuaternion(q).add(new THREE.Vector3(mp.p[0], mp.p[1], mp.p[2]));
+    const end = new THREE.Vector3(...cableAnchor);
+    const mid = new THREE.Vector3((nose.x + end.x) * 0.5 + 0.03, (nose.y + end.y) * 0.5 + 0.02, Math.min(nose.z, end.z) + 0.005);
+    const curve = new THREE.QuadraticBezierCurve3(nose, mid, end);
+    const tubeGeom = new THREE.TubeGeometry(curve, 20, 0.0020, 6, false);
+    if (!cableLine) {
+      cableLine = new THREE.Mesh(tubeGeom, new THREE.MeshStandardMaterial({ color: 0x1a1c20, roughness: 0.78, metalness: 0.05 }));
+      cableLine.castShadow = true;
+      scene.add(cableLine);
+    } else {
+      cableLine.geometry.dispose();
+      cableLine.geometry = tubeGeom;
+    }
+  }
+
+  // Update granular dust particles
+  if (dustInstanced && dust && dust.length) {
+    const n = Math.min(dustInstanced.instanceMatrix.count, Math.floor(dust.length / 3));
+    dustInstanced.count = n;
+    for (let i = 0; i < n; i++) {
+      dustDummy.position.set(dust[i * 3], dust[i * 3 + 1], dust[i * 3 + 2]);
+      const sc = 0.7 + ((i * 37) % 10) * 0.07;
+      dustDummy.scale.set(sc, sc, sc * 0.55);
+      dustDummy.updateMatrix();
+      dustInstanced.setMatrixAt(i, dustDummy.matrix);
+    }
+    dustInstanced.instanceMatrix.needsUpdate = true;
+  }
+
+  // Update camera
+  camera.fov = cameraSpec.fov_deg || 48;
+  camera.position.set(cameraSpec.at[0], cameraSpec.at[1], cameraSpec.at[2]);
+  camera.up.set(cameraSpec.up[0], cameraSpec.up[1], cameraSpec.up[2]);
+  camera.lookAt(cameraSpec.look_at[0], cameraSpec.look_at[1], cameraSpec.look_at[2]);
+  camera.updateProjectionMatrix();
+
+  renderer.render(scene, camera);
+  return renderer.domElement.toDataURL('image/jpeg', 0.94).split(',')[1];
+};
+
+window.ready = true;
+</script>
+</body>
+</html>

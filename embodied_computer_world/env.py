@@ -28,7 +28,7 @@ from .catalog import RobotCatalog, RobotSpec
 from .computer_backend import BuiltInDesktopBackend, ComputerBackend, PeripheralEvent
 from .real_os_backend import DockerLinuxDesktopBackend, is_docker_linux_desktop_available
 from .robot_meshes import compile_real_robot_meshes
-from .sim_client import CommandAGISimClient, decode_depth_b64, decode_rgb_b64
+from .sim_client import CommandAGISimClient, decode_depth_b64, decode_render_payload, decode_rgb_b64
 from .tasks import ComputerTask, TypeTextTask
 
 _KEY_TO_KEYSYM: dict[str, str] = {
@@ -91,6 +91,8 @@ class EmbodiedComputerEnv(gym.Env):
         realism: RealismConfig | None = None,
         use_real_meshes: bool = True,
         allow_mesh_download: bool = False,
+        renderer: str = "software",
+        use_real_g1: bool = True,
         render_mode: str | None = "rgb_array",
     ) -> None:
         super().__init__()
@@ -99,10 +101,13 @@ class EmbodiedComputerEnv(gym.Env):
         self.task: ComputerTask = task if task is not None else TypeTextTask("hello")
         if computer == "linux" or (computer == "auto" and is_docker_linux_desktop_available()):
             self.computer: ComputerBackend = DockerLinuxDesktopBackend()
+            self._owns_computer = True
         elif isinstance(computer, ComputerBackend):
             self.computer = computer
+            self._owns_computer = False
         else:
             self.computer = BuiltInDesktopBackend()
+            self._owns_computer = True
         self.action_mode = action_mode
         self.camera = camera
         self.render_width = int(render_width)
@@ -115,6 +120,8 @@ class EmbodiedComputerEnv(gym.Env):
         self.max_steps = int(max_steps)
         self.seed_val = int(seed)
         self.realism = realism if realism is not None else RealismConfig()
+        self.renderer = str(renderer)
+        self.use_real_g1 = bool(use_real_g1)
         self.render_mode = render_mode
 
         # Start offline CommandAGI SimEngine subprocess
@@ -170,6 +177,8 @@ class EmbodiedComputerEnv(gym.Env):
                 "render_height": self.render_height,
                 "camera_name": self.camera,
                 "with_depth": True,
+                "renderer": self.renderer,
+                "use_real_g1": self.use_real_g1,
             }
         )
 
@@ -177,6 +186,8 @@ class EmbodiedComputerEnv(gym.Env):
         self.joint_names: list[str] = list(init_res["joint_names"])
         self.joint_limits: np.ndarray = np.asarray(init_res["joint_limits"], dtype=np.float32)
         self.robot_type: str = str(init_res.get("robot_type", self.robot_spec.category))
+        self.real_body_robot: bool = bool(init_res.get("real_body_robot", False))
+        self.grounding_ok: bool = bool(init_res.get("grounding_ok", True))
 
         # Action space: normalized joint deltas/positions OR 3D target deltas for IK
         if action_mode == "ee_ik_delta":
@@ -245,7 +256,7 @@ class EmbodiedComputerEnv(gym.Env):
         render_map = res.get("renders", {})
         cam_data = render_map.get(self.camera)
         if cam_data:
-            rgb = decode_rgb_b64(cam_data["rgb_b64"], cam_data["width"], cam_data["height"])
+            rgb = decode_render_payload(cam_data)
         else:
             rgb = np.zeros((self.render_height, self.render_width, 3), dtype=np.uint8)
         depth = decode_depth_b64(res.get("depth_b64"), self.render_width, self.render_height)
@@ -410,6 +421,8 @@ class EmbodiedComputerEnv(gym.Env):
             "robot": self.robot_spec.slug,
             "robot_name": self.robot_spec.name,
             "robot_category": self.robot_spec.category,
+            "real_body_robot": bool(res.get("real_body_robot", self.real_body_robot)),
+            "grounding_ok": bool(res.get("grounding_ok", self.grounding_ok)),
             "step": self._step_count,
             "sim_time": float(res.get("sim_time", 0.0)),
             "ee_pos": list(res.get("ee_pos", [0.0, 0.0, 0.0])),
@@ -452,4 +465,5 @@ class EmbodiedComputerEnv(gym.Env):
 
     def close(self) -> None:
         self._sim.close()
-        self.computer.close()
+        if getattr(self, "_owns_computer", True):
+            self.computer.close()

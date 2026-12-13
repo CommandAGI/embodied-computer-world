@@ -1,1 +1,1 @@
-{"name":"embodied-computer-world-sim-host","private":true,"type":"module","dependencies":{"@dimforge/rapier3d-compat":"^0.19.3"}}
+{"name":"embodied-computer-world-sim-host","private":true,"type":"module","dependencies":{"@dimforge/rapier3d-compat":"^0.19.3"},"devDependencies":{"three":"^0.187.0"}}

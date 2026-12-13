@@ -1,0 +1,250 @@
+/**
+ * Crisp Anti-Aliased PBR WebGL Renderer (Three.js + Headless Chrome CDP, 100% offline!).
+ *
+ * Uses CommandAGI's own headless Chrome pattern (`scripts/media/scene-frames.mjs`) + local Three.js
+ * (`node_modules/three`) to render ZERO-PIXELATION, shadow-mapped, PBR-shaded HD frames of the EXACT
+ * `SimEngine` rigid-body & real `model.glb` (`nodeLooks`) transforms + live Debian Linux X11 desktop!
+ */
+
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { shapeMesh, robotLook } from '../core/packages/domain/world/sim-mesh.js';
+import { forward, quatOf } from '../core/packages/domain/world/sim-robots.js';
+import { bodyPose } from '../core/packages/domain/world/sim.js';
+import { OFFICE_MONITOR, OFFICE_MOUSE } from '../core/packages/domain/world/office-workstation.js';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = path.resolve(HERE, '..');
+
+export function findChromeBinary() {
+  const candidates = [
+    process.env.CHROME_PATH,
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/usr/bin/google-chrome',
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser',
+  ].filter(Boolean);
+  for (const p of candidates) {
+    if (fs.existsSync(p)) return p;
+  }
+  return null;
+}
+
+export class WebGLStudioRenderer {
+  constructor() {
+    this.server = null;
+    this.chrome = null;
+    this.ws = null;
+    this.profile = null;
+    this.msgId = 0;
+    this.pending = new Map();
+    this.port = 0;
+  }
+
+  async start() {
+    const chromePath = findChromeBinary();
+    if (!chromePath) throw Error('Chrome not found for WebGLStudioRenderer');
+
+    // Local static file server serving sim_host/ and node_modules/three/ (100% offline!)
+    this.server = http.createServer((req, res) => {
+      const cleanUrl = (req.url || '/').split('?')[0];
+      const rel = cleanUrl === '/' ? 'sim_host/webgl_studio.html' : cleanUrl.replace(/^\/+/, '');
+      const filePath = path.resolve(REPO_ROOT, rel);
+      if (!filePath.startsWith(REPO_ROOT) || !fs.existsSync(filePath)) {
+        res.writeHead(404);
+        res.end('not found');
+        return;
+      }
+      const ext = path.extname(filePath);
+      const mime = ext === '.html' ? 'text/html' : ext === '.js' || ext === '.mjs' ? 'application/javascript' : 'application/octet-stream';
+      res.writeHead(200, { 'Content-Type': mime });
+      fs.createReadStream(filePath).pipe(res);
+    });
+    await new Promise(resolve => this.server.listen(0, '127.0.0.1', resolve));
+    this.port = this.server.address().port;
+
+    this.profile = fs.mkdtempSync(path.join(os.tmpdir(), 'ecw-webgl-'));
+    this.chrome = spawn(
+      chromePath,
+      [
+        '--headless=new',
+        '--no-sandbox',
+        '--disable-gpu-sandbox',
+        '--hide-scrollbars',
+        '--remote-debugging-port=0',
+        `--user-data-dir=${this.profile}`,
+        '--use-gl=angle',
+        '--enable-unsafe-swiftshader',
+        '--window-size=1280,720',
+        'about:blank',
+      ],
+      { stdio: 'ignore' }
+    );
+
+    let devPort = null;
+    for (let i = 0; i < 150 && !devPort; i++) {
+      const f = path.join(this.profile, 'DevToolsActivePort');
+      if (fs.existsSync(f)) devPort = fs.readFileSync(f, 'utf8').split('\n')[0].trim();
+      else await new Promise(r => setTimeout(r, 100));
+    }
+    if (!devPort) throw Error('Headless Chrome did not open DevTools port');
+
+    const targets = await (await fetch(`http://127.0.0.1:${devPort}/json`)).json();
+    const target = targets.find(t => t.type === 'page') || targets[0];
+    this.ws = new WebSocket(target.webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => {
+      this.ws.onopen = resolve;
+      this.ws.onerror = reject;
+    });
+    this.ws.onmessage = ev => {
+      const d = JSON.parse(ev.data);
+      if (d.id && this.pending.has(d.id)) {
+        this.pending.get(d.id)(d);
+        this.pending.delete(d.id);
+      }
+    };
+
+    await this._cdp('Page.navigate', { url: `http://127.0.0.1:${this.port}/sim_host/webgl_studio.html` });
+    for (let i = 0; i < 100; i++) {
+      const ready = await this._eval('Boolean(window.ready)');
+      if (ready) return;
+      await new Promise(r => setTimeout(r, 80));
+    }
+    throw Error('webgl_studio.html failed to initialize Three.js');
+  }
+
+  _cdp(method, params = {}) {
+    return new Promise(resolve => {
+      const id = ++this.msgId;
+      this.pending.set(id, resolve);
+      this.ws.send(JSON.stringify({ id, method, params }));
+    });
+  }
+
+  async _eval(expression) {
+    const r = await this._cdp('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+    if (r.result?.exceptionDetails) {
+      throw Error(`WebGL eval error: ${r.result.exceptionDetails.exception?.description || r.result.exceptionDetails.text}`);
+    }
+    return r.result?.result?.value;
+  }
+
+  /**
+   * Upload all scene bodies (using real per-link GLB `bodyLooks` from CommandAGI `nodeLooks` whenever present!)
+   * PLUS any native CommandAGI `scene.robots` GLB chains (`robotLooks` from `robotLook`) into Three.js PBR WebGL.
+   */
+  async loadScene({ scene, bodyLooks = null, robotLooks = null, keys = [], skipBodyIds = null }) {
+    const keyMeta = {};
+    for (const k of keys) keyMeta[k.bodyId] = { legend: k.legend, dustLevel: k.dustLevel };
+
+    const items = [];
+    for (const b of scene.bodies ?? []) {
+      if (skipBodyIds && skipBodyIds.has(b.id)) continue;
+      const pieces = bodyLooks?.get?.(b.id);
+      if (pieces?.length) {
+        items.push({
+          id: b.id,
+          color: b.color,
+          parts: pieces.map(p => ({
+            positionsMm: Array.from(p.local.positions, v => Math.round(v * 10000) / 10), // m -> mm rounded to 0.1 mm
+            normals: p.local.normals ? Array.from(p.local.normals, v => Math.round(v * 1000) / 1000) : null,
+            color: p.color || b.color,
+            material: p.material || null,
+          })),
+        });
+      } else if (b.shape.type === 'box') {
+        items.push({ id: b.id, color: b.color, parts: [{ box: [b.shape.hx, b.shape.hy, b.shape.hz], color: b.color }] });
+      } else if (b.shape.type === 'cylinder') {
+        items.push({ id: b.id, color: b.color, parts: [{ cyl: [b.shape.r, b.shape.half], color: b.color }] });
+      } else {
+        const sm = shapeMesh(b.shape);
+        items.push({
+          id: b.id,
+          color: b.color,
+          parts: [{
+            positionsMm: Array.from(sm.positions, v => Math.round(v * 10000) / 10),
+            normals: sm.normals ? Array.from(sm.normals, v => Math.round(v * 1000) / 1000) : null,
+            color: b.color,
+          }],
+        });
+      }
+    }
+
+    // Native CommandAGI `scene.robots` GLB pieces (`robotLook(model, glbMeshes, { forward })`)
+    this._robotLooks = robotLooks || null;
+    if (robotLooks) {
+      for (const [robotId, pieces] of robotLooks.entries()) {
+        pieces.forEach((p, idx) => {
+          items.push({
+            id: `robot:${robotId}:${idx}`,
+            color: p.color || [0.65, 0.68, 0.72],
+            parts: [{
+              positionsMm: Array.from(p.local.positions, v => Math.round(v * 10000) / 10),
+              normals: p.local.normals ? Array.from(p.local.normals, v => Math.round(v * 1000) / 1000) : null,
+              color: p.color || [0.65, 0.68, 0.72],
+              material: p.material || null,
+            }],
+          });
+        });
+      }
+    }
+
+    const payload = {
+      items,
+      keyMeta,
+      cableAnchor: OFFICE_MOUSE.cableAnchor,
+      maxDust: 200,
+      monitorScreen: { width: OFFICE_MONITOR.screenWidth, height: OFFICE_MONITOR.screenHeight, depth: OFFICE_MONITOR.depth },
+    };
+    return this._eval(`window.initScene(${JSON.stringify(payload)})`);
+  }
+
+  async updateScreenPngBase64(b64Png) {
+    return this._eval(`window.updateScreenBase64(${JSON.stringify(b64Png)})`);
+  }
+
+  async updateScreenRgbBase64(b64Rgb, width, height) {
+    return this._eval(`window.updateScreenRgbBase64(${JSON.stringify(b64Rgb)}, ${width | 0}, ${height | 0})`);
+  }
+
+  async render({ engine, frame, cameraSpec, width = 960, height = 540, hideIds = [] }) {
+    const poses = {};
+    for (const b of engine.scene.bodies ?? []) {
+      const p = bodyPose(engine.layout, frame, b.id);
+      if (p) poses[b.id] = { p: p.p, q: p.q };
+    }
+    if (this._robotLooks && engine.robots?.length) {
+      for (const r of engine.robots) {
+        const pieces = this._robotLooks.get(r.id);
+        if (!pieces) continue;
+        const lr = engine.layout.robots?.find(x => x.id === r.id);
+        if (!lr) continue;
+        const q = new Float64Array(r.model.joints.length);
+        const order = r.order || r.model.joints.map((_, i) => i);
+        order.forEach((ji, k) => { q[ji] = frame[lr.at + 3 * k]; });
+        const fk = forward(r.model, q, r.place);
+        pieces.forEach((p, idx) => {
+          const f = p.joint < 0 ? r.place : fk.frames[p.joint];
+          poses[`robot:${r.id}:${idx}`] = { p: f.p, q: quatOf(f.R) };
+        });
+      }
+    }
+    const pset = engine.particles?.[0]?.set;
+    const dust = pset && pset.count ? Array.from(pset.x.slice(0, pset.count * 3), v => Math.round(v * 10000) / 10000) : [];
+    const jpegB64 = await this._eval(
+      `window.renderFrame(${JSON.stringify({ poses, dust, cameraSpec, width, height, hideIds })})`
+    );
+    return Buffer.from(jpegB64, 'base64');
+  }
+
+  async close() {
+    try { this.ws?.close(); } catch {}
+    try { this.chrome?.kill('SIGKILL'); } catch {}
+    try { this.server?.close(); } catch {}
+    try { if (this.profile) fs.rmSync(this.profile, { recursive: true, force: true }); } catch {}
+  }
+}

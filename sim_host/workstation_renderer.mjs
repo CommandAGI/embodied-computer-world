@@ -16,6 +16,7 @@
 
 import { sceneMeshes, renderScene, cameraOf } from '../core/packages/domain/world/scene-render.js';
 import { bodyPose } from '../core/packages/domain/world/sim.js';
+import { eyePose } from '../core/packages/domain/world/g1-camera.js';
 import { MONITOR, MOUSE, mulberry32 } from './keyboard_layout.mjs';
 
 const rotq = ([x, y, z, w], [vx, vy, vz]) => {
@@ -44,15 +45,15 @@ export function bindRealMeshBundle({ meshBundle, robot, engine, restFrame }) {
   const isHumanoid = robot.robotType === 'humanoid' || robot.robotType === 'mobile_manipulator' || robot.robotType === 'dual_arm';
   const isQuadruped = robot.robotType === 'quadruped';
 
-  // Anchor offset placing the canonical MJCF robot (centered at x=0,y=0, bottom at z=0) cleanly at the desk!
+  // Anchor offset placing the canonical MJCF robot (centered at x=0,y=0, bottom at z=0) cleanly grounded!
   let baseOffsetMm;
   if (isHumanoid) {
     baseOffsetMm = [0, -105, 0];
   } else if (isQuadruped) {
-    baseOffsetMm = [0, -180, 0];
+    baseOffsetMm = [0, -140, 0];
   } else {
-    // Desk-mounted serial arms & dexterous hands rest cleanly on the front-right edge of the desk
-    baseOffsetMm = [180, 40, 740];
+    // Desk-side steel pedestal top at (0.20, 0.06, 0.74) — 100% floor-grounded!
+    baseOffsetMm = [200, 60, 740];
   }
 
   // Compute each slot's CAD bounding-box center vs SimEngine body's rest pose so articulated arm/hand meshes
@@ -423,8 +424,61 @@ export function synthesizeD435iDepth(depthMm, { seed = 7, minM = 0.15, maxM = 3.
   return out;
 }
 
-export function resolveCamera({ cameraName, engine, frame, robot }) {
+export function boundCadToBodyLooks(boundCad) {
+  if (!boundCad || !boundCad.boundSlots) return null;
+  const out = new Map();
+  for (const slot of boundCad.boundSlots) {
+    out.set(
+      slot.slotId,
+      slot.localParts.map(part => {
+        const src = part.localPts;
+        const positions = new Float32Array(src.length);
+        const normals = new Float32Array(src.length);
+        for (let i = 0; i < src.length; i++) positions[i] = src[i] / 1000;
+        for (let i = 0; i + 8 < positions.length; i += 9) {
+          const ax = positions[i + 3] - positions[i], ay = positions[i + 4] - positions[i + 1], az = positions[i + 5] - positions[i + 2];
+          const bx = positions[i + 6] - positions[i], by = positions[i + 7] - positions[i + 1], bz = positions[i + 8] - positions[i + 2];
+          let nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
+          const len = Math.hypot(nx, ny, nz) || 1;
+          nx /= len; ny /= len; nz /= len;
+          normals[i] = normals[i + 3] = normals[i + 6] = nx;
+          normals[i + 1] = normals[i + 4] = normals[i + 7] = ny;
+          normals[i + 2] = normals[i + 5] = normals[i + 8] = nz;
+        }
+        return { local: { positions, normals }, color: part.color, material: { roughness: 0.42, metallic: 0.25 } };
+      })
+    );
+  }
+  return out;
+}
+
+export function resolveCamera({ cameraName, engine, frame, robot, realG1 = null }) {
   if (cameraName === 'head_cam') {
+    if (realG1) {
+      const ep = eyePose({
+        scene: engine.scene,
+        layout: engine.layout,
+        frame,
+        person: realG1.person,
+        channel: 'head-color',
+      });
+      return {
+        camera: {
+          at: scale3(ep.at, 1000),
+          look_at: scale3(add3(ep.at, ep.forward), 1000),
+          up: ep.up,
+          fov_deg: 56,
+        },
+        cameraM: {
+          at: ep.at,
+          look_at: add3(ep.at, ep.forward),
+          up: ep.up,
+          fov_deg: 56,
+        },
+        excludeBodyId: ep.body,
+        isEgocentric: true,
+      };
+    }
     const mount = robot.cameraMount;
     const pose = bodyPose(engine.layout, frame, mount.bodyId);
     if (pose) {
@@ -434,17 +488,26 @@ export function resolveCamera({ cameraName, engine, frame, robot }) {
       const up = rotq(pose.q, mount.localUp);
       return {
         camera: { at: scale3(atM, 1000), look_at: scale3(add3(atM, fwd), 1000), up, fov_deg: mount.fovDeg ?? 66 },
+        cameraM: { at: atM, look_at: add3(atM, fwd), up, fov_deg: mount.fovDeg ?? 66 },
         excludeBodyId: mount.bodyId,
         isEgocentric: true,
       };
     }
   }
   if (cameraName === 'peripherals_cam') {
-    return { camera: { at: [70, 50, 1070], look_at: [60, 290, 760], up: [0, 0, 1], fov_deg: 52 }, excludeBodyId: null, isEgocentric: false };
+    const atM = [0.46, 0.14, 1.06], lookM = [0.06, 0.42, 0.77];
+    return {
+      camera: { at: scale3(atM, 1000), look_at: scale3(lookM, 1000), up: [0, 0, 1], fov_deg: 40 },
+      cameraM: { at: atM, look_at: lookM, up: [0, 0, 1], fov_deg: 40 },
+      excludeBodyId: null,
+      isEgocentric: false,
+    };
   }
-  // Default: desk_overview — cinematic 3/4 studio view showing the full REAL CAD robot at the desk!
+  // Default: desk_overview — cinematic 3/4 studio view showing the full grounded robot & office workstation!
+  const atM = [-0.95, -0.58, 1.38], lookM = [0.04, 0.42, 0.78];
   return {
-    camera: { at: [-680, -520, 1340], look_at: [10, 190, 860], up: [0, 0, 1], fov_deg: 52 },
+    camera: { at: scale3(atM, 1000), look_at: scale3(lookM, 1000), up: [0, 0, 1], fov_deg: 44 },
+    cameraM: { at: atM, look_at: lookM, up: [0, 0, 1], fov_deg: 44 },
     excludeBodyId: null,
     isEgocentric: false,
   };
@@ -457,6 +520,9 @@ export function renderWorkstationView({
   keys,
   cache,
   boundCad = null,
+  bodyLooks = null,
+  robotLooks = null,
+  realG1 = null,
   cameraName = 'head_cam',
   width = 320,
   height = 240,
@@ -470,26 +536,34 @@ export function renderWorkstationView({
   glareStrength = 0.16,
   smudgeStrength = 0.08,
 }) {
-  const { camera, excludeBodyId, isEgocentric } = resolveCamera({ cameraName, engine, frame, robot });
-  let meshes = sceneMeshes({ scene: engine.scene, layout: engine.layout, frame, cache });
+  const { camera, excludeBodyId, isEgocentric } = resolveCamera({ cameraName, engine, frame, robot, realG1 });
+  const looks = {};
+  if (robotLooks && engine.scene?.robots?.length) {
+    for (const r of engine.scene.robots) {
+      const lk = robotLooks.get(r.id);
+      if (lk) looks[r.device] = lk;
+    }
+  }
+  let meshes = sceneMeshes({ scene: engine.scene, layout: engine.layout, frame, devices: engine.devices, looks, cache, bodyLooks });
 
-  if (boundCad) {
-    // Replace primitive proxy boxes/capsules with REAL manufacturer CAD triangle meshes!
-    // Also hide invisible virtual camera mount blocks (q-cam, arm-cam-mast) so studio view stays realistic!
-    meshes = meshes.filter(m => !boundCad.hiddenProxyIds.has(m.id) && m.id !== 'sim:q-cam' && m.id !== 'sim:arm-cam-mast');
+  if (bodyLooks && realG1) {
+    meshes = meshes.filter(m => (!excludeBodyId || m.id !== `sim:${excludeBodyId}`));
+  } else if (boundCad) {
+    meshes = meshes.filter(m => !boundCad.hiddenProxyIds.has(m.id));
     const cadMeshes = placeBoundCadMeshes(boundCad, engine, frame, isEgocentric ? excludeBodyId : null);
-    // In egocentric head_cam, also hide head visor meshes so the D435i lens looks cleanly out!
     meshes.push(...(isEgocentric ? cadMeshes.filter(m => !m.id.includes('head_link') && !m.id.includes(':g1-head:')) : cadMeshes));
   } else {
-    meshes = meshes.filter(m => m.id !== 'sim:q-cam' && m.id !== 'sim:arm-cam-mast' && (!excludeBodyId || m.id !== `sim:${excludeBodyId}`));
+    meshes = meshes.filter(m => (!excludeBodyId || m.id !== `sim:${excludeBodyId}`));
   }
 
   const rendered = renderScene(meshes, camera, {
     width,
     height,
     background: [0.11, 0.12, 0.14],
-    light: [0.35, -0.55, 0.85],
+    light: [-0.45, -0.35, 0.85],
+    fillLight: [0.55, -0.4, 0.55],
     ambient: 0.34,
+    smooth: true,
     clip: true,
   });
 

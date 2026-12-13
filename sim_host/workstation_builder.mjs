@@ -12,7 +12,10 @@
  *      mounted on a real 6-DoF articulated forearm (NEVER a Cartesian gantry!)
  */
 
-import { DESK, KEYBOARD, MOUSEPAD, MOUSE, MONITOR, buildAnsi61Keys } from './keyboard_layout.mjs';
+import {
+  DESK, KEYBOARD, MOUSEPAD, MOUSE, MONITOR,
+  buildGroundedOfficeWorkstation, auditWorkstationGrounding,
+} from './keyboard_layout.mjs';
 
 const safeId = (s, maxLen = 44) => {
   const clean = String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'x';
@@ -169,9 +172,12 @@ function buildHumanoidOrDualArm(spec, { baseStyle = 'biped', standX = 0.0, stand
       { id: 'g1-pelvis', type: 'fixed', shape: { type: 'box', hx: 0.14, hy: 0.08, hz: 0.055 }, at: [px, py, pz], color: DARK },
     );
   } else {
-    // Tabletop pedestal base (DeskAssistant-002, Reachy-2, FR3 Duo, ALOHA)
+    // Floor-grounded steel pedestal column supporting tabletop dual-arm robots (DeskAssistant-002, Reachy-2, FR3 Duo, ALOHA)
+    const pedH = DESK.topZ;
     bodies.push(
-      { id: 'ped-base', type: 'fixed', shape: { type: 'cylinder', r: 0.11, half: 0.03 }, at: [px, py + 0.05, DESK.topZ + 0.03], color: DARK },
+      { id: 'ped-foot', type: 'fixed', shape: { type: 'cylinder', r: 0.22, half: 0.014 }, at: [px, py + 0.05, 0.014], color: [0.14, 0.15, 0.17] },
+      { id: 'ped-col', type: 'fixed', shape: { type: 'cylinder', r: 0.065, half: (pedH - 0.028) / 2 }, at: [px, py + 0.05, 0.028 + (pedH - 0.028) / 2], color: [0.18, 0.19, 0.22] },
+      { id: 'ped-base', type: 'fixed', shape: { type: 'cylinder', r: 0.11, half: 0.03 }, at: [px, py + 0.05, pedH + 0.03], color: DARK },
       { id: 'g1-pelvis', type: 'fixed', shape: { type: 'box', hx: 0.12, hy: 0.07, hz: 0.045 }, at: [px, py + 0.03, pz], color: ALU },
     );
   }
@@ -312,13 +318,13 @@ function buildQuadrupedWithArm(spec) {
   const actuatedJoints = [];
   const addMultiJoint = makeMultiJointAdder(constraints, actuatedJoints);
 
-  const bx = 0.0, by = -0.18, bz = 0.62;
-  // 4 standing quadruped legs + torso + stereo front head camera
+  const bx = 0.0, by = -0.14, bz = 0.62;
+  // 4 standing quadruped legs grounded flush at z = 0 + torso + stereo front head + connected dorsal camera mast!
   for (const [tag, lx, ly] of [['fl', -0.14, 0.22], ['fr', 0.14, 0.22], ['bl', -0.14, -0.22], ['br', 0.14, -0.22]]) {
     bodies.push(
       { id: `q-${tag}-foot`, type: 'fixed', shape: { type: 'sphere', r: 0.028 }, at: [bx + lx, by + ly, 0.028], color: pal.dark },
-      { id: `q-${tag}-shin`, type: 'fixed', shape: { type: 'capsule', r: 0.024, half: 0.14 }, at: [bx + lx, by + ly - 0.02, 0.19], color: pal.dark },
-      { id: `q-${tag}-thigh`, type: 'fixed', shape: { type: 'capsule', r: 0.030, half: 0.14 }, at: [bx + lx, by + ly + 0.01, 0.46], color: pal.primary },
+      { id: `q-${tag}-shin`, type: 'fixed', shape: { type: 'capsule', r: 0.024, half: 0.14 }, at: [bx + lx, by + ly - 0.01, 0.19], color: pal.dark },
+      { id: `q-${tag}-thigh`, type: 'fixed', shape: { type: 'capsule', r: 0.030, half: 0.14 }, at: [bx + lx, by + ly + 0.005, 0.46], color: pal.primary },
     );
   }
   bodies.push(
@@ -327,15 +333,15 @@ function buildQuadrupedWithArm(spec) {
   );
 
   // Dorsal Spot-style articulated 6-DoF arm reaching from top-front of body up & over the desk!
-  const mountX = bx, mountY = by + 0.18, mountZ = bz + 0.085; // (0.0, 0.0, 0.705)
+  const mountX = bx, mountY = by + 0.18, mountZ = bz + 0.085;
   const L1 = 0.28, L2 = 0.26, L3 = 0.09;
   bodies.push(
     { id: 'q-arm-1', type: 'dynamic', shape: { type: 'capsule', r: 0.028, half: L1 / 2 - 0.02 }, at: [mountX, mountY, mountZ + L1 / 2], mass: 1.1, linear_damping: 1.0, angular_damping: 1.2, color: pal.dark },
     { id: 'q-arm-2', type: 'dynamic', shape: { type: 'box', hx: 0.024, hy: L2 / 2, hz: 0.024 }, at: [mountX, mountY + L2 / 2, mountZ + L1], mass: 0.85, linear_damping: 1.0, angular_damping: 1.2, color: pal.primary },
     { id: 'q-palm', type: 'dynamic', shape: { type: 'box', hx: 0.024, hy: 0.036, hz: 0.014 }, at: [mountX, mountY + L2 + L3 / 2, mountZ + L1], mass: 0.26, friction: 0.85, linear_damping: 1.2, angular_damping: 1.4, color: pal.dark },
     { id: 'q-tip', type: 'dynamic', shape: { type: 'capsule', r: 0.0056, half: 0.028 }, at: [mountX, mountY + L2 + L3 + 0.006, mountZ + L1 - 0.034], mass: 0.055, friction: 0.95, linear_damping: 1.2, angular_damping: 1.5, color: pal.accent },
-    // Dorsal stereo camera mast looking over the arm at monitor + keyboard
-    { id: 'q-cam', type: 'fixed', shape: { type: 'box', hx: 0.05, hy: 0.035, hz: 0.03 }, at: [0.0, -0.05, 1.14], color: pal.dark },
+    // Sleek low-profile stereo bar mounted directly on Spot's front brow (ZERO floating camera, ZERO giant pole!)
+    { id: 'q-cam', type: 'fixed', shape: { type: 'box', hx: 0.045, hy: 0.022, hz: 0.018 }, at: [bx, by + 0.29, bz + 0.082], color: pal.dark },
   );
 
   addMultiJoint({
@@ -389,17 +395,22 @@ function buildArticulatedArmOrHand(spec, { isDexterousHand = false } = {}) {
   const actuatedJoints = [];
   const addMultiJoint = makeMultiJointAdder(constraints, actuatedJoints);
 
-  const bx = 0.18, by = 0.04, bz = DESK.topZ;
+  const bx = 0.22, by = 0.06, bz = DESK.topZ;
   const L1 = 0.24, L2 = 0.24, L3 = 0.085;
 
   bodies.push(
+    // Heavy steel floor-bolted robot pedestal stand reaching flush to z = 0 (ZERO floating arm base!)
+    { id: 'arm-ped-foot', type: 'fixed', shape: { type: 'cylinder', r: 0.16, half: 0.012 }, at: [bx, by, 0.012], color: [0.14, 0.15, 0.17] },
+    { id: 'arm-ped-col', type: 'fixed', shape: { type: 'cylinder', r: 0.052, half: (bz - 0.024) / 2 }, at: [bx, by, 0.024 + (bz - 0.024) / 2], color: [0.20, 0.22, 0.25] },
+    { id: 'arm-ped-plate', type: 'fixed', shape: { type: 'cylinder', r: 0.095, half: 0.008 }, at: [bx, by, bz - 0.008], color: [0.16, 0.17, 0.20] },
     { id: 'arm-base', type: 'fixed', shape: { type: 'cylinder', r: 0.058, half: 0.038 }, at: [bx, by, bz + 0.038], color: pal.dark },
     { id: 'arm-link1', type: 'dynamic', shape: { type: 'capsule', r: 0.031, half: L1 / 2 - 0.02 }, at: [bx, by, bz + 0.076 + L1 / 2], mass: 1.25, linear_damping: 1.0, angular_damping: 1.2, color: pal.primary },
     { id: 'arm-link2', type: 'dynamic', shape: { type: 'box', hx: 0.025, hy: L2 / 2, hz: 0.023 }, at: [bx, by + L2 / 2, bz + 0.076 + L1], mass: 0.85, linear_damping: 1.0, angular_damping: 1.2, color: pal.primary },
     { id: 'arm-hand', type: 'dynamic', shape: { type: 'box', hx: isDexterousHand ? 0.032 : 0.024, hy: 0.034, hz: 0.010 }, at: [bx, by + L2 + L3 / 2, bz + 0.076 + L1 + 0.012], mass: 0.28, friction: 0.85, linear_damping: 1.2, angular_damping: 1.4, color: isDexterousHand ? pal.primary : pal.dark },
     { id: 'arm-tip', type: 'dynamic', shape: { type: 'capsule', r: 0.0055, half: 0.028 }, at: [bx, by + L2 + L3 + 0.006, bz + 0.076 + L1 - 0.034], mass: 0.055, friction: 0.95, linear_damping: 1.2, angular_damping: 1.4, color: pal.accent },
-    // Fixed studio eye-to-hand stereo camera mast facing the monitor & keyboard
-    { id: 'arm-cam-mast', type: 'fixed', shape: { type: 'box', hx: 0.055, hy: 0.035, hz: 0.030 }, at: [0.0, -0.04, 1.15], color: pal.dark },
+    // Discreet desk-clamped rear-left stereo camera pod (out of studio camera sightline, grounded on desk!)
+    { id: 'cam-stand-pole', type: 'fixed', shape: { type: 'cylinder', r: 0.008, half: 0.19 }, at: [-0.48, 0.26, DESK.topZ + 0.19], color: [0.22, 0.24, 0.28] },
+    { id: 'arm-cam-mast', type: 'fixed', shape: { type: 'box', hx: 0.036, hy: 0.020, hz: 0.016 }, at: [-0.48, 0.26, DESK.topZ + 0.39], color: pal.dark },
   );
 
   // Add visible multi-finger thumb & middle finger for Dexterous Hands (Shadow / Allegro / Inspire / DG-5F)
@@ -500,204 +511,35 @@ export function buildWorkstationScene({
   dustParticleCount = 130,
   hz = 240,
 } = {}) {
-  const keys = buildAnsi61Keys({ seed, dustIntensity, frictionVariance });
+  // Single source of truth: 100% grounded modern office workstation from CommandAGI shared sim kernel!
+  const ws = buildGroundedOfficeWorkstation({ seed, dustIntensity, frictionVariance, dustParticleCount });
+  const grounding = auditWorkstationGrounding(ws.bodies);
+  if (!grounding.ok) {
+    throw Error(`Workstation grounding violation: ${JSON.stringify(grounding.violations)}`);
+  }
+
   const robot = buildCatalogRobot(robotSpec);
-
-  const bodies = [
-    // Room floor & subtle back wall for realistic studio depth
-    { id: 'floor', type: 'fixed', shape: { type: 'box', hx: 2.5, hy: 2.5, hz: 0.05 }, at: [0, 0.4, -0.05], friction: 0.85, color: [0.22, 0.23, 0.25] },
-    { id: 'back-wall', type: 'fixed', shape: { type: 'box', hx: 2.5, hy: 0.04, hz: 1.5 }, at: [0, 1.35, 1.4], friction: 0.5, color: [0.80, 0.79, 0.76] },
-
-    // Wooden desk top + 4 metal desk legs
-    { id: 'desk', type: 'fixed', shape: { type: 'box', hx: DESK.halfX, hy: DESK.halfY, hz: DESK.thickness / 2 }, at: [DESK.centerX, DESK.centerY, DESK.topZ - DESK.thickness / 2], friction: 0.48, restitution: 0.12, color: [0.58, 0.44, 0.30] },
-    { id: 'leg-fl', type: 'fixed', shape: { type: 'box', hx: 0.025, hy: 0.025, hz: (DESK.topZ - DESK.thickness) / 2 }, at: [-0.56, 0.19, (DESK.topZ - DESK.thickness) / 2], color: [0.18, 0.19, 0.21] },
-    { id: 'leg-fr', type: 'fixed', shape: { type: 'box', hx: 0.025, hy: 0.025, hz: (DESK.topZ - DESK.thickness) / 2 }, at: [0.56, 0.19, (DESK.topZ - DESK.thickness) / 2], color: [0.18, 0.19, 0.21] },
-    { id: 'leg-bl', type: 'fixed', shape: { type: 'box', hx: 0.025, hy: 0.025, hz: (DESK.topZ - DESK.thickness) / 2 }, at: [-0.56, 0.69, (DESK.topZ - DESK.thickness) / 2], color: [0.18, 0.19, 0.21] },
-    { id: 'leg-br', type: 'fixed', shape: { type: 'box', hx: 0.025, hy: 0.025, hz: (DESK.topZ - DESK.thickness) / 2 }, at: [0.56, 0.69, (DESK.topZ - DESK.thickness) / 2], color: [0.18, 0.19, 0.21] },
-
-    // Monitor stand base & neck (fixed to desk) + dynamic monitor chassis on elastic wobble hinge!
-    { id: 'mon-base', type: 'fixed', shape: { type: 'box', hx: 0.11, hy: 0.085, hz: 0.008 }, at: [MONITOR.centerX, MONITOR.centerY + 0.04, DESK.topZ + 0.008], color: [0.16, 0.17, 0.19] },
-    { id: 'mon-neck', type: 'fixed', shape: { type: 'box', hx: 0.026, hy: 0.018, hz: 0.13 }, at: [MONITOR.centerX, MONITOR.centerY + 0.045, DESK.topZ + 0.14], color: [0.18, 0.19, 0.21] },
-    { id: 'monitor', type: 'dynamic', shape: { type: 'box', hx: MONITOR.screenWidth / 2 + MONITOR.bezel, hy: MONITOR.depth / 2, hz: MONITOR.screenHeight / 2 + MONITOR.bezel }, at: [MONITOR.centerX, MONITOR.centerY, MONITOR.centerZ], mass: 2.8, linear_damping: 2.5, angular_damping: 3.5, color: [0.11, 0.12, 0.14] },
-
-    // Physical PC tower on desk right rear (visual + acoustic fan source!)
-    { id: 'pc-tower', type: 'fixed', shape: { type: 'box', hx: 0.085, hy: 0.16, hz: 0.175 }, at: [0.47, 0.52, DESK.topZ + 0.175], color: [0.14, 0.15, 0.17] },
-
-    // Mechanical keyboard machined aluminum chassis
-    { id: 'kb-case', type: 'fixed', shape: { type: 'box', hx: KEYBOARD.caseHalfX, hy: KEYBOARD.caseHalfY, hz: KEYBOARD.caseHeight / 2 }, at: [KEYBOARD.centerX, KEYBOARD.centerY, KEYBOARD.baseZ + KEYBOARD.caseHeight / 2], friction: 0.6, restitution: 0.15, color: [0.15, 0.16, 0.18] },
-
-    // Cloth/rubber mousepad with worn center & dusty perimeter
-    { id: 'mousepad', type: 'fixed', shape: { type: 'box', hx: MOUSEPAD.halfX, hy: MOUSEPAD.halfY, hz: MOUSEPAD.thickness / 2 }, at: [MOUSEPAD.centerX, MOUSEPAD.centerY, DESK.topZ + MOUSEPAD.thickness / 2], friction: 0.32, restitution: 0.05, color: [0.14, 0.16, 0.19] },
-
-    // Real 6-DoF dynamic optical mouse resting freely on the mousepad!
-    {
-      id: 'mouse',
-      type: 'dynamic',
-      shape: { type: 'box', hx: MOUSE.halfX, hy: MOUSE.halfY, hz: MOUSE.halfZ },
-      at: [MOUSE.startX, MOUSE.startY, MOUSEPAD.topZ + MOUSE.halfZ + 0.0005],
-      mass: 0.088,
-      friction: 0.25,
-      restitution: 0.08,
-      linear_damping: 3.2,
-      angular_damping: 4.5,
-      color: [0.20, 0.22, 0.25],
-    },
-    {
-      id: 'mouse-lmb',
-      type: 'dynamic',
-      shape: { type: 'box', hx: 0.013, hy: 0.022, hz: 0.0035 },
-      at: [MOUSE.startX - 0.014, MOUSE.startY + 0.026, MOUSEPAD.topZ + MOUSE.halfZ * 2 + 0.004],
-      mass: 0.004,
-      friction: 0.7,
-      color: [0.27, 0.29, 0.33],
-    },
-    {
-      id: 'mouse-rmb',
-      type: 'dynamic',
-      shape: { type: 'box', hx: 0.013, hy: 0.022, hz: 0.0035 },
-      at: [MOUSE.startX + 0.014, MOUSE.startY + 0.026, MOUSEPAD.topZ + MOUSE.halfZ * 2 + 0.004],
-      mass: 0.004,
-      friction: 0.7,
-      color: [0.27, 0.29, 0.33],
-    },
-  ];
-
-  for (const k of keys) {
-    bodies.push({
-      id: k.bodyId,
-      type: 'dynamic',
-      shape: { type: 'box', hx: k.hx, hy: k.hy, hz: k.hz },
-      at: k.center,
-      mass: 0.0045 * Math.sqrt(k.widthU),
-      friction: k.friction,
-      restitution: 0.08,
-      linear_damping: 0.9 + k.dustLevel * 1.3,
-      angular_damping: 4.0,
-      color: k.color,
-    });
-  }
-
-  bodies.push(...robot.bodies);
-
-  const constraints = [
-    {
-      id: 'j-mon-wobble',
-      type: 'revolute',
-      a: 'mon-neck',
-      b: 'monitor',
-      anchor_a: [0, -0.045, 0.11],
-      anchor_b: [0, 0, 0],
-      axis: [1, 0, 0],
-      limits: [-0.14, 0.06],
-      motor: { target: MONITOR.tiltRad, stiffness: 85, damping: 4.2 },
-    },
-    {
-      id: 'j-mouse-lmb',
-      type: 'prismatic',
-      a: 'mouse',
-      b: 'mouse-lmb',
-      anchor_a: [-0.014, 0.026, MOUSE.halfZ + 0.004],
-      anchor_b: [0, 0, 0],
-      axis: [0, 0, 1],
-      limits: [-0.0022, 0.0],
-      motor: { target: 0.0, stiffness: 68, damping: 2.2 },
-    },
-    {
-      id: 'j-mouse-rmb',
-      type: 'prismatic',
-      a: 'mouse',
-      b: 'mouse-rmb',
-      anchor_a: [0.014, 0.026, MOUSE.halfZ + 0.004],
-      anchor_b: [0, 0, 0],
-      axis: [0, 0, 1],
-      limits: [-0.0022, 0.0],
-      motor: { target: 0.0, stiffness: 68, damping: 2.2 },
-    },
-  ];
-
-  for (const k of keys) {
-    constraints.push({
-      id: k.jointId,
-      type: 'prismatic',
-      a: 'kb-case',
-      b: k.bodyId,
-      anchor_a: [
-        k.center[0] - KEYBOARD.centerX,
-        k.center[1] - KEYBOARD.centerY,
-        k.center[2] - (KEYBOARD.baseZ + KEYBOARD.caseHeight / 2),
-      ],
-      anchor_b: [0, 0, 0],
-      axis: [0, 0, 1],
-      limits: [-KEYBOARD.keyTravel, 0.0],
-      motor: { target: 0.0, stiffness: k.stiffness, damping: k.damping },
-    });
-  }
-
-  constraints.push(...robot.constraints);
-
+  const keys = ws.keys;
   const keyBodyIds = keys.map(k => k.bodyId);
   const allRobotBodyIds = robot.bodies.map(b => b.id);
+
+  const bodies = [...ws.bodies, ...robot.bodies];
+  const constraints = [...ws.constraints, ...robot.constraints];
   const contacts = [
-    { id: 'keys-case', a: keyBodyIds, b: ['kb-case'], collide: false },
-    { id: 'mouse-btns', a: ['mouse'], b: ['mouse-lmb', 'mouse-rmb'], collide: false },
+    ...ws.contacts,
     { id: 'hand-keys', a: robot.handBodies, b: keyBodyIds, friction: 0.85, restitution: 0.06, report: ['count', 'normal', 'slip', 'point'] },
     { id: 'hand-desk', a: robot.handBodies, b: ['desk', 'mousepad'], friction: 0.65, restitution: 0.12, report: ['count', 'normal', 'slip', 'point'] },
     { id: 'hand-kbcase', a: robot.handBodies, b: ['kb-case'], friction: 0.70, restitution: 0.14, report: ['count', 'normal', 'slip', 'point'] },
     { id: 'hand-mouse', a: robot.handBodies, b: ['mouse', 'mouse-lmb', 'mouse-rmb'], friction: 0.88, restitution: 0.08, report: ['count', 'normal', 'slip', 'point'] },
-    { id: 'mouse-pad', a: 'mouse', b: ['mousepad', 'desk'], friction: 0.25, restitution: 0.05, report: ['count', 'normal', 'slip', 'point'] },
   ];
   for (let i = 0; i < allRobotBodyIds.length - 1; i++) {
     contacts.push({ id: `rself-${i}`, a: allRobotBodyIds[i], b: allRobotBodyIds.slice(i + 1), collide: false });
   }
 
-  // Real CommandAGI granular dust particles organically scattered over keyboard crevices, desk & mousepad perimeter!
-  const actualDust = Math.max(12, Math.round(dustParticleCount * Math.max(0.15, dustIntensity)));
-  const dustRng = (() => {
-    let a = ((seed ^ 0x9e3779b9) >>> 0) || 1;
-    return () => {
-      a = (a + 0x6d2b79f5) | 0;
-      let t = Math.imul(a ^ (a >>> 15), 1 | a);
-      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-  })();
-  const dustPoints = [];
-  for (let i = 0; i < actualDust; i++) {
-    const u = dustRng();
-    let x, y, z;
-    if (u < 0.55) {
-      x = KEYBOARD.centerX + (dustRng() - 0.5) * (KEYBOARD.caseHalfX * 2.15);
-      y = KEYBOARD.centerY + (dustRng() - 0.5) * (KEYBOARD.caseHalfY * 2.35);
-      z = KEYBOARD.keyTopRestZ + 0.002 + dustRng() * 0.010;
-    } else if (u < 0.82) {
-      const ang = dustRng() * Math.PI * 2;
-      const rad = 0.45 + 0.55 * Math.sqrt(dustRng());
-      x = MOUSEPAD.centerX + Math.cos(ang) * MOUSEPAD.halfX * 0.92 * rad;
-      y = MOUSEPAD.centerY + Math.sin(ang) * MOUSEPAD.halfY * 0.92 * rad;
-      z = MOUSEPAD.topZ + 0.003 + dustRng() * 0.008;
-    } else {
-      x = (dustRng() - 0.5) * 0.85;
-      y = 0.18 + dustRng() * 0.34;
-      z = DESK.topZ + 0.003 + dustRng() * 0.008;
-    }
-    dustPoints.push([x, y, z]);
-  }
-
-  const particles = [
-    {
-      id: 'dust',
-      kind: 'granular',
-      max: Math.max(actualDust + 20, 64),
-      radius: 0.0016,
-      mass: 0.000035,
-      friction: 0.72,
-      damping: 3.5,
-      seed: seed + 101,
-      collide: ['desk', 'kb-case', 'mousepad', 'mouse', ...robot.handBodies, ...keyBodyIds.slice(0, 20)],
-      init: { points: dustPoints },
-      color: [0.76, 0.73, 0.66],
-    },
-  ];
+  const particles = ws.particles.map(p => ({
+    ...p,
+    collide: [...(p.collide ?? []), ...robot.handBodies],
+  }));
 
   const scene = {
     name: `embodied-${safeId(robotSpec?.slug || 'unitree-g1', 30)}`,
@@ -716,6 +558,7 @@ export function buildWorkstationScene({
     scene,
     keys,
     robot,
+    grounding,
     meta: {
       desk: DESK,
       keyboard: KEYBOARD,

@@ -7,6 +7,7 @@ inside a local Node.js subprocess over newline-delimited JSON-RPC (zero network,
 from __future__ import annotations
 
 import base64
+import io
 import json
 import os
 import shutil
@@ -15,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+from PIL import Image
 
 
 def _find_sim_host_script() -> Path:
@@ -52,11 +54,28 @@ def decode_rgb_b64(b64: str, width: int, height: int) -> np.ndarray:
     return np.frombuffer(raw, dtype=np.uint8).reshape((height, width, 3)).copy()
 
 
+def decode_render_payload(cam_data: dict[str, Any]) -> np.ndarray:
+    """Decode either `jpeg_b64` (Three.js PBR WebGL renderer) or `rgb_b64` (CommandAGI software renderer)."""
+    if "jpeg_b64" in cam_data and cam_data["jpeg_b64"]:
+        raw = base64.b64decode(cam_data["jpeg_b64"])
+        return np.asarray(Image.open(io.BytesIO(raw)).convert("RGB"), dtype=np.uint8)
+    return decode_rgb_b64(cam_data["rgb_b64"], int(cam_data["width"]), int(cam_data["height"]))
+
+
 def decode_depth_b64(b64: str | None, width: int, height: int) -> np.ndarray:
     if not b64:
         return np.zeros((height, width), dtype=np.float32)
     raw = base64.b64decode(b64)
-    return np.frombuffer(raw, dtype=np.float32).reshape((height, width)).copy()
+    arr = np.frombuffer(raw, dtype=np.float32)
+    if arr.size == height * width:
+        return arr.reshape((height, width)).copy()
+    # WebGL mode renders fast stereo depth at <=320x240 and upsamples cleanly to match RGB resolution
+    sw = min(width, 320)
+    sh = min(height, 240)
+    if arr.size == sh * sw:
+        pil = Image.fromarray(arr.reshape((sh, sw)), mode="F").resize((width, height), Image.Resampling.BILINEAR)
+        return np.asarray(pil, dtype=np.float32)
+    return np.zeros((height, width), dtype=np.float32)
 
 
 def encode_rgb_b64(rgb: np.ndarray) -> str:
@@ -181,7 +200,7 @@ class CommandAGISimClient:
             payload["screen_w"] = int(w)
             payload["screen_h"] = int(h)
         res = self.call(payload)
-        rgb = decode_rgb_b64(res["rgb_b64"], res["width"], res["height"])
+        rgb = decode_render_payload(res)
         depth = decode_depth_b64(res.get("depth_b64"), res["width"], res["height"]) if with_depth else None
         return rgb, depth
 

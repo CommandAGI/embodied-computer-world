@@ -18,10 +18,20 @@ import fs from 'node:fs';
 import readline from 'node:readline';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { SimEngine } from '../core/packages/runtime/adapters/sim-engine.js';
+import { policySteps } from '../core/packages/runtime/adapters/sim-policy-step.js';
 import { bodyPose } from '../core/packages/domain/world/sim.js';
+import { UPPER_MOTORS } from '../core/packages/domain/world/g1.js';
+import { createG1ComputerReach } from '../core/packages/domain/world/g1-computer-reach.js';
+import { robotModel, forward } from '../core/packages/domain/world/sim-robots.js';
+import { robotLook } from '../core/packages/domain/world/sim-mesh.js';
 import { buildWorkstationScene } from './workstation_builder.mjs';
-import { renderWorkstationView, bindRealMeshBundle } from './workstation_renderer.mjs';
-import { DESK, KEYBOARD, MOUSEPAD, MOUSE, mousepadFrictionAt, mulberry32 } from './keyboard_layout.mjs';
+import { renderWorkstationView, bindRealMeshBundle, boundCadToBodyLooks, resolveCamera } from './workstation_renderer.mjs';
+import {
+  DESK, KEYBOARD, MOUSEPAD, MOUSE, mousepadFrictionAt, mulberry32,
+  buildGroundedOfficeWorkstation, auditWorkstationGrounding,
+} from './keyboard_layout.mjs';
+import { loadLocalCommandAGIDevice } from './device_loader.mjs';
+import { WebGLStudioRenderer, findChromeBinary } from './webgl_renderer.mjs';
 
 const rotq = ([x, y, z, w], [vx, vy, vz]) => {
   const tx = 2 * (y * vz - z * vy);
@@ -68,11 +78,23 @@ function solve3x3(A, b) {
   return x;
 }
 
+const GLB_SLUG_ALIASES = Object.freeze({
+  'franka-emika-panda': 'franka-research-3',
+  'so-arm101': 'so101-follower-arm',
+  'ufactory-xarm7': 'ufactory-xarm6',
+});
+
 class CommandAGISimSession {
   constructor() {
     this.engine = null;
     this.built = null;
     this.boundCad = null;
+    this.bodyLooks = null;
+    this.robotLooks = null;
+    this.realG1 = null;
+    this.nativeRobot = null;
+    this.policies = null;
+    this.webgl = null;
     this.meshBundle = null;
     this.cache = new Map();
     this.config = {};
@@ -89,11 +111,13 @@ class CommandAGISimSession {
     this.imuBiasAccel = [0, 0, 0];
     this.stepCount = 0;
     this.screenRgb = null;
+    this.screenRgbB64 = null;
     this.screenW = 0;
     this.screenH = 0;
+    this.screenDirtyWebgl = false;
   }
 
-  init(cfg) {
+  async init(cfg) {
     this.config = {
       robotSpec: cfg.robot_spec || { slug: 'unitree-g1', name: 'Unitree G1', category: 'humanoid', dof: 29 },
       seed: cfg.seed ?? 42,
@@ -112,33 +136,306 @@ class CommandAGISimSession {
       cameraName: cfg.camera_name ?? 'head_cam',
       withDepth: cfg.with_depth ?? true,
       meshBundlePath: cfg.mesh_bundle_path ?? null,
+      renderer: cfg.renderer || 'software',
+      useRealG1: cfg.use_real_g1 !== false,
     };
     this.meshBundle = null;
     if (this.config.meshBundlePath && fs.existsSync(this.config.meshBundlePath)) {
       this.meshBundle = JSON.parse(fs.readFileSync(this.config.meshBundlePath, 'utf-8'));
     }
+    if (this.config.renderer === 'webgl' && !this.webgl && findChromeBinary()) {
+      this.webgl = new WebGLStudioRenderer();
+      await this.webgl.start();
+    }
     return this.reset({ seed: this.config.seed });
   }
 
-  reset({ seed } = {}) {
+  async reset({ seed } = {}) {
     if (seed !== undefined && seed !== null) {
       this.config.seed = seed;
     }
     this.rng = mulberry32(this.config.seed);
-    this.built = buildWorkstationScene({
-      robotSpec: this.config.robotSpec,
-      seed: this.config.seed,
-      dustIntensity: this.config.dustIntensity,
-      frictionVariance: this.config.frictionVariance,
-      dustParticleCount: this.config.dustParticleCount,
-      hz: this.config.hz,
-    });
-    this.engine = new SimEngine(this.built.scene, { rapier: RAPIER });
+    this.realG1 = null;
+    this.nativeRobot = null;
+    this.policies = null;
+    this.bodyLooks = null;
+    this.robotLooks = null;
+    this.boundCad = null;
+
+    // Detect local real CommandAGI GLB device (either floating Unitree G1-Dex3 OR native bolted GLB arm/dual-arm!)
+    const slug = String(this.config.robotSpec?.slug || '').toLowerCase();
+    let localDev = null;
+    if (this.config.useRealG1 && (slug === 'unitree-g1' || slug === 'unitree-g1-dex3')) {
+      localDev = loadLocalCommandAGIDevice('unitree-g1-dex3') || loadLocalCommandAGIDevice('unitree-g1');
+    }
+
+    let nativeBoltedDev = null;
+    let nativeModel = null;
+    if (!localDev && this.config.useRealG1) {
+      const candidateSlug = GLB_SLUG_ALIASES[slug] || slug;
+      const d = loadLocalCommandAGIDevice(candidateSlug);
+      if (d && d.glbMeshes?.length) {
+        try {
+          const m = robotModel(d.definition, d.definition.id);
+          const lk = robotLook(m, d.glbMeshes, { forward });
+          if (m && lk?.length) {
+            nativeBoltedDev = d;
+            nativeModel = m;
+          }
+        } catch {
+          nativeBoltedDev = null;
+        }
+      }
+    }
+
+    if (localDev && localDev.walkOnnxBytes) {
+      // REAL 44-body floating Unitree G1-Dex3 standing dynamically on z = 0 under full gravity via CommandAGI SimEngine!
+      const ws = buildGroundedOfficeWorkstation({
+        seed: this.config.seed,
+        dustIntensity: this.config.dustIntensity,
+        frictionVariance: this.config.frictionVariance,
+        dustParticleCount: this.config.dustParticleCount,
+      });
+      const grounding = auditWorkstationGrounding(ws.bodies);
+      if (!grounding.ok) throw Error(`Workstation grounding violation: ${JSON.stringify(grounding.violations)}`);
+
+      const placement = { at: [0.0, 0.04, 0.0], yaw: Math.PI / 2 };
+      const keyBodyIds = ws.keys.map(k => k.bodyId);
+      const handBodies = localDev.slug.includes('dex3')
+        ? [
+            'g1-right-hand-index-1-link', 'g1-right-hand-index-0-link', 'g1-right-hand-middle-1-link',
+            'g1-right-hand-thumb-2-link', 'g1-right-wrist-yaw-link',
+            'g1-left-hand-index-1-link', 'g1-left-hand-index-0-link', 'g1-left-hand-middle-1-link',
+            'g1-left-hand-thumb-2-link', 'g1-left-wrist-yaw-link',
+          ]
+        : ['g1-right-wrist-yaw-link', 'g1-left-wrist-yaw-link'];
+
+      const sceneSpec = {
+        name: `embodied-real-${localDev.slug}`,
+        hz: 500,
+        record_hz: 60,
+        gravity: [0, 0, -9.81],
+        seed: this.config.seed,
+        bodies: ws.bodies,
+        constraints: ws.constraints,
+        contacts: [
+          ...ws.contacts,
+          { id: 'hand-keys', a: handBodies, b: keyBodyIds, friction: 0.85, restitution: 0.06, report: ['count', 'normal', 'slip', 'point'] },
+          { id: 'hand-desk', a: handBodies, b: ['desk', 'mousepad'], friction: 0.65, restitution: 0.12, report: ['count', 'normal', 'slip', 'point'] },
+          { id: 'hand-kbcase', a: handBodies, b: ['kb-case'], friction: 0.70, restitution: 0.14, report: ['count', 'normal', 'slip', 'point'] },
+          { id: 'hand-mouse', a: handBodies, b: ['mouse', 'mouse-lmb', 'mouse-rmb'], friction: 0.88, restitution: 0.08, report: ['count', 'normal', 'slip', 'point'] },
+        ],
+        particles: ws.particles.map(p => ({ ...p, collide: [...(p.collide ?? []), ...handBodies] })),
+        robots: [{ id: 'g1', device: localDev.definition.id, at: placement.at, yaw: placement.yaw }],
+        policies: [
+          {
+            id: 'g1-loco',
+            kind: 'locomotion',
+            unit: 'g1',
+            model: 'walk.onnx',
+            mode: 'stand',
+            observation: 'ground-truth',
+          },
+        ],
+      };
+
+      this.engine = new SimEngine(sceneSpec, {
+        rapier: RAPIER,
+        devices: { [localDev.definition.id]: localDev.definition },
+      });
+      this.policies = policySteps(this.engine, {
+        context: { models: { 'walk.onnx': localDev.walkOnnxBytes } },
+      });
+      const reach = createG1ComputerReach({ scene: this.engine.scene, definition: localDev.definition, unit: 'g1' });
+      this.bodyLooks = localDev.buildBodyLooks(this.engine.scene.bodies, 'g1', placement);
+
+      const actuatedJoints = UPPER_MOTORS.map(name => {
+        const info = reach.g1.joints.get(name);
+        return {
+          id: info.constraint,
+          name,
+          limits: [info.min ?? -2.5, info.max ?? 2.5],
+          q0: reach.cmdQ[name] ?? info.home ?? 0,
+          group: name.startsWith('left_') ? 'left_arm' : name.startsWith('right_') ? 'right_arm' : 'waist',
+        };
+      });
+
+      this.realG1 = {
+        dev: localDev,
+        placement,
+        reach,
+        person: { id: 'g1', definition: localDev.definition, at: placement.at, yaw: placement.yaw },
+        activeTarget: null,
+        activeSide: 'right',
+      };
+      this.built = {
+        scene: this.engine.scene,
+        keys: ws.keys,
+        grounding,
+        robot: {
+          actuatedJoints,
+          headBodyId: 'g1-torso-link',
+          pelvisBodyId: 'g1-pelvis',
+          primaryTip: { side: 'right', bodyId: reach.hasHands ? 'g1-right-hand-index-1-link' : 'g1-right-wrist-yaw-link', tipLocal: [0.024, 0, 0] },
+          secondaryTip: { side: 'left', bodyId: reach.hasHands ? 'g1-left-hand-index-1-link' : 'g1-left-wrist-yaw-link', tipLocal: [0.024, 0, 0] },
+          handBodies,
+          earOffsets: { left: [-0.085, 0.0, 0.42], right: [0.085, 0.0, 0.42] },
+          robotType: 'humanoid',
+        },
+      };
+    } else if (nativeBoltedDev && nativeModel) {
+      // NATIVE CommandAGI bolted GLB robot (`scene.robots` + `robotLook` + native `ik`/`ctrl` — ZERO proxy boxes, ZERO dislocation!)
+      const ws = buildGroundedOfficeWorkstation({
+        seed: this.config.seed,
+        dustIntensity: this.config.dustIntensity,
+        frictionVariance: this.config.frictionVariance,
+        dustParticleCount: this.config.dustParticleCount,
+      });
+      const grounding = auditWorkstationGrounding(ws.bodies);
+      if (!grounding.ok) throw Error(`Workstation grounding violation: ${JSON.stringify(grounding.violations)}`);
+
+      const isDualArm = nativeBoltedDev.slug.includes('deskassistant') || nativeModel.joints.length >= 14;
+      const dims = nativeBoltedDev.definition.model?.dimensions_mm || [300, 500, 600];
+      const isCompact = !isDualArm && dims[2] < 480;
+
+      // Measure the exact base GLB mesh centroid & bottom plane so the robot's base flange bolts 0.0 mm flush to its pedestal/desk!
+      const rawLook = robotLook(nativeModel, nativeBoltedDev.glbMeshes, { forward });
+      const basePieces = (rawLook || []).filter(p => p.joint < 0);
+      let bxMin = Infinity, bxMax = -Infinity, byMin = Infinity, byMax = -Infinity, bzMin = Infinity;
+      for (const bp of basePieces) {
+        const P = bp.local.positions;
+        for (let i = 0; i < P.length; i += 3) {
+          if (P[i] < bxMin) bxMin = P[i];
+          if (P[i] > bxMax) bxMax = P[i];
+          if (P[i + 1] < byMin) byMin = P[i + 1];
+          if (P[i + 1] > byMax) byMax = P[i + 1];
+          if (P[i + 2] < bzMin) bzMin = P[i + 2];
+        }
+      }
+      const baseCxLocal = Number.isFinite(bxMin) ? (bxMin + bxMax) * 0.5 : 0;
+      const baseCyLocal = Number.isFinite(byMin) ? (byMin + byMax) * 0.5 : 0;
+      const baseMinZ = Number.isFinite(bzMin) ? bzMin : 0;
+
+      const mountYaw = isDualArm ? Math.PI / 2 : (isCompact ? Math.PI : Math.PI / 2);
+      const cs = Math.cos(mountYaw), sn = Math.sin(mountYaw);
+      const baseOffX = cs * baseCxLocal - sn * baseCyLocal;
+      const baseOffY = sn * baseCxLocal + cs * baseCyLocal;
+
+      // Target world XY where the robot's physical base flange center sits
+      const desiredBaseXY = isDualArm
+        ? [0.0, 0.02]
+        : isCompact
+          ? [0.36, 0.28]
+          : [0.24, 0.05];
+      const supportZ = DESK.topZ;
+      const mountPos = [
+        desiredBaseXY[0] - baseOffX,
+        desiredBaseXY[1] - baseOffY,
+        supportZ - baseMinZ,
+      ];
+
+      const pedestalBodies = isCompact ? [] : [
+        { id: 'arm-ped-foot', type: 'fixed', shape: { type: 'cylinder', r: 0.16, half: 0.012 }, at: [desiredBaseXY[0], desiredBaseXY[1], 0.012], color: [0.14, 0.15, 0.17] },
+        { id: 'arm-ped-col', type: 'fixed', shape: { type: 'cylinder', r: 0.058, half: (supportZ - 0.024) / 2 }, at: [desiredBaseXY[0], desiredBaseXY[1], 0.024 + (supportZ - 0.024) / 2], color: [0.19, 0.21, 0.24] },
+        { id: 'arm-ped-plate', type: 'fixed', shape: { type: 'cylinder', r: 0.115, half: 0.010 }, at: [desiredBaseXY[0], desiredBaseXY[1], supportZ - 0.010], color: [0.16, 0.17, 0.20] },
+      ];
+      // Discreet monitor-mounted USB studio webcam clipped cleanly on top of the monitor bezel (ZERO pole obstructing the view!)
+      pedestalBodies.push(
+        { id: 'arm-cam-mast', type: 'fixed', shape: { type: 'box', hx: 0.032, hy: 0.014, hz: 0.011 }, at: [0.0, 0.65, 1.155], color: [0.12, 0.13, 0.15] },
+      );
+
+      const jInit = {};
+      nativeModel.joints.forEach((j, i) => {
+        const lo = Number.isFinite(j.lo) ? j.lo : -3.14;
+        const hi = Number.isFinite(j.hi) ? j.hi : 3.14;
+        const h = Number.isFinite(nativeModel.drawn?.[i]) ? nativeModel.drawn[i] : (j.home ?? 0);
+        jInit[j.name] = Math.max(lo + 1e-4, Math.min(hi - 1e-4, h));
+      });
+      for (const f of nativeModel.gripper?.fingers.slice(1) ?? []) {
+        const leadName = nativeModel.joints[nativeModel.gripper.index].name;
+        jInit[nativeModel.joints[f.index].name] = jInit[leadName] * f.ratio;
+      }
+
+      const sceneSpec = {
+        name: `embodied-glb-${nativeBoltedDev.slug}`,
+        hz: this.config.hz,
+        record_hz: 60,
+        gravity: [0, 0, -9.81],
+        seed: this.config.seed,
+        bodies: [...ws.bodies, ...pedestalBodies],
+        constraints: ws.constraints,
+        contacts: ws.contacts,
+        particles: ws.particles,
+        robots: [{ id: 'r0', device: nativeBoltedDev.definition.id, at: mountPos, yaw: mountYaw, joints: jInit }],
+      };
+
+      this.engine = new SimEngine(sceneSpec, {
+        rapier: RAPIER,
+        devices: { [nativeBoltedDev.definition.id]: nativeBoltedDev.definition },
+      });
+      const rObj = this.engine.robots[0];
+      const lookPieces = robotLook(rObj.model, nativeBoltedDev.glbMeshes, { forward });
+      this.robotLooks = new Map([['r0', lookPieces]]);
+
+      const actuatedJoints = rObj.model.joints.map(j => {
+        const lo = Number.isFinite(j.lo) ? j.lo : -3.14;
+        const hi = Number.isFinite(j.hi) ? j.hi : 3.14;
+        return {
+          id: j.name,
+          name: j.name,
+          limits: [lo, hi],
+          q0: jInit[j.name],
+          group: 'right_arm',
+        };
+      });
+
+      this.nativeRobot = {
+        dev: nativeBoltedDev,
+        robot: rObj,
+        targets: { ...jInit },
+      };
+      this.built = {
+        scene: this.engine.scene,
+        keys: ws.keys,
+        grounding,
+        robot: {
+          actuatedJoints,
+          headBodyId: 'arm-cam-mast',
+          pelvisBodyId: 'arm-cam-mast',
+          primaryTip: { side: 'right', bodyId: 'arm-cam-mast', tipLocal: [0, 0, 0] },
+          secondaryTip: null,
+          handBodies: [],
+          cameraMount: {
+            bodyId: 'arm-cam-mast',
+            localPos: [0.02, 0.02, 0.0],
+            localForward: [0.68, 0.65, -0.34],
+            localUp: [0.24, 0.22, 0.94],
+            fovDeg: 62,
+          },
+          earOffsets: { left: [-0.08, 0, 0], right: [0.08, 0, 0] },
+          robotType: isDualArm ? 'dual_arm' : 'arm',
+        },
+      };
+    } else {
+      this.built = buildWorkstationScene({
+        robotSpec: this.config.robotSpec,
+        seed: this.config.seed,
+        dustIntensity: this.config.dustIntensity,
+        frictionVariance: this.config.frictionVariance,
+        dustParticleCount: this.config.dustParticleCount,
+        hz: this.config.hz,
+      });
+      this.engine = new SimEngine(this.built.scene, { rapier: RAPIER });
+      const restFrame = this.engine.frame();
+      this.boundCad = this.meshBundle
+        ? bindRealMeshBundle({ meshBundle: this.meshBundle, robot: this.built.robot, engine: this.engine, restFrame })
+        : null;
+      if (this.boundCad) {
+        this.bodyLooks = boundCadToBodyLooks(this.boundCad);
+      }
+    }
+
     this.cache = new Map();
-    const restFrame = this.engine.frame();
-    this.boundCad = this.meshBundle
-      ? bindRealMeshBundle({ meshBundle: this.meshBundle, robot: this.built.robot, engine: this.engine, restFrame })
-      : null;
     this.stepCount = 0;
     this.pressedKeys = new Set();
     this.keyBottomed = new Set();
@@ -152,13 +449,56 @@ class CommandAGISimSession {
     this.imuBiasGyro = [g() * 0.008, g() * 0.008, g() * 0.008];
     this.imuBiasAccel = [g() * 0.06, g() * 0.06, g() * 0.06];
 
-    // Initialize joint targets to robot's natural standing/ready pose and settle 24 substeps (0.1 s)
+    // Initialize joint targets & settle
     const joints = this.built.robot.actuatedJoints;
     this.qTargets = joints.map(j => j.q0);
-    this._applyMotorTargets(this.qTargets);
-    for (let i = 0; i < 24; i++) {
-      this._applyMouseRealism(1 / this.config.hz);
-      this.engine.step();
+    if (this.realG1) {
+      // Settle real standing G1-Dex3 for 0.16 s (80 physics substeps at 500 Hz)
+      for (let t = 0; t < 8; t++) {
+        const f = this.engine.frame();
+        for (const c of this.realG1.reach.buildReachCommands(this.engine, f, { targetPos: null })) {
+          this.engine.apply(c);
+        }
+        for (let s = 0; s < 10; s++) {
+          this.policies.tick();
+          this._applyMouseRealism(1 / this.engine.hz);
+          this.engine.step();
+        }
+      }
+    } else if (this.nativeRobot) {
+      this.engine.apply({ verb: 'ctrl', robot: 'r0', targets: this.nativeRobot.targets });
+      for (let i = 0; i < 24; i++) {
+        this._applyMouseRealism(1 / this.engine.hz);
+        this.engine.step();
+      }
+    } else {
+      this._applyMotorTargets(this.qTargets);
+      for (let i = 0; i < 24; i++) {
+        this._applyMouseRealism(1 / this.config.hz);
+        this.engine.step();
+      }
+    }
+
+    // Upload scene into WebGLStudioRenderer if WebGL PBR mode is active!
+    if (this.webgl) {
+      const skipIds = new Set();
+      if (this.boundCad) {
+        for (const sid of this.boundCad.hiddenProxyIds) {
+          const clean = sid.startsWith('sim:') ? sid.slice(4) : sid;
+          if (!this.bodyLooks?.has(clean)) skipIds.add(clean);
+        }
+      }
+      await this.webgl.loadScene({
+        scene: this.engine.scene,
+        bodyLooks: this.bodyLooks,
+        robotLooks: this.robotLooks,
+        keys: this.built.keys,
+        skipBodyIds: skipIds.size ? skipIds : null,
+      });
+      if (this.screenRgbB64 && this.screenW && this.screenH) {
+        await this.webgl.updateScreenRgbBase64(this.screenRgbB64, this.screenW, this.screenH);
+        this.screenDirtyWebgl = false;
+      }
     }
 
     const frame = this.engine.frame();
@@ -189,6 +529,28 @@ class CommandAGISimSession {
    * Read true joint positions & velocities directly from CommandAGI SimEngine's jointValues & angular velocities.
    */
   _readJointState() {
+    if (this.nativeRobot) {
+      const r = this.nativeRobot.robot;
+      const q = r.state?.q || new Float64Array(r.model.joints.length);
+      const qd = r.state?.qd || r.state?.dq || new Float64Array(q.length);
+      return {
+        qpos: Array.from(q),
+        qvel: Array.from(qd),
+      };
+    }
+    if (this.realG1) {
+      const angles = this.realG1.reach.readAngles(this.engine);
+      const joints = this.built.robot.actuatedJoints;
+      const qpos = joints.map(j => {
+        const info = this.realG1.reach.g1.joints.get(j.name);
+        return (angles[j.id] ?? 0) + (info?.home ?? 0);
+      });
+      const qvel = joints.map(j => {
+        const m = this.engine.pdMotors.find(x => x.id === j.id);
+        return m ? m.dq : 0;
+      });
+      return { qpos, qvel };
+    }
     const joints = this.built.robot.actuatedJoints;
     const qpos = new Array(joints.length);
     const qvel = new Array(joints.length);
@@ -214,6 +576,14 @@ class CommandAGISimSession {
    * Compute live 3D fingertip position in world metres for `right` or `left` hand.
    */
   _tipWorldPos(frame, side = 'right') {
+    if (this.nativeRobot) {
+      const r = this.nativeRobot.robot;
+      const fk = forward(r.model, r.state.q, r.place);
+      return fk.tip ? [...fk.tip] : [0, 0.35, 0.85];
+    }
+    if (this.realG1) {
+      return this.realG1.reach.tipWorldPos(this.engine, frame, side);
+    }
     const tip = (side === 'left' && this.built.robot.secondaryTip)
       ? this.built.robot.secondaryTip
       : this.built.robot.primaryTip;
@@ -483,7 +853,7 @@ class CommandAGISimSession {
       const lmbPose = bodyPose(this.engine.layout, frame, 'mouse-lmb');
       const rmbPose = bodyPose(this.engine.layout, frame, 'mouse-rmb');
       if (lmbPose) {
-        const restZ = mp.p[2] + MOUSE.halfZ + 0.004;
+        const restZ = mp.p[2] + 0.015;
         const dep = Math.max(0, restZ - lmbPose.p[2]);
         if (!this.lmbPressed && dep >= 0.0009) {
           this.lmbPressed = true;
@@ -496,7 +866,7 @@ class CommandAGISimSession {
         }
       }
       if (rmbPose) {
-        const restZ = mp.p[2] + MOUSE.halfZ + 0.004;
+        const restZ = mp.p[2] + 0.015;
         const dep = Math.max(0, restZ - rmbPose.p[2]);
         if (!this.rmbPressed && dep >= 0.0009) {
           this.rmbPressed = true;
@@ -589,7 +959,97 @@ class CommandAGISimSession {
     };
   }
 
-  _buildStepResponse({ frame, peripheralEvents, acousticEvents, mouseState, renderCameras, includeDepth }) {
+  async _renderCamera(frame, { name, width, height, wantDepth = false, opticsNoise = null }) {
+    if (this.webgl) {
+      if (this.screenDirtyWebgl && this.screenRgbB64 && this.screenW && this.screenH) {
+        await this.webgl.updateScreenRgbBase64(this.screenRgbB64, this.screenW, this.screenH);
+        this.screenDirtyWebgl = false;
+      }
+      const { cameraM, excludeBodyId, isEgocentric } = resolveCamera({
+        cameraName: name,
+        engine: this.engine,
+        frame,
+        robot: this.built.robot,
+        realG1: this.realG1,
+      });
+      const hideIds = isEgocentric && excludeBodyId ? [excludeBodyId] : [];
+      const jpegBuf = await this.webgl.render({
+        engine: this.engine,
+        frame,
+        cameraSpec: cameraM,
+        width,
+        height,
+        hideIds,
+      });
+      let depthB64 = null;
+      let depthW = width, depthH = height;
+      if (wantDepth) {
+        depthW = Math.min(width, 320);
+        depthH = Math.min(height, 240);
+        const swOut = renderWorkstationView({
+          engine: this.engine,
+          frame,
+          robot: this.built.robot,
+          keys: this.built.keys,
+          cache: this.cache,
+          boundCad: this.boundCad,
+          bodyLooks: this.bodyLooks,
+          robotLooks: this.robotLooks,
+          realG1: this.realG1,
+          cameraName: name,
+          width: depthW,
+          height: depthH,
+          withDepth: true,
+          opticsNoise: false,
+          stepSeed: this.stepCount + this.config.seed,
+        });
+        if (swOut.depth) {
+          depthB64 = Buffer.from(swOut.depth.buffer, swOut.depth.byteOffset, swOut.depth.byteLength).toString('base64');
+        }
+      }
+      return {
+        render: { width, height, jpeg_b64: jpegBuf.toString('base64') },
+        depthB64,
+        depthW,
+        depthH,
+      };
+    }
+
+    const out = renderWorkstationView({
+      engine: this.engine,
+      frame,
+      robot: this.built.robot,
+      keys: this.built.keys,
+      cache: this.cache,
+      boundCad: this.boundCad,
+      bodyLooks: this.bodyLooks,
+      realG1: this.realG1,
+      cameraName: name,
+      width,
+      height,
+      screenRgb: this.screenRgb,
+      screenW: this.screenW,
+      screenH: this.screenH,
+      pressedSet: this.pressedKeys,
+      withDepth: wantDepth,
+      opticsNoise: opticsNoise ?? this.config.opticsNoise,
+      stepSeed: this.stepCount + this.config.seed,
+      glareStrength: this.config.glareStrength,
+      smudgeStrength: this.config.smudgeStrength,
+    });
+    return {
+      render: {
+        width: out.width,
+        height: out.height,
+        rgb_b64: Buffer.from(out.rgb.buffer, out.rgb.byteOffset, out.rgb.byteLength).toString('base64'),
+      },
+      depthB64: out.depth
+        ? Buffer.from(out.depth.buffer, out.depth.byteOffset, out.depth.byteLength).toString('base64')
+        : null,
+    };
+  }
+
+  async _buildStepResponse({ frame, peripheralEvents, acousticEvents, mouseState, renderCameras, includeDepth }) {
     const sensed = this._readSensedRobotState(frame);
     const eeRight = this._tipWorldPos(frame, 'right');
     const eeLeft = this.built.robot.secondaryTip ? this._tipWorldPos(frame, 'left') : eeRight;
@@ -601,34 +1061,9 @@ class CommandAGISimSession {
       const h = cam.height ?? this.config.renderHeight;
       const name = typeof cam === 'string' ? cam : cam.name;
       const wantDepth = includeDepth && name === 'head_cam';
-      const out = renderWorkstationView({
-        engine: this.engine,
-        frame,
-        robot: this.built.robot,
-        keys: this.built.keys,
-        cache: this.cache,
-        boundCad: this.boundCad,
-        cameraName: name,
-        width: w,
-        height: h,
-        screenRgb: this.screenRgb,
-        screenW: this.screenW,
-        screenH: this.screenH,
-        pressedSet: this.pressedKeys,
-        withDepth: wantDepth,
-        opticsNoise: this.config.opticsNoise,
-        stepSeed: this.stepCount + this.config.seed,
-        glareStrength: this.config.glareStrength,
-        smudgeStrength: this.config.smudgeStrength,
-      });
-      renders[name] = {
-        width: out.width,
-        height: out.height,
-        rgb_b64: Buffer.from(out.rgb.buffer, out.rgb.byteOffset, out.rgb.byteLength).toString('base64'),
-      };
-      if (out.depth) {
-        depthB64 = Buffer.from(out.depth.buffer, out.depth.byteOffset, out.depth.byteLength).toString('base64');
-      }
+      const { render, depthB64: dB64 } = await this._renderCamera(frame, { name, width: w, height: h, wantDepth });
+      renders[name] = render;
+      if (dB64) depthB64 = dB64;
     }
 
     // Dust statistics
@@ -643,6 +1078,8 @@ class CommandAGISimSession {
       joint_names: this.built.robot.actuatedJoints.map(j => j.name),
       joint_limits: this.built.robot.actuatedJoints.map(j => j.limits),
       robot_type: this.built.robot.robotType,
+      real_body_robot: Boolean(this.realG1 || this.nativeRobot),
+      grounding_ok: Boolean(this.built.grounding?.ok ?? true),
       ...sensed,
       ee_pos: eeRight,
       ee_left_pos: eeLeft,
@@ -659,64 +1096,144 @@ class CommandAGISimSession {
     };
   }
 
-  step(req) {
+  async step(req) {
     // Update live OS framebuffer if provided
     if (req.screen_rgb_b64 && req.screen_w && req.screen_h) {
       const buf = Buffer.from(req.screen_rgb_b64, 'base64');
       this.screenRgb = new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
+      this.screenRgbB64 = req.screen_rgb_b64;
       this.screenW = req.screen_w;
       this.screenH = req.screen_h;
+      this.screenDirtyWebgl = true;
     }
 
     const frameBefore = this.engine.frame();
-    let desiredTargets = [...this.qTargets];
-
-    if (req.ik_target) {
-      // Closed-loop DLS Jacobian IK inside the simulator for natural humanoid arm/waist reaching
-      desiredTargets = this._computeIkTargets(frameBefore, {
-        targetPos: req.ik_target,
-        side: req.ik_side || 'right',
-        maxStepRad: req.ik_max_step ?? 0.14,
-        useWaist: req.ik_use_waist !== false,
-      });
-    } else if (Array.isArray(req.action)) {
-      const joints = this.built.robot.actuatedJoints;
-      const mode = req.action_mode || 'joint_delta';
-      if (mode === 'joint_position') {
-        for (let i = 0; i < Math.min(joints.length, req.action.length); i++) {
-          const [lo, hi] = joints[i].limits;
-          const u = Math.max(-1, Math.min(1, req.action[i]));
-          desiredTargets[i] = lo + (u + 1) * 0.5 * (hi - lo);
-        }
-      } else {
-        const scale = req.delta_scale ?? 0.08;
-        for (let i = 0; i < Math.min(joints.length, req.action.length); i++) {
-          const [lo, hi] = joints[i].limits;
-          desiredTargets[i] = Math.max(lo, Math.min(hi, desiredTargets[i] + req.action[i] * scale));
-        }
-      }
-    }
-
-    // Apply realistic actuator command delay (1–2 control steps of bus latency!)
-    this.actionQueue.push(desiredTargets);
-    const delay = Math.max(0, this.config.actionDelaySteps | 0);
-    const activeTargets = this.actionQueue.length > delay ? this.actionQueue.shift() : this.qTargets;
-    this.qTargets = activeTargets;
-    this._applyMotorTargets(this.qTargets);
-
-    const substeps = req.substeps ?? Math.max(1, Math.round(this.config.hz / this.config.controlHz));
-    const dtPhys = 1 / this.config.hz;
     const peripheralEvents = [];
     const acousticEvents = [];
     let mouseState = null;
 
-    for (let s = 0; s < substeps; s++) {
-      this._applyMouseRealism(dtPhys);
-      this.engine.step();
-      // Sample contacts & peripherals every 3 substeps (80 Hz) for crisp click timing
-      if ((s + 1) % 3 === 0 || s === substeps - 1) {
-        const f = this.engine.frame();
-        mouseState = this._processContactsAndPeripherals(f, peripheralEvents, acousticEvents, dtPhys * 3);
+    if (this.realG1) {
+      // REAL 44-body standing Unitree G1-Dex3: 500 Hz physics with live walk.onnx BalanceStand + arm_sdk + handcmd!
+      const dtPhys = 1 / this.engine.hz;
+      const substeps = req.substeps ?? Math.max(10, Math.round(this.engine.hz / this.config.controlHz));
+      const side = req.ik_side || 'right';
+      const targetPos = req.ik_target || null;
+
+      if (!targetPos && Array.isArray(req.action)) {
+        const joints = this.built.robot.actuatedJoints;
+        const mode = req.action_mode || 'joint_delta';
+        const scale = req.delta_scale ?? 0.08;
+        for (let i = 0; i < Math.min(joints.length, req.action.length); i++) {
+          const j = joints[i];
+          const [lo, hi] = j.limits;
+          const prev = this.realG1.reach.cmdQ[j.name] ?? j.q0;
+          const next = mode === 'joint_position'
+            ? lo + (Math.max(-1, Math.min(1, req.action[i])) + 1) * 0.5 * (hi - lo)
+            : Math.max(lo, Math.min(hi, prev + req.action[i] * scale));
+          this.realG1.reach.cmdQ[j.name] = next;
+        }
+      }
+
+      const controlInterval = 10; // 50 Hz arm_sdk ticks
+      for (let s = 0; s < substeps; s++) {
+        if (s % controlInterval === 0) {
+          const f = this.engine.frame();
+          const cmds = this.realG1.reach.buildReachCommands(this.engine, f, {
+            targetPos,
+            side,
+            maxStepRad: req.ik_max_step ?? 0.14,
+          });
+          for (const c of cmds) this.engine.apply(c);
+        }
+        this.policies.tick();
+        this._applyMouseRealism(dtPhys);
+        this.engine.step();
+        if ((s + 1) % 6 === 0 || s === substeps - 1) {
+          const f = this.engine.frame();
+          mouseState = this._processContactsAndPeripherals(f, peripheralEvents, acousticEvents, dtPhys * 6);
+        }
+      }
+      this.qTargets = this.built.robot.actuatedJoints.map(j => this.realG1.reach.cmdQ[j.name] ?? j.q0);
+    } else if (this.nativeRobot) {
+      const dtPhys = 1 / this.engine.hz;
+      const substeps = req.substeps ?? Math.max(1, Math.round(this.engine.hz / this.config.controlHz));
+      if (req.ik_target) {
+        try {
+          this.engine.apply({ verb: 'ik', robot: 'r0', target: req.ik_target, tolerance: 0.22, over: substeps * dtPhys });
+        } catch {
+          // Graceful fallback when IK target is beyond a short desktop arm's reach
+        }
+      } else if (Array.isArray(req.action)) {
+        const joints = this.built.robot.actuatedJoints;
+        const mode = req.action_mode || 'joint_delta';
+        const scale = req.delta_scale ?? 0.08;
+        const targets = {};
+        for (let i = 0; i < Math.min(joints.length, req.action.length); i++) {
+          const j = joints[i];
+          const [lo, hi] = j.limits;
+          const prev = this.nativeRobot.targets[j.name] ?? j.q0;
+          const next = mode === 'joint_position'
+            ? lo + (Math.max(-1, Math.min(1, req.action[i])) + 1) * 0.5 * (hi - lo)
+            : Math.max(lo, Math.min(hi, prev + req.action[i] * scale));
+          this.nativeRobot.targets[j.name] = next;
+          targets[j.name] = next;
+        }
+        this.engine.apply({ verb: 'ctrl', robot: 'r0', targets });
+      }
+      for (let s = 0; s < substeps; s++) {
+        this._applyMouseRealism(dtPhys);
+        this.engine.step();
+        if ((s + 1) % 3 === 0 || s === substeps - 1) {
+          const f = this.engine.frame();
+          mouseState = this._processContactsAndPeripherals(f, peripheralEvents, acousticEvents, dtPhys * 3);
+        }
+      }
+      this.qTargets = Array.from(this.nativeRobot.robot.state.q);
+    } else {
+      let desiredTargets = [...this.qTargets];
+
+      if (req.ik_target) {
+        desiredTargets = this._computeIkTargets(frameBefore, {
+          targetPos: req.ik_target,
+          side: req.ik_side || 'right',
+          maxStepRad: req.ik_max_step ?? 0.14,
+          useWaist: req.ik_use_waist !== false,
+        });
+      } else if (Array.isArray(req.action)) {
+        const joints = this.built.robot.actuatedJoints;
+        const mode = req.action_mode || 'joint_delta';
+        if (mode === 'joint_position') {
+          for (let i = 0; i < Math.min(joints.length, req.action.length); i++) {
+            const [lo, hi] = joints[i].limits;
+            const u = Math.max(-1, Math.min(1, req.action[i]));
+            desiredTargets[i] = lo + (u + 1) * 0.5 * (hi - lo);
+          }
+        } else {
+          const scale = req.delta_scale ?? 0.08;
+          for (let i = 0; i < Math.min(joints.length, req.action.length); i++) {
+            const [lo, hi] = joints[i].limits;
+            desiredTargets[i] = Math.max(lo, Math.min(hi, desiredTargets[i] + req.action[i] * scale));
+          }
+        }
+      }
+
+      // Apply realistic actuator command delay (1–2 control steps of bus latency!)
+      this.actionQueue.push(desiredTargets);
+      const delay = Math.max(0, this.config.actionDelaySteps | 0);
+      const activeTargets = this.actionQueue.length > delay ? this.actionQueue.shift() : this.qTargets;
+      this.qTargets = activeTargets;
+      this._applyMotorTargets(this.qTargets);
+
+      const substeps = req.substeps ?? Math.max(1, Math.round(this.config.hz / this.config.controlHz));
+      const dtPhys = 1 / this.config.hz;
+
+      for (let s = 0; s < substeps; s++) {
+        this._applyMouseRealism(dtPhys);
+        this.engine.step();
+        if ((s + 1) % 3 === 0 || s === substeps - 1) {
+          const f = this.engine.frame();
+          mouseState = this._processContactsAndPeripherals(f, peripheralEvents, acousticEvents, dtPhys * 3);
+        }
       }
     }
 
@@ -749,46 +1266,41 @@ class CommandAGISimSession {
     return {
       ok: true,
       keys: out,
-      mouse: mp ? { center: mp.p, lmb: lmb ? [lmb.p[0], lmb.p[1], lmb.p[2] + 0.0035] : [mp.p[0] - 0.014, mp.p[1] + 0.026, mp.p[2] + 0.02] } : null,
+      mouse: mp ? { center: mp.p, lmb: lmb ? [lmb.p[0], lmb.p[1], lmb.p[2] + 0.003] : [mp.p[0] - 0.014, mp.p[1] + 0.024, mp.p[2] + 0.018] } : null,
       desk_top_z: DESK.topZ,
     };
   }
 
-  renderExtra(req) {
+  async renderExtra(req) {
     if (req.screen_rgb_b64 && req.screen_w && req.screen_h) {
       const buf = Buffer.from(req.screen_rgb_b64, 'base64');
       this.screenRgb = new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
+      this.screenRgbB64 = req.screen_rgb_b64;
       this.screenW = req.screen_w;
       this.screenH = req.screen_h;
+      this.screenDirtyWebgl = true;
     }
     const frame = this.engine.frame();
-    const out = renderWorkstationView({
-      engine: this.engine,
-      frame,
-      robot: this.built.robot,
-      keys: this.built.keys,
-      cache: this.cache,
-      boundCad: this.boundCad,
-      cameraName: req.camera_name || 'desk_overview',
+    const name = req.camera_name || 'desk_overview';
+    const { render, depthB64 } = await this._renderCamera(frame, {
+      name,
       width: req.width || 640,
       height: req.height || 480,
-      screenRgb: this.screenRgb,
-      screenW: this.screenW,
-      screenH: this.screenH,
-      pressedSet: this.pressedKeys,
-      withDepth: !!req.with_depth,
-      opticsNoise: req.optics_noise ?? (req.camera_name === 'head_cam'),
-      stepSeed: this.stepCount + this.config.seed,
-      glareStrength: this.config.glareStrength,
-      smudgeStrength: this.config.smudgeStrength,
+      wantDepth: !!req.with_depth,
+      opticsNoise: req.optics_noise ?? (name === 'head_cam'),
     });
     return {
       ok: true,
-      width: out.width,
-      height: out.height,
-      rgb_b64: Buffer.from(out.rgb.buffer, out.rgb.byteOffset, out.rgb.byteLength).toString('base64'),
-      depth_b64: out.depth ? Buffer.from(out.depth.buffer, out.depth.byteOffset, out.depth.byteLength).toString('base64') : null,
+      ...render,
+      depth_b64: depthB64,
     };
+  }
+
+  async close() {
+    if (this.webgl) {
+      await this.webgl.close();
+      this.webgl = null;
+    }
   }
 }
 
@@ -816,12 +1328,13 @@ async function main() {
     }
     try {
       let res;
-      if (req.cmd === 'init') res = session.init(req);
-      else if (req.cmd === 'reset') res = session.reset(req);
-      else if (req.cmd === 'step') res = session.step(req);
+      if (req.cmd === 'init') res = await session.init(req);
+      else if (req.cmd === 'reset') res = await session.reset(req);
+      else if (req.cmd === 'step') res = await session.step(req);
       else if (req.cmd === 'get_keys') res = session.getKeyPositions();
-      else if (req.cmd === 'render') res = session.renderExtra(req);
+      else if (req.cmd === 'render') res = await session.renderExtra(req);
       else if (req.cmd === 'close') {
+        await session.close();
         process.stdout.write(JSON.stringify({ ok: true }) + '\n');
         process.exit(0);
       } else {
