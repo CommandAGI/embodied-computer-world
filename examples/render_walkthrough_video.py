@@ -196,10 +196,10 @@ def _make_academic_title_overlay() -> Image.Image:
     draw.line([(136, 294), (W - 136, 294)], fill=(255, 255, 255, 42), width=1)
 
     pillars = [
-        ("01  ZERO API CHEATING", "Agents physically press 61 sloped PBT keycaps & glide a cabled mouse into real Debian Linux X11."),
-        ("02  591 ROBOTS + HUMANS", "44-body Unitree G1-Dex3, Franka FR3, UR5e, Doosan, SO-101 & rigged MakeHuman CC0 humans."),
-        ("03  8 WORKPLACE DOMAINS", "Office, Warehouse, Trading Desk, Wet-Lab, Datacenter NOC, CNC Cell, Studio & Social Coworking."),
-        ("04  PHYSICAL REALISM", "Granular dust, variable mousepad friction, braided cable drag, monitor wobble & 3D stereo audio."),
+        ("01  ZERO CHEATING PHYSICS", "Real Rapier finger-to-keycap contacts, self-collision, closed grippers & joint-balance humans."),
+        ("02  PARAMETRIC B-REP CAD", "Sketch extrusions with holes, lathe revolves, swept cables, lofts & organic branching trees."),
+        ("03  8 WORKPLACE DOMAINS", "Office, Warehouse, Trading Desk, Wet-Lab, 42U Datacenter, CNC Cell, Studio & Coworking."),
+        ("04  MODAL HRTF ACOUSTICS", "Physical modal keyswitch/desk synthesis, room reflections, dust grit & real Debian Linux X11."),
     ]
     y = 318
     for title, desc in pillars:

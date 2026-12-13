@@ -143,6 +143,7 @@ export class WebGLStudioRenderer {
     for (const k of keys) keyMeta[k.bodyId] = { legend: k.legend, dustLevel: k.dustLevel };
 
     const skip = new Set(skipBodyIds || []);
+    if (bodyLooks?.has?.('mon-base')) skip.add('mon-neck');
     const skinned = [];
     if (skinnedLooks?.length) {
       const toB64 = ta => Buffer.from(ta.buffer, ta.byteOffset, ta.byteLength).toString('base64');

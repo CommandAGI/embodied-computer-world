@@ -33,17 +33,17 @@ const hemi = new THREE.HemisphereLight(0xf6f8ff, 0x5c4a38, 0.65);
 scene.add(hemi);
 
 const keyLight = new THREE.DirectionalLight(0xfff5e4, 1.95);
-keyLight.position.set(-0.9, -0.7, 2.55);
+keyLight.position.set(-1.1, -1.0, 2.85);
 keyLight.castShadow = true;
 keyLight.shadow.mapSize.set(2048, 2048);
 keyLight.shadow.camera.near = 0.4;
-keyLight.shadow.camera.far = 6.0;
-keyLight.shadow.camera.left = -1.6;
-keyLight.shadow.camera.right = 1.6;
-keyLight.shadow.camera.top = 1.6;
-keyLight.shadow.camera.bottom = -1.6;
-keyLight.shadow.bias = -0.0004;
-keyLight.shadow.normalBias = 0.012;
+keyLight.shadow.camera.far = 8.5;
+keyLight.shadow.camera.left = -3.2;
+keyLight.shadow.camera.right = 3.2;
+keyLight.shadow.camera.top = 3.2;
+keyLight.shadow.camera.bottom = -3.2;
+keyLight.shadow.bias = -0.0002;
+keyLight.shadow.normalBias = 0.004;
 scene.add(keyLight);
 
 const fillLight = new THREE.DirectionalLight(0xcbe0ff, 0.65);
@@ -352,17 +352,81 @@ function qmat3([x, y, z, w]) {
   ];
 }
 
+function makeTileFloorTexture(baseHex, seamHex, speckleAlpha = 0.06, grates = false) {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 512;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = baseHex;
+  ctx.fillRect(0, 0, 512, 512);
+  let s = 4219;
+  const rnd = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
+  for (let i = 0; i < 3600; i++) {
+    ctx.fillStyle = rnd() > 0.5 ? `rgba(255,255,255,${speckleAlpha})` : `rgba(0,0,0,${speckleAlpha * 1.15})`;
+    ctx.fillRect(rnd() * 512, rnd() * 512, 2 + rnd() * 3, 2 + rnd() * 3);
+  }
+  ctx.strokeStyle = seamHex;
+  ctx.lineWidth = 3;
+  for (let g = 0; g <= 512; g += 128) {
+    ctx.beginPath(); ctx.moveTo(g, 0); ctx.lineTo(g, 512); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, g); ctx.lineTo(512, g); ctx.stroke();
+  }
+  if (grates) {
+    // Cast-aluminum perforated cold-aisle airflow grate pattern on alternating tiles
+    for (let tx = 0; tx < 4; tx += 2) {
+      const ox = tx * 128 + 14, oy = 128 + 14;
+      ctx.fillStyle = 'rgba(18,22,28,0.55)';
+      ctx.fillRect(ox, oy, 100, 100);
+      ctx.fillStyle = 'rgba(150,162,175,0.65)';
+      for (let gx = ox + 4; gx < ox + 96; gx += 10) ctx.fillRect(gx, oy + 4, 4, 92);
+      for (let gy = oy + 4; gy < oy + 96; gy += 10) ctx.fillRect(ox + 4, gy, 92, 4);
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+function makeFootShadowTex() {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 128;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(64, 64, 8, 64, 64, 58);
+  g.addColorStop(0, 'rgba(0,0,0,0.58)');
+  g.addColorStop(0.55, 'rgba(0,0,0,0.22)');
+  g.addColorStop(1, 'rgba(0,0,0,0.0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(c);
+  return tex;
+}
+
+const concreteFloorTex = makeTileFloorTexture('#76797c', 'rgba(35,38,42,0.45)', 0.08, false);
+concreteFloorTex.repeat.set(3, 3);
+const dcFloorTex = makeTileFloorTexture('#4b525e', 'rgba(18,22,30,0.72)', 0.05, true);
+dcFloorTex.repeat.set(4, 4);
+const labFloorTex = makeTileFloorTexture('#cbd6df', 'rgba(130,148,162,0.42)', 0.025, false);
+labFloorTex.repeat.set(4, 4);
+const footShadowTex = makeFootShadowTex();
+
 function makeMaterialForBody(spec) {
   const id = spec.id;
   const col = srgbColor(spec.color);
   if (id === 'floor') {
     if (window.__envTheme === 'warehouse' || window.__envTheme === 'factory') {
-      return new THREE.MeshStandardMaterial({ color: col, roughness: 0.78, metalness: 0.06 });
+      return new THREE.MeshStandardMaterial({ map: concreteFloorTex, roughness: 0.78, metalness: 0.06 });
     }
-    if (window.__envTheme === 'datacenter' || window.__envTheme === 'wet_lab' || window.__envTheme === 'trading') {
-      return new THREE.MeshStandardMaterial({ color: col, roughness: 0.42, metalness: 0.14 });
+    if (window.__envTheme === 'datacenter') {
+      return new THREE.MeshStandardMaterial({ map: dcFloorTex, roughness: 0.44, metalness: 0.18 });
     }
-    return new THREE.MeshStandardMaterial({ map: oakFloorTex, roughness: 0.62, metalness: 0.04 });
+    if (window.__envTheme === 'wet_lab') {
+      return new THREE.MeshStandardMaterial({ map: labFloorTex, roughness: 0.34, metalness: 0.08 });
+    }
+    if (window.__envTheme === 'trading') {
+      return new THREE.MeshStandardMaterial({ map: concreteFloorTex, color: 0x454d5c, roughness: 0.42, metalness: 0.14 });
+    }
+    return new THREE.MeshStandardMaterial({ map: oakFloorTex, roughness: 0.58, metalness: 0.04 });
   }
   if (id === 'desk') {
     if (window.__envTheme === 'wet_lab' || window.__envTheme === 'datacenter' || window.__envTheme === 'warehouse' || window.__envTheme === 'factory') {
@@ -376,22 +440,37 @@ function makeMaterialForBody(spec) {
   if (id === 'mousepad') return new THREE.MeshStandardMaterial({ map: fabricTex, roughness: 0.88, metalness: 0.02 });
   if (id === 'back-wall' || id === 'side-wall-r' || id === 'side-wall-l') return new THREE.MeshStandardMaterial({ color: col, roughness: 0.90, metalness: 0.0 });
   if (id.startsWith('led-') || id.startsWith('beacon-')) {
-    return new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 1.4, roughness: 0.2, metalness: 0.1 });
+    return new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 1.5, roughness: 0.18, metalness: 0.08 });
   }
   if (id.startsWith('glass-') || id.includes('sash')) {
     return new THREE.MeshStandardMaterial({ color: col, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.28 });
   }
-  if (id === 'mon-base' || id === 'mon-neck') return new THREE.MeshStandardMaterial({ color: col, roughness: 0.28, metalness: 0.78 });
-  if (id === 'kb-case' || id === 'pc-tower') return new THREE.MeshStandardMaterial({ color: col, roughness: 0.36, metalness: 0.55 });
-  if (id === 'mouse' || id === 'mouse-lmb' || id === 'mouse-rmb') return new THREE.MeshStandardMaterial({ color: col, roughness: 0.35, metalness: 0.12 });
-  if (id === 'coffee-mug') return new THREE.MeshStandardMaterial({ color: col, roughness: 0.18, metalness: 0.05 });
+  // Honor full multi-material B-rep CAD specs (`parametric-assets.js`: clearcoat, emissive, opacity, metalness, roughness)!
   if (spec.material) {
-    return new THREE.MeshStandardMaterial({
+    const m = spec.material;
+    const opts = {
       color: col,
-      roughness: spec.material.roughness ?? 0.45,
-      metalness: spec.material.metallic ?? 0.25,
-    });
+      roughness: m.roughness ?? 0.45,
+      metalness: m.metalness ?? m.metallic ?? 0.15,
+    };
+    if (m.emissive) {
+      opts.emissive = srgbColor(m.emissive);
+      opts.emissiveIntensity = m.emissiveIntensity ?? 1.4;
+    }
+    if (m.opacity !== undefined && m.opacity < 0.99) {
+      opts.transparent = true;
+      opts.opacity = m.opacity;
+      opts.depthWrite = false;
+    }
+    if (m.clearcoat && m.clearcoat > 0.05) {
+      return new THREE.MeshPhysicalMaterial({ ...opts, clearcoat: m.clearcoat, clearcoatRoughness: 0.15 });
+    }
+    return new THREE.MeshStandardMaterial(opts);
   }
+  if (id === 'mon-base' || id === 'mon-neck') return new THREE.MeshStandardMaterial({ color: col, roughness: 0.26, metalness: 0.84 });
+  if (id === 'kb-case' || id === 'pc-tower') return new THREE.MeshStandardMaterial({ color: col, roughness: 0.34, metalness: 0.62 });
+  if (id === 'mouse' || id === 'mouse-lmb' || id === 'mouse-rmb') return new THREE.MeshStandardMaterial({ color: col, roughness: 0.34, metalness: 0.14 });
+  if (id === 'coffee-mug') return new THREE.MeshPhysicalMaterial({ color: col, roughness: 0.18, metalness: 0.04, clearcoat: 0.78 });
   return new THREE.MeshStandardMaterial({ color: col, roughness: 0.50, metalness: 0.15 });
 }
 
@@ -404,6 +483,7 @@ window.initScene = (payload) => {
       scene.remove(m.mesh);
       m.geom.dispose();
     }
+    if (sk.footShadows) for (const fs of sk.footShadows) scene.remove(fs.mesh);
   }
   skinnedEntries.length = 0;
   if (dustInstanced) { scene.remove(dustInstanced); dustInstanced = null; }
@@ -438,19 +518,20 @@ window.initScene = (payload) => {
 
   for (const item of payload.items) {
     const group = new THREE.Group();
-    if (item.id === 'mouse') {
+    const hasCustomCad = item.parts?.some(p => p.positionsMm);
+    if (item.id === 'mouse' && !hasCustomCad) {
       group.add(buildSculptedMouseVisual());
       scene.add(group);
       objectsById.set(item.id, group);
       continue;
     }
     if (item.id === 'mouse-wheel' || item.id === 'mouse-lmb' || item.id === 'mouse-rmb') {
-      // Rendered seamlessly as flush contoured parts of the smooth ergonomic mouse body!
+      // Rendered seamlessly as multi-piece cantilevered parts of the B-rep ergonomic mouse CAD assembly!
       scene.add(group);
       objectsById.set(item.id, group);
       continue;
     }
-    if (item.id === 'coffee-mug') {
+    if (item.id === 'coffee-mug' && !hasCustomCad) {
       group.add(buildCoffeeMugVisual());
       scene.add(group);
       objectsById.set(item.id, group);
@@ -588,7 +669,17 @@ window.initScene = (payload) => {
       scene.add(mesh);
       skMeshes.push({ mesh, geom, posAttr, nrmAttr, rest, restNormals, index, weight });
     }
-    skinnedEntries.push({ unit: skSpec.unit, slots: skSpec.slots, start: skSpec.start, meshes: skMeshes });
+    const footShadows = [];
+    for (const side of ['foot-l', 'foot-r']) {
+      const fMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.32, 0.32),
+        new THREE.MeshBasicMaterial({ map: footShadowTex, transparent: true, opacity: 0.72, depthWrite: false })
+      );
+      fMesh.position.set(0, 0, 0.002);
+      scene.add(fMesh);
+      footShadows.push({ bodyId: `${skSpec.unit}-${side}`, mesh: fMesh });
+    }
+    skinnedEntries.push({ unit: skSpec.unit, slots: skSpec.slots, start: skSpec.start, meshes: skMeshes, footShadows });
   }
 
   return { ok: true, count: objectsById.size, skinned: skinnedEntries.length };
@@ -698,6 +789,19 @@ window.renderFrame = ({ poses, dust, cameraSpec, width, height, hideIds = [] }) 
       }
       sm.posAttr.needsUpdate = true;
       sm.nrmAttr.needsUpdate = true;
+    }
+    if (sk.footShadows) {
+      for (const fs of sk.footShadows) {
+        const fp = poses[fs.bodyId];
+        if (fp) {
+          fs.mesh.visible = !hidden.has(sk.unit);
+          fs.mesh.position.set(fp.p[0], fp.p[1], 0.0022);
+          const lift = Math.max(0, fp.p[2] - 0.045);
+          fs.mesh.material.opacity = Math.max(0, 0.72 * Math.exp(-lift * 12));
+        } else {
+          fs.mesh.visible = false;
+        }
+      }
     }
   }
 

@@ -225,6 +225,10 @@ class EmbodiedComputerEnv(gym.Env):
         self.real_body_robot: bool = bool(init_res.get("real_body_robot", False))
         self.grounding_ok: bool = bool(init_res.get("grounding_ok", True))
         self.humans_count: int = int(init_res.get("humans_count", 0))
+        self.acoustic_profile: str = str(init_res.get("acoustic_profile", "office"))
+        self._acoustics.room_profile = self.acoustic_profile
+        if self._hi_acoustics is not None:
+            self._hi_acoustics.room_profile = self.acoustic_profile
 
         # Action space: normalized joint deltas/positions OR 3D target deltas for IK
         if action_mode == "ee_ik_delta":
@@ -461,7 +465,10 @@ class EmbodiedComputerEnv(gym.Env):
             "real_body_robot": bool(res.get("real_body_robot", self.real_body_robot)),
             "grounding_ok": bool(res.get("grounding_ok", self.grounding_ok)),
             "env_preset": str(res.get("env_preset", self.env_preset)),
+            "acoustic_profile": str(res.get("acoustic_profile", self.acoustic_profile)),
             "humans_count": int(res.get("humans_count", self.humans_count)),
+            "self_collision_count": int(res.get("self_collision_count", 0)),
+            "fat_finger_events": int(res.get("fat_finger_events", 0)),
             "step": self._step_count,
             "sim_time": float(res.get("sim_time", 0.0)),
             "ee_pos": list(res.get("ee_pos", [0.0, 0.0, 0.0])),

@@ -541,8 +541,31 @@ export function buildWorkstationScene({
     { id: 'hand-kbcase', a: robot.handBodies, b: ['kb-case'], friction: 0.70, restitution: 0.14, report: ['count', 'normal', 'slip', 'point'] },
     { id: 'hand-mouse', a: robot.handBodies, b: ['mouse', 'mouse-lmb', 'mouse-rmb'], friction: 0.88, restitution: 0.08, report: ['count', 'normal', 'slip', 'point'] },
   ];
-  for (let i = 0; i < allRobotBodyIds.length - 1; i++) {
-    contacts.push({ id: `rself-${i}`, a: allRobotBodyIds[i], b: allRobotBodyIds.slice(i + 1), collide: false });
+  // HONEST SELF-COLLISION: only disable collisions between directly-jointed adjacent parent-child links!
+  // All non-adjacent robot links (e.g. forearm vs torso, left hand vs right hand) collide physically in Rapier.
+  const adjacentPairs = new Set();
+  for (const c of robot.constraints) {
+    if (c.a && c.b) {
+      adjacentPairs.add(`${c.a}|${c.b}`);
+      adjacentPairs.add(`${c.b}|${c.a}`);
+    }
+  }
+  let adjIdx = 0;
+  for (let i = 0; i < allRobotBodyIds.length; i++) {
+    const a = allRobotBodyIds[i];
+    const adjList = [];
+    for (let j = i + 1; j < allRobotBodyIds.length; j++) {
+      const b = allRobotBodyIds[j];
+      if (adjacentPairs.has(`${a}|${b}`)) adjList.push(b);
+    }
+    if (adjList.length) {
+      contacts.push({ id: `radj-${adjIdx++}`, a, b: adjList, collide: false });
+    }
+  }
+  // Explicitly report non-adjacent self-collisions between hands/forearms and torso/head for honest telemetry!
+  const nonAdjTorso = allRobotBodyIds.filter(id => id.includes('torso') || id.includes('pelvis') || id.includes('head'));
+  if (robot.handBodies.length && nonAdjTorso.length) {
+    contacts.push({ id: 'robot-self-collision', a: robot.handBodies, b: nonAdjTorso, friction: 0.5, restitution: 0.08, report: ['count', 'normal'] });
   }
 
   const particles = ws.particles.map(p => ({
@@ -568,6 +591,7 @@ export function buildWorkstationScene({
     keys,
     robot,
     grounding,
+    cadBodyLooks: ws.cadBodyLooks ?? null,
     humans: ws.humans ?? [],
     humanPolicies: ws.humanPolicies ?? [],
     workplaceMeta: ws.meta ?? { preset: envPreset, theme: 'modern_office' },

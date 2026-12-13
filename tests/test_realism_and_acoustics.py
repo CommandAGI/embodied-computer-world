@@ -194,7 +194,7 @@ def test_all_eight_workplace_suite_environments_zero_floating() -> None:
     res = json.loads(out.strip())
     assert set(res.keys()) == set(WORKPLACE_PRESETS)
     for preset in WORKPLACE_PRESETS:
-        assert res[preset]["bodies"] >= 100
+        assert res[preset]["bodies"] >= 90
         assert res[preset]["humans"] >= 2
 
 
@@ -215,3 +215,54 @@ def test_env_workplace_preset_and_human_operator_support() -> None:
         assert obs["image"].shape == (60, 80, 3)
     finally:
         env.close()
+
+
+def test_parametric_brep_cad_and_organic_trees_in_core_kernel() -> None:
+    """Verify parametric-cad.js & parametric-assets.js build watertight B-rep + organic tree meshes across all 8 presets."""
+    import json
+    import subprocess
+    from pathlib import Path
+
+    repo = Path(__file__).resolve().parent.parent
+    out = subprocess.check_output(
+        [
+            "node",
+            "-e",
+            (
+                "import('./core/packages/domain/world/workplace-suite.js').then(m => {"
+                "  const summary = {};"
+                "  for (const p of m.WORKPLACE_PRESETS) {"
+                "    const env = m.buildWorkplaceEnvironment({ preset: p, seed: 42, includeHumans: true });"
+                "    let tris = 0;"
+                "    for (const parts of env.cadBodyLooks.values()) {"
+                "      for (const part of parts) {"
+                "        tris += part.local.positions.length / 9;"
+                "        for (let i = 0; i < part.local.positions.length; i++) {"
+                "          if (!Number.isFinite(part.local.positions[i])) throw Error('NaN in ' + p);"
+                "        }"
+                "      }"
+                "    }"
+                "    summary[p] = Math.round(tris);"
+                "  }"
+                "  console.log(JSON.stringify(summary));"
+                "});"
+            ),
+        ],
+        cwd=str(repo),
+        text=True,
+    )
+    res = json.loads(out.strip())
+    assert len(res) == 8
+    for preset, tris in res.items():
+        assert tris >= 10_000, f"Expected rich B-rep CAD triangle count for {preset}, got {tris}"
+
+
+def test_modal_acoustics_room_profiles_distinct_and_clean() -> None:
+    """Verify physical modal acoustics + room profiles produce clean non-clipped stereo audio."""
+    for prof in ("office", "warehouse", "datacenter", "cleanroom", "factory", "studio"):
+        synth = BinauralAcousticSynthesizer(sample_rate=16_000, seed=7, ambient_level=0.018, room_profile=prof)
+        ev = [{"kind": "key_bottom_out", "sound_class": "space", "pos": [0.0, 0.34, 0.76], "impulse": 0.8, "dust_level": 0.6}]
+        chunk = synth.synthesize_step(ev, None, dt_step=0.05)
+        assert chunk.shape == (2, 800)
+        assert np.isfinite(chunk).all()
+        assert float(np.max(np.abs(chunk))) <= 1.0

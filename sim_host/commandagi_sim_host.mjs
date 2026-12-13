@@ -95,6 +95,9 @@ class CommandAGISimSession {
     this.humanDev = null;
     this.humanUnits = [];
     this.envTheme = 'modern_office';
+    this.acousticProfile = 'office';
+    this.selfCollisionCount = 0;
+    this.fatFingerEvents = 0;
     this.realG1 = null;
     this.nativeRobot = null;
     this.humanOperator = null;
@@ -171,6 +174,15 @@ class CommandAGISimSession {
     this.skinnedLooks = null;
     this.humanUnits = [];
     this.boundCad = null;
+    this.selfCollisionCount = 0;
+    this.fatFingerEvents = 0;
+
+    const mergeCadLooks = (cadMap, extraMap = null) => {
+      const merged = new Map();
+      if (cadMap) for (const [k, v] of cadMap.entries()) merged.set(k, v);
+      if (extraMap) for (const [k, v] of extraMap.entries()) merged.set(k, v);
+      return merged.size ? merged : null;
+    };
 
     // Load local MakeHuman CC0 human-avatar device once if humans are requested or robot is human-avatar
     const slug = String(this.config.robotSpec?.slug || '').toLowerCase();
@@ -248,10 +260,11 @@ class CommandAGISimSession {
       const grounding = auditWorkstationGrounding(ws.bodies);
       if (!grounding.ok) throw Error(`Workstation grounding violation: ${JSON.stringify(grounding.violations)}`);
       this.envTheme = ws.meta?.theme || 'modern_office';
+      this.acousticProfile = ws.meta?.acousticProfile || 'office';
 
       const operator = {
         id: 'op-human',
-        at: [0.0, -0.02, 0.0],
+        at: [0.0, -0.18, 0.0],
         yaw: Math.PI / 2,
         look: HUMAN_LOOKS.maya,
       };
@@ -260,7 +273,7 @@ class CommandAGISimSession {
         kind: 'humanoid',
         unit: 'op-human',
         repeat: true,
-        routine: [{ do: 'idle', activity: 'type', at: [-0.04, 0.375, 0.77], seconds: 30 }],
+        routine: [{ do: 'idle', activity: 'type', at: [-0.04, 0.28, 0.80], seconds: 30 }],
       };
       const extras = buildHumanExtras(ws);
       const allHumans = [operator, ...extras.humanList.filter(h => h.id !== 'maya')];
@@ -273,6 +286,8 @@ class CommandAGISimSession {
         name: `embodied-human-${this.config.envPreset}`,
         hz: 240,
         record_hz: 60,
+        iterations: 16,
+        balance: 'joints',
         gravity: [0, 0, -9.81],
         seed: this.config.seed,
         bodies: ws.bodies,
@@ -288,6 +303,7 @@ class CommandAGISimSession {
         devices: { [this.humanDev.definition.id]: this.humanDev.definition },
       });
       this.policies = policySteps(this.engine, {});
+      this.bodyLooks = mergeCadLooks(ws.cadBodyLooks);
       finishHumanSkins(allHumans);
 
       this.humanOperator = { unit: 'op-human' };
@@ -326,6 +342,7 @@ class CommandAGISimSession {
       const grounding = auditWorkstationGrounding(ws.bodies);
       if (!grounding.ok) throw Error(`Workstation grounding violation: ${JSON.stringify(grounding.violations)}`);
       this.envTheme = ws.meta?.theme || 'modern_office';
+      this.acousticProfile = ws.meta?.acousticProfile || 'office';
 
       const placement = { at: [0.0, 0.04, 0.0], yaw: Math.PI / 2 };
       const keyBodyIds = ws.keys.map(k => k.bodyId);
@@ -348,6 +365,8 @@ class CommandAGISimSession {
         name: `embodied-real-${localDev.slug}`,
         hz: 500,
         record_hz: 60,
+        iterations: 16,
+        ...(extras.humanRobots.length ? { balance: 'joints' } : {}),
         gravity: [0, 0, -9.81],
         seed: this.config.seed,
         bodies: ws.bodies,
@@ -385,7 +404,7 @@ class CommandAGISimSession {
         context: { models: { 'walk.onnx': localDev.walkOnnxBytes } },
       });
       const reach = createG1ComputerReach({ scene: this.engine.scene, definition: localDev.definition, unit: 'g1' });
-      this.bodyLooks = localDev.buildBodyLooks(this.engine.scene.bodies, 'g1', placement);
+      this.bodyLooks = mergeCadLooks(ws.cadBodyLooks, localDev.buildBodyLooks(this.engine.scene.bodies, 'g1', placement));
       finishHumanSkins(extras.humanList);
 
       const actuatedJoints = UPPER_MOTORS.map(name => {
@@ -435,6 +454,7 @@ class CommandAGISimSession {
       const grounding = auditWorkstationGrounding(ws.bodies);
       if (!grounding.ok) throw Error(`Workstation grounding violation: ${JSON.stringify(grounding.violations)}`);
       this.envTheme = ws.meta?.theme || 'modern_office';
+      this.acousticProfile = ws.meta?.acousticProfile || 'office';
 
       const isDualArm = nativeBoltedDev.slug.includes('deskassistant') || nativeModel.joints.length >= 14;
       const dims = nativeBoltedDev.definition.model?.dimensions_mm || [300, 500, 600];
@@ -493,9 +513,16 @@ class CommandAGISimSession {
         const h = Number.isFinite(nativeModel.drawn?.[i]) ? nativeModel.drawn[i] : (j.home ?? 0);
         jInit[j.name] = Math.max(lo + 1e-4, Math.min(hi - 1e-4, h));
       });
-      for (const f of nativeModel.gripper?.fingers.slice(1) ?? []) {
-        const leadName = nativeModel.joints[nativeModel.gripper.index].name;
-        jInit[nativeModel.joints[f.index].name] = jInit[leadName] * f.ratio;
+      // Close parallel gripper jaws tightly together so a real industrial gripper presses with a narrow digit
+      // instead of waving open jaws across multiple keycaps (ZERO fake key cheating!).
+      if (nativeModel.gripper) {
+        const leadIdx = nativeModel.gripper.index;
+        const leadJ = nativeModel.joints[leadIdx];
+        const closedVal = Number.isFinite(leadJ.lo) ? leadJ.lo + 1e-4 : 0;
+        jInit[leadJ.name] = closedVal;
+        for (const f of nativeModel.gripper.fingers.slice(1) ?? []) {
+          jInit[nativeModel.joints[f.index].name] = closedVal * f.ratio;
+        }
       }
 
       const extras = buildHumanExtras(ws);
@@ -508,6 +535,8 @@ class CommandAGISimSession {
         name: `embodied-glb-${nativeBoltedDev.slug}`,
         hz: this.config.hz,
         record_hz: 60,
+        iterations: 16,
+        ...(extras.humanRobots.length ? { balance: 'joints' } : {}),
         gravity: [0, 0, -9.81],
         seed: this.config.seed,
         bodies: [...ws.bodies, ...pedestalBodies],
@@ -531,6 +560,7 @@ class CommandAGISimSession {
       const rObj = this.engine.robots[0];
       const lookPieces = robotLook(rObj.model, nativeBoltedDev.glbMeshes, { forward });
       this.robotLooks = new Map([['r0', lookPieces]]);
+      this.bodyLooks = mergeCadLooks(ws.cadBodyLooks);
       finishHumanSkins(extras.humanList);
 
       const actuatedJoints = rObj.model.joints.map(j => {
@@ -584,10 +614,13 @@ class CommandAGISimSession {
         hz: this.config.hz,
       });
       this.envTheme = this.built.workplaceMeta?.theme || 'modern_office';
+      this.acousticProfile = this.built.workplaceMeta?.acousticProfile || 'office';
       const extras = buildHumanExtras({ humans: this.built.humans, humanPolicies: this.built.humanPolicies });
       if (extras.humanRobots.length && this.humanDev) {
         this.built.scene.robots = extras.humanRobots;
         this.built.scene.policies = extras.humanPolicies;
+        this.built.scene.iterations = 16;
+        this.built.scene.balance = 'joints';
         this.engine = new SimEngine(this.built.scene, {
           rapier: RAPIER,
           devices: { [this.humanDev.definition.id]: this.humanDev.definition },
@@ -601,9 +634,10 @@ class CommandAGISimSession {
       this.boundCad = this.meshBundle
         ? bindRealMeshBundle({ meshBundle: this.meshBundle, robot: this.built.robot, engine: this.engine, restFrame })
         : null;
-      if (this.boundCad) {
-        this.bodyLooks = boundCadToBodyLooks(this.boundCad);
-      }
+      this.bodyLooks = mergeCadLooks(
+        this.built.cadBodyLooks,
+        this.boundCad ? boundCadToBodyLooks(this.boundCad) : null
+      );
     }
 
     this.cache = new Map();
@@ -937,6 +971,7 @@ class CommandAGISimSession {
 
       if (!wasDown && depression >= k.actuateM) {
         this.pressedKeys.add(k.name);
+        if (this.pressedKeys.size >= 2) this.fatFingerEvents += 1;
         peripheralEvents.push({ type: 'key_down', key: k.name });
         acousticEvents.push({
           kind: 'key_click',
@@ -1086,6 +1121,8 @@ class CommandAGISimSession {
           this._kickDustAt(pt, 0.07 * impulse, 0.07);
         } else if (c.id === 'hand-mouse' && deltaN > 2.5) {
           acousticEvents.push({ kind: 'mouse_bump', pos: pt, impulse: impulse * 0.6, slip });
+        } else if (c.id === 'robot-self-collision' && deltaN > 0.5) {
+          this.selfCollisionCount += 1;
         }
       }
     }
@@ -1262,7 +1299,10 @@ class CommandAGISimSession {
       real_body_robot: Boolean(this.realG1 || this.nativeRobot || this.humanOperator),
       grounding_ok: Boolean(this.built.grounding?.ok ?? true),
       env_preset: this.config.envPreset,
+      acoustic_profile: this.acousticProfile,
       humans_count: this.humanUnits.length,
+      self_collision_count: this.selfCollisionCount,
+      fat_finger_events: this.fatFingerEvents,
       ...sensed,
       ee_pos: eeRight,
       ee_left_pos: eeLeft,
