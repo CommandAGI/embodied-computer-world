@@ -1,5 +1,7 @@
 # Physical rollout report
 
+See the [engineering handoff](HANDOFF-ROLLOUTS.md) for the change map, verification coverage and open work in both repositories.
+
 The local `walkthrough.mp4` is the **software preview**. The [frame sheet](benchmarks/results/walkthrough.jpg) shows the recorded scenes, grid and benchmark overlay. The video and stereo tracks both run 107.65 seconds. All 2,153 frames decoded with zero adjacent duplicates. It uses the built-in desktop, software rasterization at 640 × 360 and a 1280 × 720 video composition. It shows 14 runs across 13 environments. The laboratory has separate LIMS and weighing stations. Each clip advances the physics clock at 20 control steps per second. A camera cut within a clip keeps the same episode running. The grid replays aligned portions of nine independent runs.
 
 Docker access and loopback listening were denied in the development sandbox. Headless Chrome could not start. The Linux and WebGL path still needs an end-to-end run with those services available. Offline Three.js tests cover scene setup for every preset with stubbed browser, rasterizer and GPU calls. They cannot establish the image quality of the GPU path.
