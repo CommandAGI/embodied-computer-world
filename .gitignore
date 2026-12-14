@@ -12,3 +12,6 @@ node_modules/
 preview_frames/
 episodes/
 .DS_Store
+
+# Keep compact SHA-256 verified empirical calibration audio excerpts
+!benchmarks/empirical_data/*.wav
