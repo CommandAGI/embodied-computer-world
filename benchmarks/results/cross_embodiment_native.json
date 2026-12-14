@@ -1,0 +1,6357 @@
+{
+  "metadata": {
+    "policy_class": "CrossEmbodimentOperationalPolicy",
+    "policy_path": "benchmarks/results/cross_embodiment_policy.npz",
+    "task": "Zero-shot cross-embodiment physical manipulation (space press/release + non-computer domains)",
+    "success_criteria": "keys == ['space'] and released == ['space'] and causality_report['ok'] is True (typing_probes=False)",
+    "train_native_robots": [
+      "franka-research-3",
+      "techman-tm5-900",
+      "so100-follower-arm",
+      "umi-franka-panda"
+    ],
+    "held_out_native_robots": [
+      "universal-robots-ur5e",
+      "universal-robots-ur7e",
+      "ufactory-xarm6",
+      "ufactory-lite6",
+      "doosan-a0509",
+      "so101-follower-arm",
+      "unitree-z1",
+      "commandagi-deskassistant-002",
+      "unitree-g1"
+    ],
+    "train_held_out_disjoint": true,
+    "train_seeds": [
+      7,
+      17,
+      29,
+      42,
+      103,
+      137
+    ],
+    "eval_seeds": [
+      88,
+      101,
+      202
+    ],
+    "held_out_environments": [
+      "trading_desk",
+      "datacenter_noc",
+      "social_coworking",
+      "office_1970s",
+      "creative_studio"
+    ],
+    "training": {
+      "round": 2,
+      "device": "cuda",
+      "gpu_name": "NVIDIA GB10",
+      "torch_version": "2.14.0+cu130",
+      "epochs": 200,
+      "hidden_dim": 128,
+      "dataset_rows": 26647,
+      "real_native_glb_rows": 2927,
+      "best_val_loss": 0.002905,
+      "val_ee_step_rmse_mm": 1.3366,
+      "train_seconds": 27.74,
+      "param_count": 28612
+    },
+    "eval_wall_seconds": 41.78
+  },
+  "training_control_fr3": [
+    {
+      "robot": "franka-research-3",
+      "preset": "modern_office",
+      "seed": 88,
+      "domain": "computer_work",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 9,
+      "active_chain_dof": 7,
+      "active_chain_joints": [
+        "fr3_joint1",
+        "fr3_joint2",
+        "fr3_joint3",
+        "fr3_joint4",
+        "fr3_joint5",
+        "fr3_joint6",
+        "fr3_joint7"
+      ],
+      "is_tilted_flange": false,
+      "workspace_reach_m": 1.4227,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {
+        "key_down": 1
+      },
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 11.45,
+      "max_audio_rms": 0.2849,
+      "max_contact_force_n": 0.65,
+      "actuation_travel_mm": 4.0,
+      "steps_executed": 41,
+      "success": true,
+      "failure_reason": null,
+      "domain_details": {
+        "acoustic_event_count": 3,
+        "acoustic_events": [
+          {
+            "kind": "key_click",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190570831298828,
+              0.336900146484375,
+              0.7563187255859375
+            ],
+            "impulse": 0.5944222586495602,
+            "dust_level": 0.4964141058543703
+          },
+          {
+            "kind": "key_bottom_out",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.051906291961669924,
+              0.3369002685546875,
+              0.7550263671875
+            ],
+            "impulse": 0.72,
+            "dust_level": 0.47141410585437027
+          },
+          {
+            "kind": "key_release",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.051906234741210935,
+              0.33689990234375,
+              0.7580887451171875
+            ],
+            "impulse": 0.22,
+            "dust_level": 0.47141410585437027
+          }
+        ]
+      },
+      "environment_held_out": false,
+      "embodiment_held_out": false,
+      "adversarial_hover_only": false
+    },
+    {
+      "robot": "franka-research-3",
+      "preset": "modern_office",
+      "seed": 101,
+      "domain": "computer_work",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 9,
+      "active_chain_dof": 7,
+      "active_chain_joints": [
+        "fr3_joint1",
+        "fr3_joint2",
+        "fr3_joint3",
+        "fr3_joint4",
+        "fr3_joint5",
+        "fr3_joint6",
+        "fr3_joint7"
+      ],
+      "is_tilted_flange": false,
+      "workspace_reach_m": 1.4227,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {
+        "key_down": 1
+      },
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 8.64,
+      "max_audio_rms": 0.31868,
+      "max_contact_force_n": 0.65,
+      "actuation_travel_mm": 4.0,
+      "steps_executed": 94,
+      "success": true,
+      "failure_reason": null,
+      "domain_details": {
+        "acoustic_event_count": 3,
+        "acoustic_events": [
+          {
+            "kind": "key_click",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.051905624389648436,
+              0.33689996337890626,
+              0.7563246459960937
+            ],
+            "impulse": 0.5937879289899636,
+            "dust_level": 0.5923152365134103
+          },
+          {
+            "kind": "key_bottom_out",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190575790405273,
+              0.33689993286132813,
+              0.7550838012695312
+            ],
+            "impulse": 0.72,
+            "dust_level": 0.5673152365134103
+          },
+          {
+            "kind": "key_release",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190625,
+              0.3368999938964844,
+              0.7582356567382813
+            ],
+            "impulse": 0.22,
+            "dust_level": 0.5673152365134103
+          }
+        ]
+      },
+      "environment_held_out": false,
+      "embodiment_held_out": false,
+      "adversarial_hover_only": false
+    },
+    {
+      "robot": "franka-research-3",
+      "preset": "modern_office",
+      "seed": 202,
+      "domain": "computer_work",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 9,
+      "active_chain_dof": 7,
+      "active_chain_joints": [
+        "fr3_joint1",
+        "fr3_joint2",
+        "fr3_joint3",
+        "fr3_joint4",
+        "fr3_joint5",
+        "fr3_joint6",
+        "fr3_joint7"
+      ],
+      "is_tilted_flange": false,
+      "workspace_reach_m": 1.4227,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {
+        "key_down": 1
+      },
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 6.54,
+      "max_audio_rms": 0.27226,
+      "max_contact_force_n": 0.65,
+      "actuation_travel_mm": 4.0,
+      "steps_executed": 94,
+      "success": true,
+      "failure_reason": null,
+      "domain_details": {
+        "acoustic_event_count": 3,
+        "acoustic_events": [
+          {
+            "kind": "key_click",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190671920776367,
+              0.3369000244140625,
+              0.7555238037109375
+            ],
+            "impulse": 0.6795924595424137,
+            "dust_level": 0.5594409355445771
+          },
+          {
+            "kind": "key_bottom_out",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190670776367187,
+              0.33690008544921873,
+              0.7545301513671875
+            ],
+            "impulse": 0.72,
+            "dust_level": 0.5344409355445771
+          },
+          {
+            "kind": "key_release",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190652847290039,
+              0.33689950561523435,
+              0.757722900390625
+            ],
+            "impulse": 0.22,
+            "dust_level": 0.5344409355445771
+          }
+        ]
+      },
+      "environment_held_out": false,
+      "embodiment_held_out": false,
+      "adversarial_hover_only": false
+    }
+  ],
+  "native_device_robots_held_out": [
+    {
+      "robot": "universal-robots-ur5e",
+      "preset": "modern_office",
+      "seed": 88,
+      "domain": "computer_work",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "active_chain_dof": 6,
+      "active_chain_joints": [
+        "shoulder_pan_joint",
+        "shoulder_lift_joint",
+        "elbow_joint",
+        "wrist_1_joint",
+        "wrist_2_joint",
+        "wrist_3_joint"
+      ],
+      "is_tilted_flange": true,
+      "workspace_reach_m": 1.4647,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {
+        "key_down": 1
+      },
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 1.47,
+      "max_audio_rms": 0.03757,
+      "max_contact_force_n": 0.65,
+      "actuation_travel_mm": 4.0,
+      "steps_executed": 71,
+      "success": true,
+      "failure_reason": null,
+      "domain_details": {
+        "acoustic_event_count": 2,
+        "acoustic_events": [
+          {
+            "kind": "key_click",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190628433227539,
+              0.3369002685546875,
+              0.7564710083007813
+            ],
+            "impulse": 0.5781062534877246,
+            "dust_level": 0.4964141058543703
+          },
+          {
+            "kind": "key_release",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190625,
+              0.3368999938964844,
+              0.7582985229492187
+            ],
+            "impulse": 0.22,
+            "dust_level": 0.47141410585437027
+          }
+        ]
+      },
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "adversarial_hover_only": false
+    },
+    {
+      "robot": "universal-robots-ur5e",
+      "preset": "modern_office",
+      "seed": 101,
+      "domain": "computer_work",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "active_chain_dof": 6,
+      "active_chain_joints": [
+        "shoulder_pan_joint",
+        "shoulder_lift_joint",
+        "elbow_joint",
+        "wrist_1_joint",
+        "wrist_2_joint",
+        "wrist_3_joint"
+      ],
+      "is_tilted_flange": true,
+      "workspace_reach_m": 1.4647,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {
+        "key_down": 1
+      },
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 0.28,
+      "max_audio_rms": 0.03787,
+      "max_contact_force_n": 0.65,
+      "actuation_travel_mm": 4.0,
+      "steps_executed": 72,
+      "success": true,
+      "failure_reason": null,
+      "domain_details": {
+        "acoustic_event_count": 2,
+        "acoustic_events": [
+          {
+            "kind": "key_click",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190634918212891,
+              0.336900146484375,
+              0.7567711791992188
+            ],
+            "impulse": 0.5459450857979946,
+            "dust_level": 0.5923152365134103
+          },
+          {
+            "kind": "key_release",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190625,
+              0.3368999938964844,
+              0.7583175048828125
+            ],
+            "impulse": 0.22,
+            "dust_level": 0.5673152365134103
+          }
+        ]
+      },
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "adversarial_hover_only": false
+    },
+    {
+      "robot": "universal-robots-ur5e",
+      "preset": "modern_office",
+      "seed": 202,
+      "domain": "computer_work",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "active_chain_dof": 6,
+      "active_chain_joints": [
+        "shoulder_pan_joint",
+        "shoulder_lift_joint",
+        "elbow_joint",
+        "wrist_1_joint",
+        "wrist_2_joint",
+        "wrist_3_joint"
+      ],
+      "is_tilted_flange": true,
+      "workspace_reach_m": 1.4647,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {
+        "key_down": 1
+      },
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 1.62,
+      "max_audio_rms": 0.03786,
+      "max_contact_force_n": 0.65,
+      "actuation_travel_mm": 4.0,
+      "steps_executed": 72,
+      "success": true,
+      "failure_reason": null,
+      "domain_details": {
+        "acoustic_event_count": 2,
+        "acoustic_events": [
+          {
+            "kind": "key_click",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190627670288086,
+              0.336900146484375,
+              0.7561574096679687
+            ],
+            "impulse": 0.611706107003355,
+            "dust_level": 0.5594409355445771
+          },
+          {
+            "kind": "key_release",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190625,
+              0.3368999938964844,
+              0.7581810302734375
+            ],
+            "impulse": 0.22,
+            "dust_level": 0.5344409355445771
+          }
+        ]
+      },
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "adversarial_hover_only": false
+    },
+    {
+      "robot": "universal-robots-ur7e",
+      "preset": "modern_office",
+      "seed": 88,
+      "domain": "computer_work",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "active_chain_dof": 6,
+      "active_chain_joints": [
+        "shoulder_pan_joint",
+        "shoulder_lift_joint",
+        "elbow_joint",
+        "wrist_1_joint",
+        "wrist_2_joint",
+        "wrist_3_joint"
+      ],
+      "is_tilted_flange": true,
+      "workspace_reach_m": 1.201,
+      "keys": [],
+      "released": [],
+      "clean_single_press": false,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {},
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 46.4,
+      "max_audio_rms": 0.09524,
+      "max_contact_force_n": 0.0,
+      "actuation_travel_mm": 0.0,
+      "steps_executed": 135,
+      "success": false,
+      "failure_reason": "no_key_pressed (min_ee_dist=46.4mm)",
+      "domain_details": {
+        "acoustic_event_count": 0,
+        "acoustic_events": []
+      },
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "adversarial_hover_only": false
+    },
+    {
+      "robot": "universal-robots-ur7e",
+      "preset": "modern_office",
+      "seed": 101,
+      "domain": "computer_work",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "active_chain_dof": 6,
+      "active_chain_joints": [
+        "shoulder_pan_joint",
+        "shoulder_lift_joint",
+        "elbow_joint",
+        "wrist_1_joint",
+        "wrist_2_joint",
+        "wrist_3_joint"
+      ],
+      "is_tilted_flange": true,
+      "workspace_reach_m": 1.201,
+      "keys": [],
+      "released": [],
+      "clean_single_press": false,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {},
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 44.56,
+      "max_audio_rms": 0.09825,
+      "max_contact_force_n": 0.0,
+      "actuation_travel_mm": 0.0,
+      "steps_executed": 135,
+      "success": false,
+      "failure_reason": "no_key_pressed (min_ee_dist=44.6mm)",
+      "domain_details": {
+        "acoustic_event_count": 0,
+        "acoustic_events": []
+      },
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "adversarial_hover_only": false
+    },
+    {
+      "robot": "universal-robots-ur7e",
+      "preset": "modern_office",
+      "seed": 202,
+      "domain": "computer_work",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "active_chain_dof": 6,
+      "active_chain_joints": [
+        "shoulder_pan_joint",
+        "shoulder_lift_joint",
+        "elbow_joint",
+        "wrist_1_joint",
+        "wrist_2_joint",
+        "wrist_3_joint"
+      ],
+      "is_tilted_flange": true,
+      "workspace_reach_m": 1.201,
+      "keys": [],
+      "released": [],
+      "clean_single_press": false,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {},
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 40.73,
+      "max_audio_rms": 0.1023,
+      "max_contact_force_n": 0.0,
+      "actuation_travel_mm": 0.0,
+      "steps_executed": 135,
+      "success": false,
+      "failure_reason": "no_key_pressed (min_ee_dist=40.7mm)",
+      "domain_details": {
+        "acoustic_event_count": 0,
+        "acoustic_events": []
+      },
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "adversarial_hover_only": false
+    },
+    {
+      "robot": "ufactory-xarm6",
+      "preset": "modern_office",
+      "seed": 88,
+      "domain": "computer_work",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "active_chain_dof": 6,
+      "active_chain_joints": [
+        "j1",
+        "j2",
+        "j3",
+        "j4",
+        "j5",
+        "j6"
+      ],
+      "is_tilted_flange": true,
+      "workspace_reach_m": 1.0309,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {
+        "key_down": 1
+      },
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 4.85,
+      "max_audio_rms": 0.09308,
+      "max_contact_force_n": 0.65,
+      "actuation_travel_mm": 4.0,
+      "steps_executed": 62,
+      "success": true,
+      "failure_reason": null,
+      "domain_details": {
+        "acoustic_event_count": 3,
+        "acoustic_events": [
+          {
+            "kind": "key_click",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.0519053840637207,
+              0.3368993225097656,
+              0.7567218627929687
+            ],
+            "impulse": 0.5512289864676434,
+            "dust_level": 0.4964141058543703
+          },
+          {
+            "kind": "key_bottom_out",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05193342971801758,
+              0.33692312622070314,
+              0.7543876953125
+            ],
+            "impulse": 0.72,
+            "dust_level": 0.47141410585437027
+          },
+          {
+            "kind": "key_release",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190625,
+              0.3368999938964844,
+              0.7579906616210937
+            ],
+            "impulse": 0.22,
+            "dust_level": 0.47141410585437027
+          }
+        ]
+      },
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "adversarial_hover_only": false
+    },
+    {
+      "robot": "ufactory-xarm6",
+      "preset": "modern_office",
+      "seed": 101,
+      "domain": "computer_work",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "active_chain_dof": 6,
+      "active_chain_joints": [
+        "j1",
+        "j2",
+        "j3",
+        "j4",
+        "j5",
+        "j6"
+      ],
+      "is_tilted_flange": true,
+      "workspace_reach_m": 1.0309,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {
+        "key_down": 1
+      },
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 3.99,
+      "max_audio_rms": 0.09328,
+      "max_contact_force_n": 0.65,
+      "actuation_travel_mm": 4.0,
+      "steps_executed": 62,
+      "success": true,
+      "failure_reason": null,
+      "domain_details": {
+        "acoustic_event_count": 3,
+        "acoustic_events": [
+          {
+            "kind": "key_click",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190627670288086,
+              0.3369013671875,
+              0.756260009765625
+            ],
+            "impulse": 0.6007132393973249,
+            "dust_level": 0.5923152365134103
+          },
+          {
+            "kind": "key_bottom_out",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.051917724609375,
+              0.3369515380859375,
+              0.7543478393554688
+            ],
+            "impulse": 0.72,
+            "dust_level": 0.5673152365134103
+          },
+          {
+            "kind": "key_release",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190625,
+              0.3368999938964844,
+              0.7578555908203125
+            ],
+            "impulse": 0.22,
+            "dust_level": 0.5673152365134103
+          }
+        ]
+      },
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "adversarial_hover_only": false
+    },
+    {
+      "robot": "ufactory-xarm6",
+      "preset": "modern_office",
+      "seed": 202,
+      "domain": "computer_work",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "active_chain_dof": 6,
+      "active_chain_joints": [
+        "j1",
+        "j2",
+        "j3",
+        "j4",
+        "j5",
+        "j6"
+      ],
+      "is_tilted_flange": true,
+      "workspace_reach_m": 1.0309,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {
+        "key_down": 1
+      },
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 6.04,
+      "max_audio_rms": 0.09311,
+      "max_contact_force_n": 0.65,
+      "actuation_travel_mm": 4.0,
+      "steps_executed": 62,
+      "success": true,
+      "failure_reason": null,
+      "domain_details": {
+        "acoustic_event_count": 3,
+        "acoustic_events": [
+          {
+            "kind": "key_click",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190547561645508,
+              0.33689898681640623,
+              0.7544114379882813
+            ],
+            "impulse": 0.7987745012555857,
+            "dust_level": 0.5594409355445771
+          },
+          {
+            "kind": "key_bottom_out",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190547561645508,
+              0.33689898681640623,
+              0.7544114379882813
+            ],
+            "impulse": 0.72,
+            "dust_level": 0.5344409355445771
+          },
+          {
+            "kind": "key_release",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190625,
+              0.3368999938964844,
+              0.7574979858398437
+            ],
+            "impulse": 0.22,
+            "dust_level": 0.5344409355445771
+          }
+        ]
+      },
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "adversarial_hover_only": false
+    },
+    {
+      "robot": "ufactory-lite6",
+      "preset": "modern_office",
+      "seed": 88,
+      "domain": "computer_work",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "active_chain_dof": 6,
+      "active_chain_joints": [
+        "j1",
+        "j2",
+        "j3",
+        "j4",
+        "j5",
+        "j6"
+      ],
+      "is_tilted_flange": true,
+      "workspace_reach_m": 0.7499,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {
+        "key_down": 1
+      },
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 14.61,
+      "max_audio_rms": 0.16492,
+      "max_contact_force_n": 0.65,
+      "actuation_travel_mm": 4.0,
+      "steps_executed": 43,
+      "success": true,
+      "failure_reason": null,
+      "domain_details": {
+        "acoustic_event_count": 3,
+        "acoustic_events": [
+          {
+            "kind": "key_click",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.051907337188720704,
+              0.3369001770019531,
+              0.755883544921875
+            ],
+            "impulse": 0.6410487583705371,
+            "dust_level": 0.4964141058543703
+          },
+          {
+            "kind": "key_bottom_out",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.051907676696777344,
+              0.33689190673828123,
+              0.7543807983398437
+            ],
+            "impulse": 0.72,
+            "dust_level": 0.47141410585437027
+          },
+          {
+            "kind": "key_release",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190625,
+              0.3368999938964844,
+              0.7575928955078125
+            ],
+            "impulse": 0.22,
+            "dust_level": 0.47141410585437027
+          }
+        ]
+      },
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "adversarial_hover_only": false
+    },
+    {
+      "robot": "ufactory-lite6",
+      "preset": "modern_office",
+      "seed": 101,
+      "domain": "computer_work",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "active_chain_dof": 6,
+      "active_chain_joints": [
+        "j1",
+        "j2",
+        "j3",
+        "j4",
+        "j5",
+        "j6"
+      ],
+      "is_tilted_flange": true,
+      "workspace_reach_m": 0.7499,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {
+        "key_down": 1
+      },
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 9.94,
+      "max_audio_rms": 0.16555,
+      "max_contact_force_n": 0.65,
+      "actuation_travel_mm": 4.0,
+      "steps_executed": 43,
+      "success": true,
+      "failure_reason": null,
+      "domain_details": {
+        "acoustic_event_count": 3,
+        "acoustic_events": [
+          {
+            "kind": "key_click",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190719223022461,
+              0.33690008544921873,
+              0.756028564453125
+            ],
+            "impulse": 0.625510951450893,
+            "dust_level": 0.5923152365134103
+          },
+          {
+            "kind": "key_bottom_out",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190625,
+              0.3368999938964844,
+              0.7546485595703125
+            ],
+            "impulse": 0.72,
+            "dust_level": 0.5673152365134103
+          },
+          {
+            "kind": "key_release",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190625,
+              0.3368999938964844,
+              0.7579698486328125
+            ],
+            "impulse": 0.22,
+            "dust_level": 0.5673152365134103
+          }
+        ]
+      },
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "adversarial_hover_only": false
+    },
+    {
+      "robot": "ufactory-lite6",
+      "preset": "modern_office",
+      "seed": 202,
+      "domain": "computer_work",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "active_chain_dof": 6,
+      "active_chain_joints": [
+        "j1",
+        "j2",
+        "j3",
+        "j4",
+        "j5",
+        "j6"
+      ],
+      "is_tilted_flange": true,
+      "workspace_reach_m": 0.7499,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {
+        "key_down": 1
+      },
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 12.32,
+      "max_audio_rms": 0.16568,
+      "max_contact_force_n": 0.65,
+      "actuation_travel_mm": 4.0,
+      "steps_executed": 43,
+      "success": true,
+      "failure_reason": null,
+      "domain_details": {
+        "acoustic_event_count": 3,
+        "acoustic_events": [
+          {
+            "kind": "key_click",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05189849853515625,
+              0.3368748474121094,
+              0.7543555908203124
+            ],
+            "impulse": 0.8047581263951002,
+            "dust_level": 0.5594409355445771
+          },
+          {
+            "kind": "key_bottom_out",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05189849853515625,
+              0.3368748474121094,
+              0.7543555908203124
+            ],
+            "impulse": 0.72,
+            "dust_level": 0.5344409355445771
+          },
+          {
+            "kind": "key_release",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190625,
+              0.3368999938964844,
+              0.757505615234375
+            ],
+            "impulse": 0.22,
+            "dust_level": 0.5344409355445771
+          }
+        ]
+      },
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "adversarial_hover_only": false
+    },
+    {
+      "robot": "doosan-a0509",
+      "preset": "modern_office",
+      "seed": 88,
+      "domain": "computer_work",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "active_chain_dof": 6,
+      "active_chain_joints": [
+        "joint_1",
+        "joint_2",
+        "joint_3",
+        "joint_4",
+        "joint_5",
+        "joint_6"
+      ],
+      "is_tilted_flange": true,
+      "workspace_reach_m": 1.056,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {
+        "key_down": 1
+      },
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 12.59,
+      "max_audio_rms": 0.13331,
+      "max_contact_force_n": 0.65,
+      "actuation_travel_mm": 4.0,
+      "steps_executed": 67,
+      "success": true,
+      "failure_reason": null,
+      "domain_details": {
+        "acoustic_event_count": 2,
+        "acoustic_events": [
+          {
+            "kind": "key_click",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190625,
+              0.3368999938964844,
+              0.75609521484375
+            ],
+            "impulse": 0.6183698381696512,
+            "dust_level": 0.4964141058543703
+          },
+          {
+            "kind": "key_release",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190625,
+              0.3368999938964844,
+              0.7583303833007813
+            ],
+            "impulse": 0.22,
+            "dust_level": 0.47141410585437027
+          }
+        ]
+      },
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "adversarial_hover_only": false
+    },
+    {
+      "robot": "doosan-a0509",
+      "preset": "modern_office",
+      "seed": 101,
+      "domain": "computer_work",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "active_chain_dof": 6,
+      "active_chain_joints": [
+        "joint_1",
+        "joint_2",
+        "joint_3",
+        "joint_4",
+        "joint_5",
+        "joint_6"
+      ],
+      "is_tilted_flange": true,
+      "workspace_reach_m": 1.056,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {
+        "key_down": 1
+      },
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 11.78,
+      "max_audio_rms": 0.13685,
+      "max_contact_force_n": 0.65,
+      "actuation_travel_mm": 4.0,
+      "steps_executed": 66,
+      "success": true,
+      "failure_reason": null,
+      "domain_details": {
+        "acoustic_event_count": 3,
+        "acoustic_events": [
+          {
+            "kind": "key_click",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190625,
+              0.3368999938964844,
+              0.7547047119140625
+            ],
+            "impulse": 0.7673522949218784,
+            "dust_level": 0.5923152365134103
+          },
+          {
+            "kind": "key_bottom_out",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190625,
+              0.3368999938964844,
+              0.7547047119140625
+            ],
+            "impulse": 0.72,
+            "dust_level": 0.5673152365134103
+          },
+          {
+            "kind": "key_release",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190625,
+              0.3368999938964844,
+              0.7577903442382813
+            ],
+            "impulse": 0.22,
+            "dust_level": 0.5673152365134103
+          }
+        ]
+      },
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "adversarial_hover_only": false
+    },
+    {
+      "robot": "doosan-a0509",
+      "preset": "modern_office",
+      "seed": 202,
+      "domain": "computer_work",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "active_chain_dof": 6,
+      "active_chain_joints": [
+        "joint_1",
+        "joint_2",
+        "joint_3",
+        "joint_4",
+        "joint_5",
+        "joint_6"
+      ],
+      "is_tilted_flange": true,
+      "workspace_reach_m": 1.056,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {
+        "key_down": 1
+      },
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 9.97,
+      "max_audio_rms": 0.13651,
+      "max_contact_force_n": 0.65,
+      "actuation_travel_mm": 4.0,
+      "steps_executed": 65,
+      "success": true,
+      "failure_reason": null,
+      "domain_details": {
+        "acoustic_event_count": 3,
+        "acoustic_events": [
+          {
+            "kind": "key_click",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190776443481445,
+              0.3368990783691406,
+              0.7552933349609375
+            ],
+            "impulse": 0.7042855398995554,
+            "dust_level": 0.5594409355445771
+          },
+          {
+            "kind": "key_bottom_out",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190542221069336,
+              0.33689767456054687,
+              0.7546986694335938
+            ],
+            "impulse": 0.72,
+            "dust_level": 0.5344409355445771
+          },
+          {
+            "kind": "key_release",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190625,
+              0.3368999938964844,
+              0.7574819946289062
+            ],
+            "impulse": 0.22,
+            "dust_level": 0.5344409355445771
+          }
+        ]
+      },
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "adversarial_hover_only": false
+    },
+    {
+      "robot": "so101-follower-arm",
+      "preset": "modern_office",
+      "seed": 88,
+      "domain": "computer_work",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "active_chain_dof": 5,
+      "active_chain_joints": [
+        "shoulder_pan",
+        "shoulder_lift",
+        "elbow_flex",
+        "wrist_flex",
+        "wrist_roll"
+      ],
+      "is_tilted_flange": false,
+      "workspace_reach_m": 0.5514,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {
+        "key_down": 1
+      },
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 12.38,
+      "max_audio_rms": 0.2048,
+      "max_contact_force_n": 0.65,
+      "actuation_travel_mm": 4.0,
+      "steps_executed": 44,
+      "success": true,
+      "failure_reason": null,
+      "domain_details": {
+        "acoustic_event_count": 3,
+        "acoustic_events": [
+          {
+            "kind": "key_click",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05191557693481445,
+              0.3368953552246094,
+              0.754382568359375
+            ],
+            "impulse": 0.8018676757812551,
+            "dust_level": 0.4964141058543703
+          },
+          {
+            "kind": "key_bottom_out",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05191557693481445,
+              0.3368953552246094,
+              0.754382568359375
+            ],
+            "impulse": 0.72,
+            "dust_level": 0.47141410585437027
+          },
+          {
+            "kind": "key_release",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190625,
+              0.3368999938964844,
+              0.7583505859375
+            ],
+            "impulse": 0.22,
+            "dust_level": 0.47141410585437027
+          }
+        ]
+      },
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "adversarial_hover_only": false
+    },
+    {
+      "robot": "so101-follower-arm",
+      "preset": "modern_office",
+      "seed": 101,
+      "domain": "computer_work",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "active_chain_dof": 5,
+      "active_chain_joints": [
+        "shoulder_pan",
+        "shoulder_lift",
+        "elbow_flex",
+        "wrist_flex",
+        "wrist_roll"
+      ],
+      "is_tilted_flange": false,
+      "workspace_reach_m": 0.5514,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {
+        "key_down": 1
+      },
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 12.38,
+      "max_audio_rms": 0.20474,
+      "max_contact_force_n": 0.65,
+      "actuation_travel_mm": 4.0,
+      "steps_executed": 44,
+      "success": true,
+      "failure_reason": null,
+      "domain_details": {
+        "acoustic_event_count": 3,
+        "acoustic_events": [
+          {
+            "kind": "key_click",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.051907791137695315,
+              0.3369006652832031,
+              0.7565842895507813
+            ],
+            "impulse": 0.5659689767020119,
+            "dust_level": 0.5923152365134103
+          },
+          {
+            "kind": "key_bottom_out",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190625,
+              0.3368999938964844,
+              0.7546305541992188
+            ],
+            "impulse": 0.72,
+            "dust_level": 0.5673152365134103
+          },
+          {
+            "kind": "key_release",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190625,
+              0.3368999938964844,
+              0.7576829833984375
+            ],
+            "impulse": 0.22,
+            "dust_level": 0.5673152365134103
+          }
+        ]
+      },
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "adversarial_hover_only": false
+    },
+    {
+      "robot": "so101-follower-arm",
+      "preset": "modern_office",
+      "seed": 202,
+      "domain": "computer_work",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "active_chain_dof": 5,
+      "active_chain_joints": [
+        "shoulder_pan",
+        "shoulder_lift",
+        "elbow_flex",
+        "wrist_flex",
+        "wrist_roll"
+      ],
+      "is_tilted_flange": false,
+      "workspace_reach_m": 0.5514,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {
+        "key_down": 1
+      },
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 11.44,
+      "max_audio_rms": 0.20292,
+      "max_contact_force_n": 0.65,
+      "actuation_travel_mm": 4.0,
+      "steps_executed": 45,
+      "success": true,
+      "failure_reason": null,
+      "domain_details": {
+        "acoustic_event_count": 3,
+        "acoustic_events": [
+          {
+            "kind": "key_click",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190675354003906,
+              0.3368582763671875,
+              0.7544549560546875
+            ],
+            "impulse": 0.7941118512834892,
+            "dust_level": 0.5594409355445771
+          },
+          {
+            "kind": "key_bottom_out",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190675354003906,
+              0.3368582763671875,
+              0.7544549560546875
+            ],
+            "impulse": 0.72,
+            "dust_level": 0.5344409355445771
+          },
+          {
+            "kind": "key_release",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190625,
+              0.3368999938964844,
+              0.757689453125
+            ],
+            "impulse": 0.22,
+            "dust_level": 0.5344409355445771
+          }
+        ]
+      },
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "adversarial_hover_only": false
+    },
+    {
+      "robot": "unitree-z1",
+      "preset": "modern_office",
+      "seed": 88,
+      "domain": "computer_work",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 7,
+      "active_chain_dof": 6,
+      "active_chain_joints": [
+        "joint1",
+        "joint2",
+        "joint3",
+        "joint4",
+        "joint5",
+        "joint6"
+      ],
+      "is_tilted_flange": false,
+      "workspace_reach_m": 0.9842,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {
+        "key_down": 1
+      },
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 8.88,
+      "max_audio_rms": 0.18373,
+      "max_contact_force_n": 0.65,
+      "actuation_travel_mm": 4.0,
+      "steps_executed": 45,
+      "success": true,
+      "failure_reason": null,
+      "domain_details": {
+        "acoustic_event_count": 3,
+        "acoustic_events": [
+          {
+            "kind": "key_click",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.051906139373779296,
+              0.33689950561523435,
+              0.7560244140625
+            ],
+            "impulse": 0.6259556361607217,
+            "dust_level": 0.4964141058543703
+          },
+          {
+            "kind": "key_bottom_out",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05191622543334961,
+              0.33687582397460936,
+              0.7543485107421875
+            ],
+            "impulse": 0.72,
+            "dust_level": 0.47141410585437027
+          },
+          {
+            "kind": "key_release",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190625,
+              0.3368999938964844,
+              0.758572509765625
+            ],
+            "impulse": 0.22,
+            "dust_level": 0.47141410585437027
+          }
+        ]
+      },
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "adversarial_hover_only": false
+    },
+    {
+      "robot": "unitree-z1",
+      "preset": "modern_office",
+      "seed": 101,
+      "domain": "computer_work",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 7,
+      "active_chain_dof": 6,
+      "active_chain_joints": [
+        "joint1",
+        "joint2",
+        "joint3",
+        "joint4",
+        "joint5",
+        "joint6"
+      ],
+      "is_tilted_flange": false,
+      "workspace_reach_m": 0.9842,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {
+        "key_down": 1
+      },
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 8.29,
+      "max_audio_rms": 0.18803,
+      "max_contact_force_n": 0.65,
+      "actuation_travel_mm": 4.0,
+      "steps_executed": 45,
+      "success": true,
+      "failure_reason": null,
+      "domain_details": {
+        "acoustic_event_count": 3,
+        "acoustic_events": [
+          {
+            "kind": "key_click",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190581893920899,
+              0.3368996276855469,
+              0.7549345703125
+            ],
+            "impulse": 0.7427246093750058,
+            "dust_level": 0.5923152365134103
+          },
+          {
+            "kind": "key_bottom_out",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190581893920899,
+              0.3368996276855469,
+              0.7549345703125
+            ],
+            "impulse": 0.72,
+            "dust_level": 0.5673152365134103
+          },
+          {
+            "kind": "key_release",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190608596801758,
+              0.3369066162109375,
+              0.7586028442382813
+            ],
+            "impulse": 0.22,
+            "dust_level": 0.5673152365134103
+          }
+        ]
+      },
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "adversarial_hover_only": false
+    },
+    {
+      "robot": "unitree-z1",
+      "preset": "modern_office",
+      "seed": 202,
+      "domain": "computer_work",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 7,
+      "active_chain_dof": 6,
+      "active_chain_joints": [
+        "joint1",
+        "joint2",
+        "joint3",
+        "joint4",
+        "joint5",
+        "joint6"
+      ],
+      "is_tilted_flange": false,
+      "workspace_reach_m": 0.9842,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {
+        "key_down": 1
+      },
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 10.38,
+      "max_audio_rms": 0.22365,
+      "max_contact_force_n": 0.65,
+      "actuation_travel_mm": 4.0,
+      "steps_executed": 45,
+      "success": true,
+      "failure_reason": null,
+      "domain_details": {
+        "acoustic_event_count": 3,
+        "acoustic_events": [
+          {
+            "kind": "key_click",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.051906166076660154,
+              0.33689926147460936,
+              0.754774169921875
+            ],
+            "impulse": 0.7599103655134027,
+            "dust_level": 0.5594409355445771
+          },
+          {
+            "kind": "key_bottom_out",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.051906166076660154,
+              0.33689926147460936,
+              0.754774169921875
+            ],
+            "impulse": 0.72,
+            "dust_level": 0.5344409355445771
+          },
+          {
+            "kind": "key_release",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190625,
+              0.3368999938964844,
+              0.757700439453125
+            ],
+            "impulse": 0.22,
+            "dust_level": 0.5344409355445771
+          }
+        ]
+      },
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "adversarial_hover_only": false
+    },
+    {
+      "robot": "commandagi-deskassistant-002",
+      "preset": "modern_office",
+      "seed": 88,
+      "domain": "computer_work",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "dual_arm",
+      "n_joints": 29,
+      "active_chain_dof": 8,
+      "active_chain_joints": [
+        "left_shoulder_pitch",
+        "left_shoulder_roll",
+        "left_upper_arm_yaw",
+        "left_elbow_pitch",
+        "left_wrist_pitch",
+        "left_wrist_roll",
+        "left_middle_base",
+        "left_middle_tip"
+      ],
+      "is_tilted_flange": false,
+      "workspace_reach_m": 0.7156,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {
+        "key_down": 1
+      },
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 6.55,
+      "max_audio_rms": 0.21422,
+      "max_contact_force_n": 0.65,
+      "actuation_travel_mm": 4.0,
+      "steps_executed": 40,
+      "success": true,
+      "failure_reason": null,
+      "domain_details": {
+        "acoustic_event_count": 3,
+        "acoustic_events": [
+          {
+            "kind": "key_click",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.051907020568847655,
+              0.3369024963378906,
+              0.7556741943359375
+            ],
+            "impulse": 0.6634791782924141,
+            "dust_level": 0.4964141058543703
+          },
+          {
+            "kind": "key_bottom_out",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.0519063720703125,
+              0.33689862060546877,
+              0.7544049682617188
+            ],
+            "impulse": 0.72,
+            "dust_level": 0.47141410585437027
+          },
+          {
+            "kind": "key_release",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190625,
+              0.3368999938964844,
+              0.7585670166015624
+            ],
+            "impulse": 0.22,
+            "dust_level": 0.47141410585437027
+          }
+        ]
+      },
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "adversarial_hover_only": false
+    },
+    {
+      "robot": "commandagi-deskassistant-002",
+      "preset": "modern_office",
+      "seed": 101,
+      "domain": "computer_work",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "dual_arm",
+      "n_joints": 29,
+      "active_chain_dof": 8,
+      "active_chain_joints": [
+        "left_shoulder_pitch",
+        "left_shoulder_roll",
+        "left_upper_arm_yaw",
+        "left_elbow_pitch",
+        "left_wrist_pitch",
+        "left_wrist_roll",
+        "left_middle_base",
+        "left_middle_tip"
+      ],
+      "is_tilted_flange": false,
+      "workspace_reach_m": 0.7156,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {
+        "key_down": 1
+      },
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 5.03,
+      "max_audio_rms": 0.21474,
+      "max_contact_force_n": 0.65,
+      "actuation_travel_mm": 4.0,
+      "steps_executed": 40,
+      "success": true,
+      "failure_reason": null,
+      "domain_details": {
+        "acoustic_event_count": 3,
+        "acoustic_events": [
+          {
+            "kind": "key_click",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190632247924805,
+              0.33690228271484374,
+              0.75669873046875
+            ],
+            "impulse": 0.5537074497767887,
+            "dust_level": 0.5923152365134103
+          },
+          {
+            "kind": "key_bottom_out",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.051906269073486326,
+              0.3368990478515625,
+              0.7543984985351563
+            ],
+            "impulse": 0.72,
+            "dust_level": 0.5673152365134103
+          },
+          {
+            "kind": "key_release",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190625,
+              0.3368999938964844,
+              0.7585999755859375
+            ],
+            "impulse": 0.22,
+            "dust_level": 0.5673152365134103
+          }
+        ]
+      },
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "adversarial_hover_only": false
+    },
+    {
+      "robot": "commandagi-deskassistant-002",
+      "preset": "modern_office",
+      "seed": 202,
+      "domain": "computer_work",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "dual_arm",
+      "n_joints": 29,
+      "active_chain_dof": 8,
+      "active_chain_joints": [
+        "left_shoulder_pitch",
+        "left_shoulder_roll",
+        "left_upper_arm_yaw",
+        "left_elbow_pitch",
+        "left_wrist_pitch",
+        "left_wrist_roll",
+        "left_middle_base",
+        "left_middle_tip"
+      ],
+      "is_tilted_flange": false,
+      "workspace_reach_m": 0.7156,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {
+        "key_down": 1
+      },
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 6.52,
+      "max_audio_rms": 0.21971,
+      "max_contact_force_n": 0.65,
+      "actuation_travel_mm": 4.0,
+      "steps_executed": 40,
+      "success": true,
+      "failure_reason": null,
+      "domain_details": {
+        "acoustic_event_count": 3,
+        "acoustic_events": [
+          {
+            "kind": "key_click",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190643692016601,
+              0.3369015197753906,
+              0.7564867553710938
+            ],
+            "impulse": 0.5764190673828151,
+            "dust_level": 0.5594409355445771
+          },
+          {
+            "kind": "key_bottom_out",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190686798095703,
+              0.3369110107421875,
+              0.7543786010742187
+            ],
+            "impulse": 0.72,
+            "dust_level": 0.5344409355445771
+          },
+          {
+            "kind": "key_release",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190625,
+              0.3368999938964844,
+              0.7583384399414063
+            ],
+            "impulse": 0.22,
+            "dust_level": 0.5344409355445771
+          }
+        ]
+      },
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "adversarial_hover_only": false
+    },
+    {
+      "robot": "unitree-g1",
+      "preset": "modern_office",
+      "seed": 88,
+      "domain": "computer_work",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "humanoid",
+      "n_joints": 17,
+      "active_chain_dof": 7,
+      "active_chain_joints": [
+        "waist_yaw_joint",
+        "waist_roll_joint",
+        "waist_pitch_joint",
+        "left_shoulder_pitch_joint",
+        "left_shoulder_roll_joint",
+        "left_shoulder_yaw_joint",
+        "left_elbow_joint"
+      ],
+      "is_tilted_flange": false,
+      "workspace_reach_m": 0.72,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {
+        "key_down": 1
+      },
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 13.94,
+      "max_audio_rms": 0.29435,
+      "max_contact_force_n": 0.65,
+      "actuation_travel_mm": 4.0,
+      "steps_executed": 43,
+      "success": true,
+      "failure_reason": null,
+      "domain_details": {
+        "acoustic_event_count": 89,
+        "acoustic_events": [
+          {
+            "kind": "desk_impact",
+            "pos": [
+              0.21746811428510976,
+              0.2200932984985122,
+              0.708307017531307
+            ],
+            "impulse": 1.953737110811121,
+            "slip": 0.15143247331149187
+          },
+          {
+            "kind": "desk_impact",
+            "pos": [
+              -0.1303277878812966,
+              0.22005907603866012,
+              0.7081808385746647
+            ],
+            "impulse": 2.5,
+            "slip": 0.05329308375839012
+          },
+          {
+            "kind": "desk_impact",
+            "pos": [
+              0.06239963139089182,
+              0.22020470436582737,
+              0.7081832088585021
+            ],
+            "impulse": 1.3287627814797787,
+            "slip": 0.015873966361003546
+          },
+          {
+            "kind": "desk_impact",
+            "pos": [
+              -0.07249810853406649,
+              0.22015728928385345,
+              0.7082569928673922
+            ],
+            "impulse": 0.9724590346392461,
+            "slip": 0.0576792239061146
+          },
+          {
+            "kind": "desk_impact",
+            "pos": [
+              -0.013490734537170574,
+              0.22009403351322757,
+              0.7082523195513756
+            ],
+            "impulse": 0.22777817670036768,
+            "slip": 0.08037566676581215
+          },
+          {
+            "kind": "desk_impact",
+            "pos": [
+              -0.18861793303929048,
+              0.2200498199347853,
+              0.7083132489025167
+            ],
+            "impulse": 1.7814093376608455,
+            "slip": 0.11582892361448312
+          },
+          {
+            "kind": "desk_impact",
+            "pos": [
+              -0.22068093342505365,
+              0.22018664369719101,
+              0.7082593587728585
+            ],
+            "impulse": 0.8669368968290441,
+            "slip": 0.19114043592244442
+          },
+          {
+            "kind": "desk_impact",
+            "pos": [
+              -0.2146008772027509,
+              0.22025651431043736,
+              0.7082898305853929
+            ],
+            "impulse": 1.4460342586741726,
+            "slip": 0.14547720771554734
+          }
+        ]
+      },
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "adversarial_hover_only": false
+    },
+    {
+      "robot": "unitree-g1",
+      "preset": "modern_office",
+      "seed": 101,
+      "domain": "computer_work",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "humanoid",
+      "n_joints": 17,
+      "active_chain_dof": 7,
+      "active_chain_joints": [
+        "waist_yaw_joint",
+        "waist_roll_joint",
+        "waist_pitch_joint",
+        "left_shoulder_pitch_joint",
+        "left_shoulder_roll_joint",
+        "left_shoulder_yaw_joint",
+        "left_elbow_joint"
+      ],
+      "is_tilted_flange": false,
+      "workspace_reach_m": 0.72,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {
+        "key_down": 1
+      },
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 8.31,
+      "max_audio_rms": 0.10236,
+      "max_contact_force_n": 0.65,
+      "actuation_travel_mm": 4.0,
+      "steps_executed": 42,
+      "success": true,
+      "failure_reason": null,
+      "domain_details": {
+        "acoustic_event_count": 95,
+        "acoustic_events": [
+          {
+            "kind": "desk_impact",
+            "pos": [
+              0.21746811428510976,
+              0.2200932984985122,
+              0.708307017531307
+            ],
+            "impulse": 1.953737110811121,
+            "slip": 0.15143247331149187
+          },
+          {
+            "kind": "desk_impact",
+            "pos": [
+              -0.1303277878812966,
+              0.22005907603866012,
+              0.7081808385746647
+            ],
+            "impulse": 2.5,
+            "slip": 0.05329308375839012
+          },
+          {
+            "kind": "desk_impact",
+            "pos": [
+              0.06241242301209795,
+              0.22020472850905085,
+              0.7081832162750747
+            ],
+            "impulse": 1.3291859346277572,
+            "slip": 0.015877435270350595
+          },
+          {
+            "kind": "desk_impact",
+            "pos": [
+              -0.07263310607508164,
+              0.22015734288317831,
+              0.7082570447472138
+            ],
+            "impulse": 0.9882195685891543,
+            "slip": 0.057499529395095166
+          },
+          {
+            "kind": "desk_impact",
+            "pos": [
+              -0.01470461424229769,
+              0.22009593048604562,
+              0.7082534822573017
+            ],
+            "impulse": 0.2249673731186809,
+            "slip": 0.08042972741182111
+          },
+          {
+            "kind": "desk_impact",
+            "pos": [
+              -0.18782515095984195,
+              0.22004947863609053,
+              0.7083134164834379
+            ],
+            "impulse": 1.7981968150419345,
+            "slip": 0.11590768375722571
+          },
+          {
+            "kind": "desk_impact",
+            "pos": [
+              -0.22057290031798918,
+              0.22020891788779792,
+              0.7082423210193824
+            ],
+            "impulse": 0.9004743508731616,
+            "slip": 0.19982178627617223
+          },
+          {
+            "kind": "desk_impact",
+            "pos": [
+              -0.2144142463212452,
+              0.22023809392775226,
+              0.7083136219098873
+            ],
+            "impulse": 1.4029597742417277,
+            "slip": 0.13965089700639471
+          }
+        ]
+      },
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "adversarial_hover_only": false
+    },
+    {
+      "robot": "unitree-g1",
+      "preset": "modern_office",
+      "seed": 202,
+      "domain": "computer_work",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "humanoid",
+      "n_joints": 17,
+      "active_chain_dof": 7,
+      "active_chain_joints": [
+        "waist_yaw_joint",
+        "waist_roll_joint",
+        "waist_pitch_joint",
+        "left_shoulder_pitch_joint",
+        "left_shoulder_roll_joint",
+        "left_shoulder_yaw_joint",
+        "left_elbow_joint"
+      ],
+      "is_tilted_flange": false,
+      "workspace_reach_m": 0.72,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {
+        "key_down": 1
+      },
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 11.67,
+      "max_audio_rms": 0.31377,
+      "max_contact_force_n": 0.65,
+      "actuation_travel_mm": 4.0,
+      "steps_executed": 42,
+      "success": true,
+      "failure_reason": null,
+      "domain_details": {
+        "acoustic_event_count": 86,
+        "acoustic_events": [
+          {
+            "kind": "desk_impact",
+            "pos": [
+              0.21746811428510976,
+              0.2200932984985122,
+              0.708307017531307
+            ],
+            "impulse": 1.953737110811121,
+            "slip": 0.15143247331149187
+          },
+          {
+            "kind": "desk_impact",
+            "pos": [
+              -0.1303277878812966,
+              0.22005907603866012,
+              0.7081808385746647
+            ],
+            "impulse": 2.5,
+            "slip": 0.05329308375839012
+          },
+          {
+            "kind": "desk_impact",
+            "pos": [
+              0.06239963139089182,
+              0.22020470436582737,
+              0.7081832088585021
+            ],
+            "impulse": 1.3287627814797787,
+            "slip": 0.015873966361003546
+          },
+          {
+            "kind": "desk_impact",
+            "pos": [
+              -0.07249810853406649,
+              0.22015728928385345,
+              0.7082569928673922
+            ],
+            "impulse": 0.9724590346392461,
+            "slip": 0.0576792239061146
+          },
+          {
+            "kind": "desk_impact",
+            "pos": [
+              -0.013490734537170574,
+              0.22009403351322757,
+              0.7082523195513756
+            ],
+            "impulse": 0.22777817670036768,
+            "slip": 0.08037566676581215
+          },
+          {
+            "kind": "desk_impact",
+            "pos": [
+              -0.1883988321097843,
+              0.22004947716504983,
+              0.7083134283105998
+            ],
+            "impulse": 1.7887145996093747,
+            "slip": 0.1159120627495584
+          },
+          {
+            "kind": "desk_impact",
+            "pos": [
+              -0.22065300926586862,
+              0.22018841226775354,
+              0.7082726543139523
+            ],
+            "impulse": 0.6357034481272978,
+            "slip": 0.192024335930296
+          },
+          {
+            "kind": "desk_impact",
+            "pos": [
+              -0.2202851029873601,
+              0.2202013807270971,
+              0.7082662139290786
+            ],
+            "impulse": 0.24937744140625,
+            "slip": 0.19435017333996066
+          }
+        ]
+      },
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "adversarial_hover_only": false
+    }
+  ],
+  "held_out_environments_fr3": [
+    {
+      "robot": "franka-research-3",
+      "preset": "trading_desk",
+      "seed": 88,
+      "domain": "computer_work",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 9,
+      "active_chain_dof": 7,
+      "active_chain_joints": [
+        "fr3_joint1",
+        "fr3_joint2",
+        "fr3_joint3",
+        "fr3_joint4",
+        "fr3_joint5",
+        "fr3_joint6",
+        "fr3_joint7"
+      ],
+      "is_tilted_flange": false,
+      "workspace_reach_m": 1.4227,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {
+        "key_down": 1
+      },
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 9.23,
+      "max_audio_rms": 0.27521,
+      "max_contact_force_n": 0.65,
+      "actuation_travel_mm": 4.0,
+      "steps_executed": 37,
+      "success": true,
+      "failure_reason": null,
+      "domain_details": {
+        "acoustic_event_count": 3,
+        "acoustic_events": [
+          {
+            "kind": "key_click",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190670776367187,
+              0.34190017700195313,
+              0.75583251953125
+            ],
+            "impulse": 0.6465157645089374,
+            "dust_level": 0.4964141058543703
+          },
+          {
+            "kind": "key_bottom_out",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190669631958008,
+              0.3419002380371094,
+              0.7544734497070312
+            ],
+            "impulse": 0.72,
+            "dust_level": 0.47141410585437027
+          },
+          {
+            "kind": "key_release",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190625,
+              0.3418999938964844,
+              0.757783935546875
+            ],
+            "impulse": 0.22,
+            "dust_level": 0.47141410585437027
+          }
+        ]
+      },
+      "environment_held_out": true,
+      "embodiment_held_out": false,
+      "adversarial_hover_only": false
+    },
+    {
+      "robot": "franka-research-3",
+      "preset": "trading_desk",
+      "seed": 101,
+      "domain": "computer_work",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 9,
+      "active_chain_dof": 7,
+      "active_chain_joints": [
+        "fr3_joint1",
+        "fr3_joint2",
+        "fr3_joint3",
+        "fr3_joint4",
+        "fr3_joint5",
+        "fr3_joint6",
+        "fr3_joint7"
+      ],
+      "is_tilted_flange": false,
+      "workspace_reach_m": 1.4227,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {
+        "key_down": 1
+      },
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 9.49,
+      "max_audio_rms": 0.28303,
+      "max_contact_force_n": 0.65,
+      "actuation_travel_mm": 4.0,
+      "steps_executed": 78,
+      "success": true,
+      "failure_reason": null,
+      "domain_details": {
+        "acoustic_event_count": 3,
+        "acoustic_events": [
+          {
+            "kind": "key_click",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.051905635833740235,
+              0.34189996337890627,
+              0.7564816284179687
+            ],
+            "impulse": 0.57696838378907,
+            "dust_level": 0.5923152365134103
+          },
+          {
+            "kind": "key_bottom_out",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05189273452758789,
+              0.34190499877929686,
+              0.7543782958984375
+            ],
+            "impulse": 0.72,
+            "dust_level": 0.5673152365134103
+          },
+          {
+            "kind": "key_release",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190604019165039,
+              0.3418995361328125,
+              0.7575741577148437
+            ],
+            "impulse": 0.22,
+            "dust_level": 0.5673152365134103
+          }
+        ]
+      },
+      "environment_held_out": true,
+      "embodiment_held_out": false,
+      "adversarial_hover_only": false
+    },
+    {
+      "robot": "franka-research-3",
+      "preset": "trading_desk",
+      "seed": 202,
+      "domain": "computer_work",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 9,
+      "active_chain_dof": 7,
+      "active_chain_joints": [
+        "fr3_joint1",
+        "fr3_joint2",
+        "fr3_joint3",
+        "fr3_joint4",
+        "fr3_joint5",
+        "fr3_joint6",
+        "fr3_joint7"
+      ],
+      "is_tilted_flange": false,
+      "workspace_reach_m": 1.4227,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {
+        "key_down": 1
+      },
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 8.33,
+      "max_audio_rms": 0.34873,
+      "max_contact_force_n": 0.65,
+      "actuation_travel_mm": 4.0,
+      "steps_executed": 86,
+      "success": true,
+      "failure_reason": null,
+      "domain_details": {
+        "acoustic_event_count": 3,
+        "acoustic_events": [
+          {
+            "kind": "key_click",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.051905750274658206,
+              0.34190011596679687,
+              0.7560325927734375
+            ],
+            "impulse": 0.6250793457031323,
+            "dust_level": 0.5594409355445771
+          },
+          {
+            "kind": "key_bottom_out",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190573501586914,
+              0.34190017700195313,
+              0.755038818359375
+            ],
+            "impulse": 0.72,
+            "dust_level": 0.5344409355445771
+          },
+          {
+            "kind": "key_release",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190625381469727,
+              0.34189996337890627,
+              0.7583030395507813
+            ],
+            "impulse": 0.22,
+            "dust_level": 0.5344409355445771
+          }
+        ]
+      },
+      "environment_held_out": true,
+      "embodiment_held_out": false,
+      "adversarial_hover_only": false
+    },
+    {
+      "robot": "franka-research-3",
+      "preset": "datacenter_noc",
+      "seed": 88,
+      "domain": "computer_work",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 9,
+      "active_chain_dof": 7,
+      "active_chain_joints": [
+        "fr3_joint1",
+        "fr3_joint2",
+        "fr3_joint3",
+        "fr3_joint4",
+        "fr3_joint5",
+        "fr3_joint6",
+        "fr3_joint7"
+      ],
+      "is_tilted_flange": false,
+      "workspace_reach_m": 1.4227,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {
+        "key_down": 1
+      },
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 10.42,
+      "max_audio_rms": 0.26858,
+      "max_contact_force_n": 0.039,
+      "actuation_travel_mm": 4.0,
+      "steps_executed": 41,
+      "success": true,
+      "failure_reason": null,
+      "domain_details": {
+        "acoustic_event_count": 2,
+        "acoustic_events": [
+          {
+            "kind": "key_click",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.08690610504150391,
+              0.32690036010742185,
+              0.7559012451171875
+            ],
+            "impulse": 0.6391523088727755,
+            "dust_level": 0.4964141058543703
+          },
+          {
+            "kind": "key_release",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.08690625,
+              0.3269000244140625,
+              0.7575684204101563
+            ],
+            "impulse": 0.22,
+            "dust_level": 0.47141410585437027
+          }
+        ]
+      },
+      "environment_held_out": true,
+      "embodiment_held_out": false,
+      "adversarial_hover_only": false
+    },
+    {
+      "robot": "franka-research-3",
+      "preset": "datacenter_noc",
+      "seed": 101,
+      "domain": "computer_work",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 9,
+      "active_chain_dof": 7,
+      "active_chain_joints": [
+        "fr3_joint1",
+        "fr3_joint2",
+        "fr3_joint3",
+        "fr3_joint4",
+        "fr3_joint5",
+        "fr3_joint6",
+        "fr3_joint7"
+      ],
+      "is_tilted_flange": false,
+      "workspace_reach_m": 1.4227,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {
+        "key_down": 1
+      },
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 9.15,
+      "max_audio_rms": 0.28287,
+      "max_contact_force_n": 0.039,
+      "actuation_travel_mm": 4.0,
+      "steps_executed": 57,
+      "success": true,
+      "failure_reason": null,
+      "domain_details": {
+        "acoustic_event_count": 2,
+        "acoustic_events": [
+          {
+            "kind": "key_click",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.08690603637695313,
+              0.32690011596679686,
+              0.7560140380859375
+            ],
+            "impulse": 0.6270673479352757,
+            "dust_level": 0.5923152365134103
+          },
+          {
+            "kind": "key_release",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.08690625,
+              0.3268999938964844,
+              0.7580267333984375
+            ],
+            "impulse": 0.22,
+            "dust_level": 0.5673152365134103
+          }
+        ]
+      },
+      "environment_held_out": true,
+      "embodiment_held_out": false,
+      "adversarial_hover_only": false
+    },
+    {
+      "robot": "franka-research-3",
+      "preset": "datacenter_noc",
+      "seed": 202,
+      "domain": "computer_work",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 9,
+      "active_chain_dof": 7,
+      "active_chain_joints": [
+        "fr3_joint1",
+        "fr3_joint2",
+        "fr3_joint3",
+        "fr3_joint4",
+        "fr3_joint5",
+        "fr3_joint6",
+        "fr3_joint7"
+      ],
+      "is_tilted_flange": false,
+      "workspace_reach_m": 1.4227,
+      "keys": [
+        "c",
+        "space"
+      ],
+      "released": [
+        "c",
+        "space"
+      ],
+      "clean_single_press": false,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {
+        "key_down": 2
+      },
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 8.22,
+      "max_audio_rms": 0.27711,
+      "max_contact_force_n": 0.039,
+      "actuation_travel_mm": 4.0,
+      "steps_executed": 71,
+      "success": false,
+      "failure_reason": "collateral_or_wrong_keys (['c', 'space'])",
+      "domain_details": {
+        "acoustic_event_count": 4,
+        "acoustic_events": [
+          {
+            "kind": "key_click",
+            "key": "c",
+            "sound_class": "alpha",
+            "pos": [
+              -0.12738745880126953,
+              0.34594873046875,
+              0.75766259765625
+            ],
+            "impulse": 0.5790073939732184,
+            "dust_level": 0.5299039763568897
+          },
+          {
+            "kind": "key_click",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.08690623474121094,
+              0.32690069580078124,
+              0.7558688354492188
+            ],
+            "impulse": 0.6426247732979924,
+            "dust_level": 0.5594409355445771
+          },
+          {
+            "kind": "key_release",
+            "key": "c",
+            "sound_class": "alpha",
+            "pos": [
+              -0.1273874969482422,
+              0.34595001220703125,
+              0.7595963745117188
+            ],
+            "impulse": 0.22,
+            "dust_level": 0.5049039763568897
+          },
+          {
+            "kind": "key_release",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.08690625,
+              0.3268999938964844,
+              0.7578965454101563
+            ],
+            "impulse": 0.22,
+            "dust_level": 0.5344409355445771
+          }
+        ]
+      },
+      "environment_held_out": true,
+      "embodiment_held_out": false,
+      "adversarial_hover_only": false
+    },
+    {
+      "robot": "franka-research-3",
+      "preset": "social_coworking",
+      "seed": 88,
+      "domain": "computer_work",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 9,
+      "active_chain_dof": 7,
+      "active_chain_joints": [
+        "fr3_joint1",
+        "fr3_joint2",
+        "fr3_joint3",
+        "fr3_joint4",
+        "fr3_joint5",
+        "fr3_joint6",
+        "fr3_joint7"
+      ],
+      "is_tilted_flange": false,
+      "workspace_reach_m": 1.4227,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {
+        "key_down": 1
+      },
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 6.25,
+      "max_audio_rms": 0.26973,
+      "max_contact_force_n": 0.65,
+      "actuation_travel_mm": 4.0,
+      "steps_executed": 41,
+      "success": true,
+      "failure_reason": null,
+      "domain_details": {
+        "acoustic_event_count": 2,
+        "acoustic_events": [
+          {
+            "kind": "key_click",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190635299682617,
+              0.32690054321289064,
+              0.7527174072265626
+            ],
+            "impulse": 0.5517063685825889,
+            "dust_level": 0.24820705292718515
+          },
+          {
+            "kind": "key_release",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190625,
+              0.3268999938964844,
+              0.7545999755859375
+            ],
+            "impulse": 0.22,
+            "dust_level": 0.22320705292718515
+          }
+        ]
+      },
+      "environment_held_out": true,
+      "embodiment_held_out": false,
+      "adversarial_hover_only": false
+    },
+    {
+      "robot": "franka-research-3",
+      "preset": "social_coworking",
+      "seed": 101,
+      "domain": "computer_work",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 9,
+      "active_chain_dof": 7,
+      "active_chain_joints": [
+        "fr3_joint1",
+        "fr3_joint2",
+        "fr3_joint3",
+        "fr3_joint4",
+        "fr3_joint5",
+        "fr3_joint6",
+        "fr3_joint7"
+      ],
+      "is_tilted_flange": false,
+      "workspace_reach_m": 1.4227,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {
+        "key_down": 1
+      },
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 6.38,
+      "max_audio_rms": 0.25977,
+      "max_contact_force_n": 0.65,
+      "actuation_travel_mm": 4.0,
+      "steps_executed": 41,
+      "success": true,
+      "failure_reason": null,
+      "domain_details": {
+        "acoustic_event_count": 2,
+        "acoustic_events": [
+          {
+            "kind": "key_click",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.051905834197998046,
+              0.3268998107910156,
+              0.7520859985351562
+            ],
+            "impulse": 0.6193572998046948,
+            "dust_level": 0.29615761825670517
+          },
+          {
+            "kind": "key_release",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190625,
+              0.3268999938964844,
+              0.7538038940429688
+            ],
+            "impulse": 0.22,
+            "dust_level": 0.27115761825670515
+          }
+        ]
+      },
+      "environment_held_out": true,
+      "embodiment_held_out": false,
+      "adversarial_hover_only": false
+    },
+    {
+      "robot": "franka-research-3",
+      "preset": "social_coworking",
+      "seed": 202,
+      "domain": "computer_work",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 9,
+      "active_chain_dof": 7,
+      "active_chain_joints": [
+        "fr3_joint1",
+        "fr3_joint2",
+        "fr3_joint3",
+        "fr3_joint4",
+        "fr3_joint5",
+        "fr3_joint6",
+        "fr3_joint7"
+      ],
+      "is_tilted_flange": false,
+      "workspace_reach_m": 1.4227,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {
+        "key_down": 1
+      },
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 4.22,
+      "max_audio_rms": 0.2675,
+      "max_contact_force_n": 0.65,
+      "actuation_travel_mm": 4.0,
+      "steps_executed": 41,
+      "success": true,
+      "failure_reason": null,
+      "domain_details": {
+        "acoustic_event_count": 3,
+        "acoustic_events": [
+          {
+            "kind": "key_click",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190540313720703,
+              0.3269000244140625,
+              0.7515232543945313
+            ],
+            "impulse": 0.6796513148716548,
+            "dust_level": 0.27972046777228854
+          },
+          {
+            "kind": "key_bottom_out",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05187524032592773,
+              0.326910400390625,
+              0.7503736572265625
+            ],
+            "impulse": 0.72,
+            "dust_level": 0.2547204677722885
+          },
+          {
+            "kind": "key_release",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190625,
+              0.3268999938964844,
+              0.7545708618164062
+            ],
+            "impulse": 0.22,
+            "dust_level": 0.2547204677722885
+          }
+        ]
+      },
+      "environment_held_out": true,
+      "embodiment_held_out": false,
+      "adversarial_hover_only": false
+    },
+    {
+      "robot": "franka-research-3",
+      "preset": "office_1970s",
+      "seed": 88,
+      "domain": "computer_work",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 9,
+      "active_chain_dof": 7,
+      "active_chain_joints": [
+        "fr3_joint1",
+        "fr3_joint2",
+        "fr3_joint3",
+        "fr3_joint4",
+        "fr3_joint5",
+        "fr3_joint6",
+        "fr3_joint7"
+      ],
+      "is_tilted_flange": false,
+      "workspace_reach_m": 1.4227,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {
+        "key_down": 1
+      },
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 13.56,
+      "max_audio_rms": 0.33577,
+      "max_contact_force_n": 0.65,
+      "actuation_travel_mm": 4.0,
+      "steps_executed": 41,
+      "success": true,
+      "failure_reason": null,
+      "domain_details": {
+        "acoustic_event_count": 2,
+        "acoustic_events": [
+          {
+            "kind": "key_click",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.03190577697753906,
+              0.33189987182617187,
+              0.762370849609375
+            ],
+            "impulse": 0.5888375418526894,
+            "dust_level": 0.4964141058543703
+          },
+          {
+            "kind": "key_release",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.031906232833862305,
+              0.3318999938964844,
+              0.7635404663085937
+            ],
+            "impulse": 0.22,
+            "dust_level": 0.47141410585437027
+          }
+        ]
+      },
+      "environment_held_out": true,
+      "embodiment_held_out": false,
+      "adversarial_hover_only": false
+    },
+    {
+      "robot": "franka-research-3",
+      "preset": "office_1970s",
+      "seed": 101,
+      "domain": "computer_work",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 9,
+      "active_chain_dof": 7,
+      "active_chain_joints": [
+        "fr3_joint1",
+        "fr3_joint2",
+        "fr3_joint3",
+        "fr3_joint4",
+        "fr3_joint5",
+        "fr3_joint6",
+        "fr3_joint7"
+      ],
+      "is_tilted_flange": false,
+      "workspace_reach_m": 1.4227,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {
+        "key_down": 1
+      },
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 10.55,
+      "max_audio_rms": 0.27405,
+      "max_contact_force_n": 0.65,
+      "actuation_travel_mm": 4.0,
+      "steps_executed": 41,
+      "success": true,
+      "failure_reason": null,
+      "domain_details": {
+        "acoustic_event_count": 3,
+        "acoustic_events": [
+          {
+            "kind": "key_click",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.031906814575195314,
+              0.3319000244140625,
+              0.7623907470703125
+            ],
+            "impulse": 0.5867056710379511,
+            "dust_level": 0.5923152365134103
+          },
+          {
+            "kind": "key_bottom_out",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.031906684875488284,
+              0.3319001770019531,
+              0.7604363403320312
+            ],
+            "impulse": 0.72,
+            "dust_level": 0.5673152365134103
+          },
+          {
+            "kind": "key_release",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.03190625,
+              0.3318999938964844,
+              0.7642378540039062
+            ],
+            "impulse": 0.22,
+            "dust_level": 0.5673152365134103
+          }
+        ]
+      },
+      "environment_held_out": true,
+      "embodiment_held_out": false,
+      "adversarial_hover_only": false
+    },
+    {
+      "robot": "franka-research-3",
+      "preset": "office_1970s",
+      "seed": 202,
+      "domain": "computer_work",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 9,
+      "active_chain_dof": 7,
+      "active_chain_joints": [
+        "fr3_joint1",
+        "fr3_joint2",
+        "fr3_joint3",
+        "fr3_joint4",
+        "fr3_joint5",
+        "fr3_joint6",
+        "fr3_joint7"
+      ],
+      "is_tilted_flange": false,
+      "workspace_reach_m": 1.4227,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {
+        "key_down": 1
+      },
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 8.25,
+      "max_audio_rms": 0.30114,
+      "max_contact_force_n": 0.65,
+      "actuation_travel_mm": 4.0,
+      "steps_executed": 41,
+      "success": true,
+      "failure_reason": null,
+      "domain_details": {
+        "acoustic_event_count": 3,
+        "acoustic_events": [
+          {
+            "kind": "key_click",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.03190685081481934,
+              0.33190008544921873,
+              0.7622501831054688
+            ],
+            "impulse": 0.6017660958426378,
+            "dust_level": 0.5594409355445771
+          },
+          {
+            "kind": "key_bottom_out",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.03190678405761719,
+              0.33190145874023436,
+              0.7604010620117188
+            ],
+            "impulse": 0.72,
+            "dust_level": 0.5344409355445771
+          },
+          {
+            "kind": "key_release",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.03190625,
+              0.3318999938964844,
+              0.7643072509765625
+            ],
+            "impulse": 0.22,
+            "dust_level": 0.5344409355445771
+          }
+        ]
+      },
+      "environment_held_out": true,
+      "embodiment_held_out": false,
+      "adversarial_hover_only": false
+    },
+    {
+      "robot": "franka-research-3",
+      "preset": "creative_studio",
+      "seed": 88,
+      "domain": "computer_work",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 9,
+      "active_chain_dof": 7,
+      "active_chain_joints": [
+        "fr3_joint1",
+        "fr3_joint2",
+        "fr3_joint3",
+        "fr3_joint4",
+        "fr3_joint5",
+        "fr3_joint6",
+        "fr3_joint7"
+      ],
+      "is_tilted_flange": false,
+      "workspace_reach_m": 1.4227,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {
+        "key_down": 1
+      },
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 6.47,
+      "max_audio_rms": 0.26171,
+      "max_contact_force_n": 0.65,
+      "actuation_travel_mm": 4.0,
+      "steps_executed": 41,
+      "success": true,
+      "failure_reason": null,
+      "domain_details": {
+        "acoustic_event_count": 2,
+        "acoustic_events": [
+          {
+            "kind": "key_click",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190663528442383,
+              0.321900390625,
+              0.7567955322265625
+            ],
+            "impulse": 0.5433358328683109,
+            "dust_level": 0.4964141058543703
+          },
+          {
+            "kind": "key_release",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190625,
+              0.3218999938964844,
+              0.7585740966796874
+            ],
+            "impulse": 0.22,
+            "dust_level": 0.47141410585437027
+          }
+        ]
+      },
+      "environment_held_out": true,
+      "embodiment_held_out": false,
+      "adversarial_hover_only": false
+    },
+    {
+      "robot": "franka-research-3",
+      "preset": "creative_studio",
+      "seed": 101,
+      "domain": "computer_work",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 9,
+      "active_chain_dof": 7,
+      "active_chain_joints": [
+        "fr3_joint1",
+        "fr3_joint2",
+        "fr3_joint3",
+        "fr3_joint4",
+        "fr3_joint5",
+        "fr3_joint6",
+        "fr3_joint7"
+      ],
+      "is_tilted_flange": false,
+      "workspace_reach_m": 1.4227,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {
+        "key_down": 1
+      },
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 5.9,
+      "max_audio_rms": 0.25106,
+      "max_contact_force_n": 0.65,
+      "actuation_travel_mm": 4.0,
+      "steps_executed": 41,
+      "success": true,
+      "failure_reason": null,
+      "domain_details": {
+        "acoustic_event_count": 2,
+        "acoustic_events": [
+          {
+            "kind": "key_click",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.051905750274658206,
+              0.3218995666503906,
+              0.75573095703125
+            ],
+            "impulse": 0.6573974609375014,
+            "dust_level": 0.5923152365134103
+          },
+          {
+            "kind": "key_release",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190625,
+              0.3218999938964844,
+              0.758600341796875
+            ],
+            "impulse": 0.22,
+            "dust_level": 0.5673152365134103
+          }
+        ]
+      },
+      "environment_held_out": true,
+      "embodiment_held_out": false,
+      "adversarial_hover_only": false
+    },
+    {
+      "robot": "franka-research-3",
+      "preset": "creative_studio",
+      "seed": 202,
+      "domain": "computer_work",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 9,
+      "active_chain_dof": 7,
+      "active_chain_joints": [
+        "fr3_joint1",
+        "fr3_joint2",
+        "fr3_joint3",
+        "fr3_joint4",
+        "fr3_joint5",
+        "fr3_joint6",
+        "fr3_joint7"
+      ],
+      "is_tilted_flange": false,
+      "workspace_reach_m": 1.4227,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {
+        "key_down": 1
+      },
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 2.99,
+      "max_audio_rms": 0.27215,
+      "max_contact_force_n": 0.65,
+      "actuation_travel_mm": 4.0,
+      "steps_executed": 41,
+      "success": true,
+      "failure_reason": null,
+      "domain_details": {
+        "acoustic_event_count": 3,
+        "acoustic_events": [
+          {
+            "kind": "key_click",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190540313720703,
+              0.3219000244140625,
+              0.755240966796875
+            ],
+            "impulse": 0.7098964146205387,
+            "dust_level": 0.5594409355445771
+          },
+          {
+            "kind": "key_bottom_out",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05192416763305664,
+              0.3218943481445313,
+              0.7543761596679688
+            ],
+            "impulse": 0.72,
+            "dust_level": 0.5344409355445771
+          },
+          {
+            "kind": "key_release",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190625,
+              0.3218999938964844,
+              0.7580618286132812
+            ],
+            "impulse": 0.22,
+            "dust_level": 0.5344409355445771
+          }
+        ]
+      },
+      "environment_held_out": true,
+      "embodiment_held_out": false,
+      "adversarial_hover_only": false
+    }
+  ],
+  "held_out_environments_held_out_robot_lite6": [
+    {
+      "robot": "ufactory-lite6",
+      "preset": "trading_desk",
+      "seed": 88,
+      "domain": "computer_work",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "active_chain_dof": 6,
+      "active_chain_joints": [
+        "j1",
+        "j2",
+        "j3",
+        "j4",
+        "j5",
+        "j6"
+      ],
+      "is_tilted_flange": true,
+      "workspace_reach_m": 0.7499,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {
+        "key_down": 1
+      },
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 14.4,
+      "max_audio_rms": 0.16456,
+      "max_contact_force_n": 0.65,
+      "actuation_travel_mm": 4.0,
+      "steps_executed": 43,
+      "success": true,
+      "failure_reason": null,
+      "domain_details": {
+        "acoustic_event_count": 3,
+        "acoustic_events": [
+          {
+            "kind": "key_click",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190731430053711,
+              0.34190011596679687,
+              0.7556122436523437
+            ],
+            "impulse": 0.6701167515346096,
+            "dust_level": 0.4964141058543703
+          },
+          {
+            "kind": "key_bottom_out",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190692901611328,
+              0.34189993286132814,
+              0.7543997802734375
+            ],
+            "impulse": 0.72,
+            "dust_level": 0.47141410585437027
+          },
+          {
+            "kind": "key_release",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190625,
+              0.3418999938964844,
+              0.7585999755859375
+            ],
+            "impulse": 0.22,
+            "dust_level": 0.47141410585437027
+          }
+        ]
+      },
+      "environment_held_out": true,
+      "embodiment_held_out": true,
+      "adversarial_hover_only": false
+    },
+    {
+      "robot": "ufactory-lite6",
+      "preset": "trading_desk",
+      "seed": 101,
+      "domain": "computer_work",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "active_chain_dof": 6,
+      "active_chain_joints": [
+        "j1",
+        "j2",
+        "j3",
+        "j4",
+        "j5",
+        "j6"
+      ],
+      "is_tilted_flange": true,
+      "workspace_reach_m": 0.7499,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {
+        "key_down": 1
+      },
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 10.36,
+      "max_audio_rms": 0.16317,
+      "max_contact_force_n": 0.65,
+      "actuation_travel_mm": 4.0,
+      "steps_executed": 43,
+      "success": true,
+      "failure_reason": null,
+      "domain_details": {
+        "acoustic_event_count": 3,
+        "acoustic_events": [
+          {
+            "kind": "key_click",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190716552734375,
+              0.3419000549316406,
+              0.755803466796875
+            ],
+            "impulse": 0.6496285574776792,
+            "dust_level": 0.5923152365134103
+          },
+          {
+            "kind": "key_bottom_out",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190625,
+              0.3418999938964844,
+              0.7547009887695313
+            ],
+            "impulse": 0.72,
+            "dust_level": 0.5673152365134103
+          },
+          {
+            "kind": "key_release",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190625,
+              0.3418999938964844,
+              0.7580775146484375
+            ],
+            "impulse": 0.22,
+            "dust_level": 0.5673152365134103
+          }
+        ]
+      },
+      "environment_held_out": true,
+      "embodiment_held_out": true,
+      "adversarial_hover_only": false
+    },
+    {
+      "robot": "ufactory-lite6",
+      "preset": "trading_desk",
+      "seed": 202,
+      "domain": "computer_work",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "active_chain_dof": 6,
+      "active_chain_joints": [
+        "j1",
+        "j2",
+        "j3",
+        "j4",
+        "j5",
+        "j6"
+      ],
+      "is_tilted_flange": true,
+      "workspace_reach_m": 0.7499,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {
+        "key_down": 1
+      },
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 12.58,
+      "max_audio_rms": 0.16422,
+      "max_contact_force_n": 0.65,
+      "actuation_travel_mm": 4.0,
+      "steps_executed": 43,
+      "success": true,
+      "failure_reason": null,
+      "domain_details": {
+        "acoustic_event_count": 3,
+        "acoustic_events": [
+          {
+            "kind": "key_click",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190738677978515,
+              0.34190011596679687,
+              0.7564749755859375
+            ],
+            "impulse": 0.577681187220992,
+            "dust_level": 0.5594409355445771
+          },
+          {
+            "kind": "key_bottom_out",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190720367431641,
+              0.34189419555664063,
+              0.7543800048828125
+            ],
+            "impulse": 0.72,
+            "dust_level": 0.5344409355445771
+          },
+          {
+            "kind": "key_release",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190625,
+              0.3418999938964844,
+              0.7584678344726562
+            ],
+            "impulse": 0.22,
+            "dust_level": 0.5344409355445771
+          }
+        ]
+      },
+      "environment_held_out": true,
+      "embodiment_held_out": true,
+      "adversarial_hover_only": false
+    },
+    {
+      "robot": "ufactory-lite6",
+      "preset": "datacenter_noc",
+      "seed": 88,
+      "domain": "computer_work",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "active_chain_dof": 6,
+      "active_chain_joints": [
+        "j1",
+        "j2",
+        "j3",
+        "j4",
+        "j5",
+        "j6"
+      ],
+      "is_tilted_flange": true,
+      "workspace_reach_m": 0.7499,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {
+        "key_down": 1
+      },
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 14.57,
+      "max_audio_rms": 0.1125,
+      "max_contact_force_n": 0.039,
+      "actuation_travel_mm": 4.0,
+      "steps_executed": 59,
+      "success": true,
+      "failure_reason": null,
+      "domain_details": {
+        "acoustic_event_count": 3,
+        "acoustic_events": [
+          {
+            "kind": "key_click",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.08690737152099609,
+              0.32690069580078124,
+              0.7559797973632812
+            ],
+            "impulse": 0.6307359967913004,
+            "dust_level": 0.4964141058543703
+          },
+          {
+            "kind": "key_bottom_out",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.08690675354003906,
+              0.3268974609375,
+              0.7544025268554687
+            ],
+            "impulse": 0.72,
+            "dust_level": 0.47141410585437027
+          },
+          {
+            "kind": "key_release",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.08690625,
+              0.3268999938964844,
+              0.7576437377929688
+            ],
+            "impulse": 0.22,
+            "dust_level": 0.47141410585437027
+          }
+        ]
+      },
+      "environment_held_out": true,
+      "embodiment_held_out": true,
+      "adversarial_hover_only": false
+    },
+    {
+      "robot": "ufactory-lite6",
+      "preset": "datacenter_noc",
+      "seed": 101,
+      "domain": "computer_work",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "active_chain_dof": 6,
+      "active_chain_joints": [
+        "j1",
+        "j2",
+        "j3",
+        "j4",
+        "j5",
+        "j6"
+      ],
+      "is_tilted_flange": true,
+      "workspace_reach_m": 0.7499,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {
+        "key_down": 1
+      },
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 15.55,
+      "max_audio_rms": 0.19214,
+      "max_contact_force_n": 0.039,
+      "actuation_travel_mm": 4.0,
+      "steps_executed": 41,
+      "success": true,
+      "failure_reason": null,
+      "domain_details": {
+        "acoustic_event_count": 3,
+        "acoustic_events": [
+          {
+            "kind": "key_click",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.08691027069091797,
+              0.3268873291015625,
+              0.754362548828125
+            ],
+            "impulse": 0.8040126255580375,
+            "dust_level": 0.5923152365134103
+          },
+          {
+            "kind": "key_bottom_out",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.08691027069091797,
+              0.3268873291015625,
+              0.754362548828125
+            ],
+            "impulse": 0.72,
+            "dust_level": 0.5673152365134103
+          },
+          {
+            "kind": "key_release",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.08690625,
+              0.3268999938964844,
+              0.7585999755859375
+            ],
+            "impulse": 0.22,
+            "dust_level": 0.5673152365134103
+          }
+        ]
+      },
+      "environment_held_out": true,
+      "embodiment_held_out": true,
+      "adversarial_hover_only": false
+    },
+    {
+      "robot": "ufactory-lite6",
+      "preset": "datacenter_noc",
+      "seed": 202,
+      "domain": "computer_work",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "active_chain_dof": 6,
+      "active_chain_joints": [
+        "j1",
+        "j2",
+        "j3",
+        "j4",
+        "j5",
+        "j6"
+      ],
+      "is_tilted_flange": true,
+      "workspace_reach_m": 0.7499,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {
+        "key_down": 1
+      },
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 14.48,
+      "max_audio_rms": 0.19221,
+      "max_contact_force_n": 0.039,
+      "actuation_travel_mm": 4.0,
+      "steps_executed": 41,
+      "success": true,
+      "failure_reason": null,
+      "domain_details": {
+        "acoustic_event_count": 3,
+        "acoustic_events": [
+          {
+            "kind": "key_click",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.08690740203857422,
+              0.326898681640625,
+              0.7546437377929688
+            ],
+            "impulse": 0.773885236467636,
+            "dust_level": 0.5594409355445771
+          },
+          {
+            "kind": "key_bottom_out",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.08690740203857422,
+              0.326898681640625,
+              0.7546437377929688
+            ],
+            "impulse": 0.72,
+            "dust_level": 0.5344409355445771
+          },
+          {
+            "kind": "key_release",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.08690625,
+              0.3268999938964844,
+              0.7584473266601562
+            ],
+            "impulse": 0.22,
+            "dust_level": 0.5344409355445771
+          }
+        ]
+      },
+      "environment_held_out": true,
+      "embodiment_held_out": true,
+      "adversarial_hover_only": false
+    },
+    {
+      "robot": "ufactory-lite6",
+      "preset": "social_coworking",
+      "seed": 88,
+      "domain": "computer_work",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "active_chain_dof": 6,
+      "active_chain_joints": [
+        "j1",
+        "j2",
+        "j3",
+        "j4",
+        "j5",
+        "j6"
+      ],
+      "is_tilted_flange": true,
+      "workspace_reach_m": 0.7499,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {
+        "key_down": 1
+      },
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 15.14,
+      "max_audio_rms": 0.16291,
+      "max_contact_force_n": 0.65,
+      "actuation_travel_mm": 4.0,
+      "steps_executed": 43,
+      "success": true,
+      "failure_reason": null,
+      "domain_details": {
+        "acoustic_event_count": 3,
+        "acoustic_events": [
+          {
+            "kind": "key_click",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190712356567383,
+              0.3269002380371094,
+              0.7526558837890625
+            ],
+            "impulse": 0.5582981654575996,
+            "dust_level": 0.24820705292718515
+          },
+          {
+            "kind": "key_bottom_out",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05189849472045899,
+              0.3268676452636719,
+              0.7503566284179688
+            ],
+            "impulse": 0.72,
+            "dust_level": 0.22320705292718515
+          },
+          {
+            "kind": "key_release",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190625,
+              0.3268999938964844,
+              0.7543177490234375
+            ],
+            "impulse": 0.22,
+            "dust_level": 0.22320705292718515
+          }
+        ]
+      },
+      "environment_held_out": true,
+      "embodiment_held_out": true,
+      "adversarial_hover_only": false
+    },
+    {
+      "robot": "ufactory-lite6",
+      "preset": "social_coworking",
+      "seed": 101,
+      "domain": "computer_work",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "active_chain_dof": 6,
+      "active_chain_joints": [
+        "j1",
+        "j2",
+        "j3",
+        "j4",
+        "j5",
+        "j6"
+      ],
+      "is_tilted_flange": true,
+      "workspace_reach_m": 0.7499,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {
+        "key_down": 1
+      },
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 9.01,
+      "max_audio_rms": 0.16337,
+      "max_contact_force_n": 0.65,
+      "actuation_travel_mm": 4.0,
+      "steps_executed": 44,
+      "success": true,
+      "failure_reason": null,
+      "domain_details": {
+        "acoustic_event_count": 3,
+        "acoustic_events": [
+          {
+            "kind": "key_click",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.0519064826965332,
+              0.32689920043945314,
+              0.7503923950195313
+            ],
+            "impulse": 0.8008148193359421,
+            "dust_level": 0.29615761825670517
+          },
+          {
+            "kind": "key_bottom_out",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.0519064826965332,
+              0.32689920043945314,
+              0.7503923950195313
+            ],
+            "impulse": 0.72,
+            "dust_level": 0.27115761825670515
+          },
+          {
+            "kind": "key_release",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190625,
+              0.3268999938964844,
+              0.7545999755859375
+            ],
+            "impulse": 0.22,
+            "dust_level": 0.27115761825670515
+          }
+        ]
+      },
+      "environment_held_out": true,
+      "embodiment_held_out": true,
+      "adversarial_hover_only": false
+    },
+    {
+      "robot": "ufactory-lite6",
+      "preset": "social_coworking",
+      "seed": 202,
+      "domain": "computer_work",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "active_chain_dof": 6,
+      "active_chain_joints": [
+        "j1",
+        "j2",
+        "j3",
+        "j4",
+        "j5",
+        "j6"
+      ],
+      "is_tilted_flange": true,
+      "workspace_reach_m": 0.7499,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {
+        "key_down": 1
+      },
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 13.31,
+      "max_audio_rms": 0.16367,
+      "max_contact_force_n": 0.65,
+      "actuation_travel_mm": 4.0,
+      "steps_executed": 43,
+      "success": true,
+      "failure_reason": null,
+      "domain_details": {
+        "acoustic_event_count": 3,
+        "acoustic_events": [
+          {
+            "kind": "key_click",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05195457458496094,
+              0.32691064453125,
+              0.750347412109375
+            ],
+            "impulse": 0.8056344168526897,
+            "dust_level": 0.27972046777228854
+          },
+          {
+            "kind": "key_bottom_out",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05195457458496094,
+              0.32691064453125,
+              0.750347412109375
+            ],
+            "impulse": 0.72,
+            "dust_level": 0.2547204677722885
+          },
+          {
+            "kind": "key_release",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190625,
+              0.3268999938964844,
+              0.7545999755859375
+            ],
+            "impulse": 0.22,
+            "dust_level": 0.2547204677722885
+          }
+        ]
+      },
+      "environment_held_out": true,
+      "embodiment_held_out": true,
+      "adversarial_hover_only": false
+    },
+    {
+      "robot": "ufactory-lite6",
+      "preset": "office_1970s",
+      "seed": 88,
+      "domain": "computer_work",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "active_chain_dof": 6,
+      "active_chain_joints": [
+        "j1",
+        "j2",
+        "j3",
+        "j4",
+        "j5",
+        "j6"
+      ],
+      "is_tilted_flange": true,
+      "workspace_reach_m": 0.7499,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {
+        "key_down": 1
+      },
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 10.49,
+      "max_audio_rms": 0.11837,
+      "max_contact_force_n": 0.65,
+      "actuation_travel_mm": 4.0,
+      "steps_executed": 60,
+      "success": true,
+      "failure_reason": null,
+      "domain_details": {
+        "acoustic_event_count": 3,
+        "acoustic_events": [
+          {
+            "kind": "key_click",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.03190714073181152,
+              0.33190060424804685,
+              0.7608799438476562
+            ],
+            "impulse": 0.7485774448939819,
+            "dust_level": 0.4964141058543703
+          },
+          {
+            "kind": "key_bottom_out",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.03190714073181152,
+              0.33190060424804685,
+              0.7608799438476562
+            ],
+            "impulse": 0.72,
+            "dust_level": 0.47141410585437027
+          },
+          {
+            "kind": "key_release",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.03190625,
+              0.3318999938964844,
+              0.7635567016601562
+            ],
+            "impulse": 0.22,
+            "dust_level": 0.47141410585437027
+          }
+        ]
+      },
+      "environment_held_out": true,
+      "embodiment_held_out": true,
+      "adversarial_hover_only": false
+    },
+    {
+      "robot": "ufactory-lite6",
+      "preset": "office_1970s",
+      "seed": 101,
+      "domain": "computer_work",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "active_chain_dof": 6,
+      "active_chain_joints": [
+        "j1",
+        "j2",
+        "j3",
+        "j4",
+        "j5",
+        "j6"
+      ],
+      "is_tilted_flange": true,
+      "workspace_reach_m": 0.7499,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {
+        "key_down": 1
+      },
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 7.68,
+      "max_audio_rms": 0.11767,
+      "max_contact_force_n": 0.65,
+      "actuation_travel_mm": 4.0,
+      "steps_executed": 61,
+      "success": true,
+      "failure_reason": null,
+      "domain_details": {
+        "acoustic_event_count": 3,
+        "acoustic_events": [
+          {
+            "kind": "key_click",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.03190665435791016,
+              0.33189910888671875,
+              0.7626821899414062
+            ],
+            "impulse": 0.5554796491350518,
+            "dust_level": 0.5923152365134103
+          },
+          {
+            "kind": "key_bottom_out",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.03190058135986328,
+              0.33190298461914064,
+              0.7603936157226563
+            ],
+            "impulse": 0.72,
+            "dust_level": 0.5673152365134103
+          },
+          {
+            "kind": "key_release",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.03190625,
+              0.3318999938964844,
+              0.7643826293945313
+            ],
+            "impulse": 0.22,
+            "dust_level": 0.5673152365134103
+          }
+        ]
+      },
+      "environment_held_out": true,
+      "embodiment_held_out": true,
+      "adversarial_hover_only": false
+    },
+    {
+      "robot": "ufactory-lite6",
+      "preset": "office_1970s",
+      "seed": 202,
+      "domain": "computer_work",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "active_chain_dof": 6,
+      "active_chain_joints": [
+        "j1",
+        "j2",
+        "j3",
+        "j4",
+        "j5",
+        "j6"
+      ],
+      "is_tilted_flange": true,
+      "workspace_reach_m": 0.7499,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {
+        "key_down": 1
+      },
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 9.76,
+      "max_audio_rms": 0.12081,
+      "max_contact_force_n": 0.65,
+      "actuation_travel_mm": 4.0,
+      "steps_executed": 60,
+      "success": true,
+      "failure_reason": null,
+      "domain_details": {
+        "acoustic_event_count": 3,
+        "acoustic_events": [
+          {
+            "kind": "key_click",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.031907453536987304,
+              0.33190093994140624,
+              0.7610914916992187
+            ],
+            "impulse": 0.7259116036551403,
+            "dust_level": 0.5594409355445771
+          },
+          {
+            "kind": "key_bottom_out",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.031907453536987304,
+              0.33190093994140624,
+              0.7610914916992187
+            ],
+            "impulse": 0.72,
+            "dust_level": 0.5344409355445771
+          },
+          {
+            "kind": "key_release",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.03190625,
+              0.3318999938964844,
+              0.7644093627929688
+            ],
+            "impulse": 0.22,
+            "dust_level": 0.5344409355445771
+          }
+        ]
+      },
+      "environment_held_out": true,
+      "embodiment_held_out": true,
+      "adversarial_hover_only": false
+    },
+    {
+      "robot": "ufactory-lite6",
+      "preset": "creative_studio",
+      "seed": 88,
+      "domain": "computer_work",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "active_chain_dof": 6,
+      "active_chain_joints": [
+        "j1",
+        "j2",
+        "j3",
+        "j4",
+        "j5",
+        "j6"
+      ],
+      "is_tilted_flange": true,
+      "workspace_reach_m": 0.7499,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {
+        "key_down": 1
+      },
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 14.38,
+      "max_audio_rms": 0.16438,
+      "max_contact_force_n": 0.65,
+      "actuation_travel_mm": 4.0,
+      "steps_executed": 43,
+      "success": true,
+      "failure_reason": null,
+      "domain_details": {
+        "acoustic_event_count": 3,
+        "acoustic_events": [
+          {
+            "kind": "key_click",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190736770629883,
+              0.3219002685546875,
+              0.7567863159179687
+            ],
+            "impulse": 0.5443232945033545,
+            "dust_level": 0.4964141058543703
+          },
+          {
+            "kind": "key_bottom_out",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05191815185546875,
+              0.3218885498046875,
+              0.7544140625
+            ],
+            "impulse": 0.72,
+            "dust_level": 0.47141410585437027
+          },
+          {
+            "kind": "key_release",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190625,
+              0.3218999938964844,
+              0.7584649047851563
+            ],
+            "impulse": 0.22,
+            "dust_level": 0.47141410585437027
+          }
+        ]
+      },
+      "environment_held_out": true,
+      "embodiment_held_out": true,
+      "adversarial_hover_only": false
+    },
+    {
+      "robot": "ufactory-lite6",
+      "preset": "creative_studio",
+      "seed": 101,
+      "domain": "computer_work",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "active_chain_dof": 6,
+      "active_chain_joints": [
+        "j1",
+        "j2",
+        "j3",
+        "j4",
+        "j5",
+        "j6"
+      ],
+      "is_tilted_flange": true,
+      "workspace_reach_m": 0.7499,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {
+        "key_down": 1
+      },
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 8.57,
+      "max_audio_rms": 0.16414,
+      "max_contact_force_n": 0.65,
+      "actuation_travel_mm": 4.0,
+      "steps_executed": 44,
+      "success": true,
+      "failure_reason": null,
+      "domain_details": {
+        "acoustic_event_count": 3,
+        "acoustic_events": [
+          {
+            "kind": "key_click",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.051906059265136716,
+              0.32189892578125,
+              0.7545672607421875
+            ],
+            "impulse": 0.7820792061942026,
+            "dust_level": 0.5923152365134103
+          },
+          {
+            "kind": "key_bottom_out",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.051906059265136716,
+              0.32189892578125,
+              0.7545672607421875
+            ],
+            "impulse": 0.72,
+            "dust_level": 0.5673152365134103
+          },
+          {
+            "kind": "key_release",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190625,
+              0.3218999938964844,
+              0.75840771484375
+            ],
+            "impulse": 0.22,
+            "dust_level": 0.5673152365134103
+          }
+        ]
+      },
+      "environment_held_out": true,
+      "embodiment_held_out": true,
+      "adversarial_hover_only": false
+    },
+    {
+      "robot": "ufactory-lite6",
+      "preset": "creative_studio",
+      "seed": 202,
+      "domain": "computer_work",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "active_chain_dof": 6,
+      "active_chain_joints": [
+        "j1",
+        "j2",
+        "j3",
+        "j4",
+        "j5",
+        "j6"
+      ],
+      "is_tilted_flange": true,
+      "workspace_reach_m": 0.7499,
+      "keys": [
+        "space"
+      ],
+      "released": [
+        "space"
+      ],
+      "clean_single_press": true,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {
+        "key_down": 1
+      },
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 11.68,
+      "max_audio_rms": 0.16676,
+      "max_contact_force_n": 0.65,
+      "actuation_travel_mm": 4.0,
+      "steps_executed": 43,
+      "success": true,
+      "failure_reason": null,
+      "domain_details": {
+        "acoustic_event_count": 3,
+        "acoustic_events": [
+          {
+            "kind": "key_click",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190731430053711,
+              0.3219002380371094,
+              0.7544214477539063
+            ],
+            "impulse": 0.7977020263671885,
+            "dust_level": 0.5594409355445771
+          },
+          {
+            "kind": "key_bottom_out",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190731430053711,
+              0.3219002380371094,
+              0.7544214477539063
+            ],
+            "impulse": 0.72,
+            "dust_level": 0.5344409355445771
+          },
+          {
+            "kind": "key_release",
+            "key": "space",
+            "sound_class": "space",
+            "pos": [
+              -0.05190625,
+              0.3218999938964844,
+              0.7577979125976563
+            ],
+            "impulse": 0.22,
+            "dust_level": 0.5344409355445771
+          }
+        ]
+      },
+      "environment_held_out": true,
+      "embodiment_held_out": true,
+      "adversarial_hover_only": false
+    }
+  ],
+  "non_computer_domains": [
+    {
+      "robot": "franka-research-3",
+      "preset": "piano_conservatory",
+      "seed": 88,
+      "domain": "musical_instrument",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 9,
+      "active_chain_dof": 7,
+      "active_chain_joints": [
+        "fr3_joint1",
+        "fr3_joint2",
+        "fr3_joint3",
+        "fr3_joint4",
+        "fr3_joint5",
+        "fr3_joint6",
+        "fr3_joint7"
+      ],
+      "is_tilted_flange": false,
+      "workspace_reach_m": 1.4227,
+      "keys": [],
+      "released": [],
+      "clean_single_press": false,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {
+        "piano_note": 2
+      },
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 13.45,
+      "max_audio_rms": 0.30853,
+      "max_contact_force_n": 0.85,
+      "actuation_travel_mm": 0.0,
+      "steps_executed": 77,
+      "success": true,
+      "failure_reason": null,
+      "domain_details": {
+        "acoustic_event_count": 2,
+        "acoustic_events": [
+          {
+            "kind": "piano_note",
+            "midi": 60,
+            "note": "C4",
+            "velocity": 0.14963413195663625,
+            "velocityMps": 0.14317437744140626,
+            "displacementM": 0.005042419433593737,
+            "pos": [
+              -0.04699966812133789,
+              0.22900009155273438,
+              0.7199575805664062
+            ],
+            "impulse": 0.2
+          },
+          {
+            "kind": "piano_note",
+            "midi": 62,
+            "note": "D4",
+            "velocity": 0.11529593306980777,
+            "velocityMps": 0.11261338043212892,
+            "displacementM": 0.0052732543945311905,
+            "pos": [
+              -0.023499797821044922,
+              0.22899993896484375,
+              0.7197267456054688
+            ],
+            "impulse": 0.2
+          }
+        ],
+        "target_midi": 60,
+        "struck_notes": [
+          60,
+          62
+        ],
+        "piano_note_event_count": 2,
+        "c4_hit": true
+      },
+      "task": "Piano C4 (MIDI 60) physical strike",
+      "embodiment_held_out": false
+    },
+    {
+      "robot": "franka-research-3",
+      "preset": "piano_conservatory",
+      "seed": 101,
+      "domain": "musical_instrument",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 9,
+      "active_chain_dof": 7,
+      "active_chain_joints": [
+        "fr3_joint1",
+        "fr3_joint2",
+        "fr3_joint3",
+        "fr3_joint4",
+        "fr3_joint5",
+        "fr3_joint6",
+        "fr3_joint7"
+      ],
+      "is_tilted_flange": false,
+      "workspace_reach_m": 1.4227,
+      "keys": [],
+      "released": [],
+      "clean_single_press": false,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {
+        "piano_note": 2
+      },
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 13.1,
+      "max_audio_rms": 0.30544,
+      "max_contact_force_n": 0.85,
+      "actuation_travel_mm": 0.0,
+      "steps_executed": 77,
+      "success": true,
+      "failure_reason": null,
+      "domain_details": {
+        "acoustic_event_count": 2,
+        "acoustic_events": [
+          {
+            "kind": "piano_note",
+            "midi": 60,
+            "note": "C4",
+            "velocity": 0.1513580322265625,
+            "velocityMps": 0.14470864868164063,
+            "displacementM": 0.0050138549804686905,
+            "pos": [
+              -0.046999912261962894,
+              0.22900035095214843,
+              0.7199861450195313
+            ],
+            "impulse": 0.2
+          },
+          {
+            "kind": "piano_note",
+            "midi": 62,
+            "note": "D4",
+            "velocity": 0.11875945530580671,
+            "velocityMps": 0.11569591522216797,
+            "displacementM": 0.00517535400390623,
+            "pos": [
+              -0.02350002670288086,
+              0.22899986267089845,
+              0.7198246459960937
+            ],
+            "impulse": 0.2
+          }
+        ],
+        "target_midi": 60,
+        "struck_notes": [
+          60,
+          62
+        ],
+        "piano_note_event_count": 2,
+        "c4_hit": true
+      },
+      "task": "Piano C4 (MIDI 60) physical strike",
+      "embodiment_held_out": false
+    },
+    {
+      "robot": "ufactory-lite6",
+      "preset": "piano_conservatory",
+      "seed": 88,
+      "domain": "musical_instrument",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "active_chain_dof": 6,
+      "active_chain_joints": [
+        "j1",
+        "j2",
+        "j3",
+        "j4",
+        "j5",
+        "j6"
+      ],
+      "is_tilted_flange": true,
+      "workspace_reach_m": 0.7499,
+      "keys": [],
+      "released": [],
+      "clean_single_press": false,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {
+        "piano_note": 4
+      },
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 12.09,
+      "max_audio_rms": 0.16254,
+      "max_contact_force_n": 0.85,
+      "actuation_travel_mm": 0.0,
+      "steps_executed": 60,
+      "success": true,
+      "failure_reason": null,
+      "domain_details": {
+        "acoustic_event_count": 4,
+        "acoustic_events": [
+          {
+            "kind": "piano_note",
+            "midi": 60,
+            "note": "C4",
+            "velocity": 0.29694471037789677,
+            "velocityMps": 0.2742807922363281,
+            "displacementM": 0.005352050781250006,
+            "pos": [
+              -0.047000461578369145,
+              0.229,
+              0.71964794921875
+            ],
+            "impulse": 0.29694471037789677
+          },
+          {
+            "kind": "piano_note",
+            "midi": 62,
+            "note": "D4",
+            "velocity": 0.2959222686424684,
+            "velocityMps": 0.2733708190917969,
+            "displacementM": 0.005107360839843755,
+            "pos": [
+              -0.023500478744506836,
+              0.22899996948242188,
+              0.7198926391601562
+            ],
+            "impulse": 0.2959222686424684
+          },
+          {
+            "kind": "piano_note",
+            "midi": 64,
+            "note": "E4",
+            "velocity": 0.4014913151773174,
+            "velocityMps": 0.3673272705078125,
+            "displacementM": 0.0057938842773437305,
+            "pos": [
+              -1.7012257012538612e-07,
+              0.2289996795654297,
+              0.7192061157226562
+            ],
+            "impulse": 0.4014913151773174
+          },
+          {
+            "kind": "piano_note",
+            "midi": 59,
+            "note": "B3",
+            "velocity": 0.31078491210937503,
+            "velocityMps": 0.28659857177734377,
+            "displacementM": 0.0055815429687499085,
+            "pos": [
+              -0.0704996566772461,
+              0.229,
+              0.7194184570312501
+            ],
+            "impulse": 0.31078491210937503
+          }
+        ],
+        "target_midi": 60,
+        "struck_notes": [
+          60,
+          62,
+          64,
+          59
+        ],
+        "piano_note_event_count": 4,
+        "c4_hit": true
+      },
+      "task": "Piano C4 (MIDI 60) physical strike",
+      "embodiment_held_out": true
+    },
+    {
+      "robot": "universal-robots-ur5e",
+      "preset": "piano_conservatory",
+      "seed": 88,
+      "domain": "musical_instrument",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "active_chain_dof": 6,
+      "active_chain_joints": [
+        "shoulder_pan_joint",
+        "shoulder_lift_joint",
+        "elbow_joint",
+        "wrist_1_joint",
+        "wrist_2_joint",
+        "wrist_3_joint"
+      ],
+      "is_tilted_flange": true,
+      "workspace_reach_m": 1.4647,
+      "keys": [],
+      "released": [],
+      "clean_single_press": false,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {},
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 116.39,
+      "max_audio_rms": 0.03701,
+      "max_contact_force_n": 0.0,
+      "actuation_travel_mm": 0.0,
+      "steps_executed": 135,
+      "success": false,
+      "failure_reason": "c4_not_struck (notes=[], noteCount=0)",
+      "domain_details": {
+        "acoustic_event_count": 0,
+        "acoustic_events": [],
+        "target_midi": 60,
+        "struck_notes": [],
+        "piano_note_event_count": 0,
+        "c4_hit": false
+      },
+      "task": "Piano C4 (MIDI 60) physical strike",
+      "embodiment_held_out": true
+    },
+    {
+      "robot": "franka-research-3",
+      "preset": "electronics_workbench",
+      "seed": 88,
+      "domain": "electronics_repair",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 9,
+      "active_chain_dof": 7,
+      "active_chain_joints": [
+        "fr3_joint1",
+        "fr3_joint2",
+        "fr3_joint3",
+        "fr3_joint4",
+        "fr3_joint5",
+        "fr3_joint6",
+        "fr3_joint7"
+      ],
+      "is_tilted_flange": false,
+      "workspace_reach_m": 1.4227,
+      "keys": [],
+      "released": [],
+      "clean_single_press": false,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {
+        "electronics_circuit": 2
+      },
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 11.89,
+      "max_audio_rms": 0.23881,
+      "max_contact_force_n": 0.85,
+      "actuation_travel_mm": 0.0,
+      "steps_executed": 42,
+      "success": true,
+      "failure_reason": null,
+      "domain_details": {
+        "acoustic_event_count": 2,
+        "acoustic_events": [
+          {
+            "kind": "tact_click",
+            "pos": [
+              -0.04800045394897461,
+              0.3799996337890625,
+              0.755302490234375
+            ],
+            "impulse": 0.2
+          },
+          {
+            "kind": "tact_click",
+            "pos": [
+              -0.047996807098388675,
+              0.37999868774414064,
+              0.755654541015625
+            ],
+            "impulse": 0.2
+          }
+        ],
+        "closed": true,
+        "led_lit": true,
+        "max_ma": 13.601124359613692
+      },
+      "task": "Breadboard tactile switch actuation (MNA LED circuit)",
+      "embodiment_held_out": false
+    },
+    {
+      "robot": "franka-research-3",
+      "preset": "electronics_workbench",
+      "seed": 101,
+      "domain": "electronics_repair",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 9,
+      "active_chain_dof": 7,
+      "active_chain_joints": [
+        "fr3_joint1",
+        "fr3_joint2",
+        "fr3_joint3",
+        "fr3_joint4",
+        "fr3_joint5",
+        "fr3_joint6",
+        "fr3_joint7"
+      ],
+      "is_tilted_flange": false,
+      "workspace_reach_m": 1.4227,
+      "keys": [],
+      "released": [],
+      "clean_single_press": false,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {
+        "electronics_circuit": 2
+      },
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 11.73,
+      "max_audio_rms": 0.23924,
+      "max_contact_force_n": 0.85,
+      "actuation_travel_mm": 0.0,
+      "steps_executed": 42,
+      "success": true,
+      "failure_reason": null,
+      "domain_details": {
+        "acoustic_event_count": 2,
+        "acoustic_events": [
+          {
+            "kind": "tact_click",
+            "pos": [
+              -0.04800124359130859,
+              0.38000137329101563,
+              0.7550694580078126
+            ],
+            "impulse": 0.2
+          },
+          {
+            "kind": "tact_click",
+            "pos": [
+              -0.047997146606445315,
+              0.37999908447265623,
+              0.7555237426757813
+            ],
+            "impulse": 0.2
+          }
+        ],
+        "closed": true,
+        "led_lit": true,
+        "max_ma": 13.601124359613692
+      },
+      "task": "Breadboard tactile switch actuation (MNA LED circuit)",
+      "embodiment_held_out": false
+    },
+    {
+      "robot": "ufactory-lite6",
+      "preset": "electronics_workbench",
+      "seed": 88,
+      "domain": "electronics_repair",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "active_chain_dof": 6,
+      "active_chain_joints": [
+        "j1",
+        "j2",
+        "j3",
+        "j4",
+        "j5",
+        "j6"
+      ],
+      "is_tilted_flange": true,
+      "workspace_reach_m": 0.7499,
+      "keys": [],
+      "released": [],
+      "clean_single_press": false,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {
+        "electronics_circuit": 6
+      },
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 4.93,
+      "max_audio_rms": 0.16375,
+      "max_contact_force_n": 0.85,
+      "actuation_travel_mm": 0.0,
+      "steps_executed": 44,
+      "success": true,
+      "failure_reason": null,
+      "domain_details": {
+        "acoustic_event_count": 6,
+        "acoustic_events": [
+          {
+            "kind": "tact_click",
+            "pos": [
+              -0.04799985885620117,
+              0.3800011901855469,
+              0.7553097534179688
+            ],
+            "impulse": 0.2
+          },
+          {
+            "kind": "tact_click",
+            "pos": [
+              -0.047990268707275394,
+              0.379983154296875,
+              0.755543701171875
+            ],
+            "impulse": 0.2
+          },
+          {
+            "kind": "tact_click",
+            "pos": [
+              -0.047998447418212895,
+              0.3799975280761719,
+              0.7553682861328125
+            ],
+            "impulse": 0.2
+          },
+          {
+            "kind": "tact_click",
+            "pos": [
+              -0.047989540100097657,
+              0.3799825439453125,
+              0.7559288330078126
+            ],
+            "impulse": 0.2
+          },
+          {
+            "kind": "tact_click",
+            "pos": [
+              -0.04799733352661133,
+              0.3799983825683594,
+              0.7551366577148437
+            ],
+            "impulse": 0.2
+          },
+          {
+            "kind": "tact_click",
+            "pos": [
+              -0.04799822998046875,
+              0.3799919128417969,
+              0.7559719238281251
+            ],
+            "impulse": 0.2
+          }
+        ],
+        "closed": true,
+        "led_lit": true,
+        "max_ma": 13.601124359613692
+      },
+      "task": "Breadboard tactile switch actuation (MNA LED circuit)",
+      "embodiment_held_out": true
+    },
+    {
+      "robot": "universal-robots-ur5e",
+      "preset": "electronics_workbench",
+      "seed": 88,
+      "domain": "electronics_repair",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "active_chain_dof": 6,
+      "active_chain_joints": [
+        "shoulder_pan_joint",
+        "shoulder_lift_joint",
+        "elbow_joint",
+        "wrist_1_joint",
+        "wrist_2_joint",
+        "wrist_3_joint"
+      ],
+      "is_tilted_flange": true,
+      "workspace_reach_m": 1.4647,
+      "keys": [],
+      "released": [],
+      "clean_single_press": false,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {
+        "electronics_circuit": 2
+      },
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 1.76,
+      "max_audio_rms": 0.03911,
+      "max_contact_force_n": 0.85,
+      "actuation_travel_mm": 0.0,
+      "steps_executed": 65,
+      "success": true,
+      "failure_reason": null,
+      "domain_details": {
+        "acoustic_event_count": 2,
+        "acoustic_events": [
+          {
+            "kind": "tact_click",
+            "pos": [
+              -0.047999900817871095,
+              0.38000048828125,
+              0.755199951171875
+            ],
+            "impulse": 0.2
+          },
+          {
+            "kind": "tact_click",
+            "pos": [
+              -0.04799736022949219,
+              0.3799980773925781,
+              0.7556436157226563
+            ],
+            "impulse": 0.2
+          }
+        ],
+        "closed": true,
+        "led_lit": true,
+        "max_ma": 13.601124359613692
+      },
+      "task": "Breadboard tactile switch actuation (MNA LED circuit)",
+      "embodiment_held_out": true
+    },
+    {
+      "robot": "franka-research-3",
+      "preset": "everyday_manipulation",
+      "seed": 88,
+      "domain": "everyday_manipulation",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 9,
+      "active_chain_dof": 7,
+      "active_chain_joints": [
+        "fr3_joint1",
+        "fr3_joint2",
+        "fr3_joint3",
+        "fr3_joint4",
+        "fr3_joint5",
+        "fr3_joint6",
+        "fr3_joint7"
+      ],
+      "is_tilted_flange": false,
+      "workspace_reach_m": 1.4227,
+      "keys": [],
+      "released": [],
+      "clean_single_press": false,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {},
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 208.07,
+      "max_audio_rms": 0.25248,
+      "max_contact_force_n": 0.0,
+      "actuation_travel_mm": 0.0,
+      "steps_executed": 120,
+      "success": false,
+      "failure_reason": "light_switch_not_flipped (min_light=1.00)",
+      "domain_details": {
+        "acoustic_event_count": 0,
+        "acoustic_events": [],
+        "initial_light": 1.0,
+        "flipped": false,
+        "min_light": 1.0
+      },
+      "task": "Wall light switch toggle actuation",
+      "embodiment_held_out": false
+    },
+    {
+      "robot": "ufactory-lite6",
+      "preset": "everyday_manipulation",
+      "seed": 88,
+      "domain": "everyday_manipulation",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "active_chain_dof": 6,
+      "active_chain_joints": [
+        "j1",
+        "j2",
+        "j3",
+        "j4",
+        "j5",
+        "j6"
+      ],
+      "is_tilted_flange": true,
+      "workspace_reach_m": 0.7499,
+      "keys": [],
+      "released": [],
+      "clean_single_press": false,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {},
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 46.0,
+      "max_audio_rms": 0.26151,
+      "max_contact_force_n": 0.0,
+      "actuation_travel_mm": 102.63,
+      "steps_executed": 120,
+      "success": false,
+      "failure_reason": "light_switch_not_flipped (min_light=1.00)",
+      "domain_details": {
+        "acoustic_event_count": 0,
+        "acoustic_events": [],
+        "initial_light": 1.0,
+        "flipped": false,
+        "min_light": 1.0
+      },
+      "task": "Wall light switch toggle actuation",
+      "embodiment_held_out": true
+    }
+  ],
+  "adversarial_hover_audit": [
+    {
+      "robot": "universal-robots-ur5e",
+      "preset": "modern_office",
+      "seed": 88,
+      "domain": "computer_work",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "active_chain_dof": 6,
+      "active_chain_joints": [
+        "shoulder_pan_joint",
+        "shoulder_lift_joint",
+        "elbow_joint",
+        "wrist_1_joint",
+        "wrist_2_joint",
+        "wrist_3_joint"
+      ],
+      "is_tilted_flange": true,
+      "workspace_reach_m": 1.4647,
+      "keys": [],
+      "released": [],
+      "clean_single_press": false,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {},
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 65.42,
+      "max_audio_rms": 0.03757,
+      "max_contact_force_n": 0.0,
+      "actuation_travel_mm": 0.0,
+      "steps_executed": 135,
+      "success": false,
+      "failure_reason": "no_key_pressed (min_ee_dist=65.4mm)",
+      "domain_details": {
+        "acoustic_event_count": 0,
+        "acoustic_events": []
+      },
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "adversarial_hover_only": true,
+      "zero_false_positive_ok": true
+    },
+    {
+      "robot": "ufactory-lite6",
+      "preset": "modern_office",
+      "seed": 88,
+      "domain": "computer_work",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "active_chain_dof": 6,
+      "active_chain_joints": [
+        "j1",
+        "j2",
+        "j3",
+        "j4",
+        "j5",
+        "j6"
+      ],
+      "is_tilted_flange": true,
+      "workspace_reach_m": 0.7499,
+      "keys": [],
+      "released": [],
+      "clean_single_press": false,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {},
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 61.63,
+      "max_audio_rms": 0.16492,
+      "max_contact_force_n": 0.0,
+      "actuation_travel_mm": 0.0,
+      "steps_executed": 135,
+      "success": false,
+      "failure_reason": "no_key_pressed (min_ee_dist=61.6mm)",
+      "domain_details": {
+        "acoustic_event_count": 0,
+        "acoustic_events": []
+      },
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "adversarial_hover_only": true,
+      "zero_false_positive_ok": true
+    },
+    {
+      "robot": "so101-follower-arm",
+      "preset": "modern_office",
+      "seed": 88,
+      "domain": "computer_work",
+      "real_body": true,
+      "native_device": true,
+      "robot_type": "arm",
+      "n_joints": 6,
+      "active_chain_dof": 5,
+      "active_chain_joints": [
+        "shoulder_pan",
+        "shoulder_lift",
+        "elbow_flex",
+        "wrist_flex",
+        "wrist_roll"
+      ],
+      "is_tilted_flange": false,
+      "workspace_reach_m": 0.5514,
+      "keys": [],
+      "released": [],
+      "clean_single_press": false,
+      "audit": true,
+      "causality_ok": true,
+      "causality_linked": {},
+      "causality_unattributed": {},
+      "min_ee_dist_mm": 49.43,
+      "max_audio_rms": 0.2048,
+      "max_contact_force_n": 0.0,
+      "actuation_travel_mm": 0.0,
+      "steps_executed": 135,
+      "success": false,
+      "failure_reason": "no_key_pressed (min_ee_dist=49.4mm)",
+      "domain_details": {
+        "acoustic_event_count": 0,
+        "acoustic_events": []
+      },
+      "environment_held_out": false,
+      "embodiment_held_out": true,
+      "adversarial_hover_only": true,
+      "zero_false_positive_ok": true
+    }
+  ],
+  "summary": {
+    "training_control_fr3": {
+      "total_trials": 3,
+      "passed_trials": 3,
+      "mean_pass_rate": 1.0,
+      "std_pass_rate_across_seeds": 0.0,
+      "causality_ok_rate": 1.0,
+      "native_device_trials": 3,
+      "per_seed": {
+        "88": {
+          "passed": 1,
+          "total": 1,
+          "pass_rate": 1.0,
+          "causality_ok_rate": 1.0
+        },
+        "101": {
+          "passed": 1,
+          "total": 1,
+          "pass_rate": 1.0,
+          "causality_ok_rate": 1.0
+        },
+        "202": {
+          "passed": 1,
+          "total": 1,
+          "pass_rate": 1.0,
+          "causality_ok_rate": 1.0
+        }
+      },
+      "per_robot": {
+        "franka-research-3": {
+          "passed": 3,
+          "total": 3,
+          "pass_rate": 1.0,
+          "causality_ok_rate": 1.0,
+          "native_device": true,
+          "embodiment_held_out": false,
+          "mean_min_ee_dist_mm": 8.88,
+          "mean_contact_force_n": 0.65,
+          "mean_actuation_travel_mm": 4.0,
+          "failure_reasons": []
+        }
+      }
+    },
+    "native_device_robots_held_out": {
+      "total_trials": 27,
+      "passed_trials": 24,
+      "mean_pass_rate": 0.8889,
+      "std_pass_rate_across_seeds": 0.0,
+      "causality_ok_rate": 1.0,
+      "native_device_trials": 27,
+      "per_seed": {
+        "88": {
+          "passed": 8,
+          "total": 9,
+          "pass_rate": 0.8889,
+          "causality_ok_rate": 1.0
+        },
+        "101": {
+          "passed": 8,
+          "total": 9,
+          "pass_rate": 0.8889,
+          "causality_ok_rate": 1.0
+        },
+        "202": {
+          "passed": 8,
+          "total": 9,
+          "pass_rate": 0.8889,
+          "causality_ok_rate": 1.0
+        }
+      },
+      "per_robot": {
+        "universal-robots-ur5e": {
+          "passed": 3,
+          "total": 3,
+          "pass_rate": 1.0,
+          "causality_ok_rate": 1.0,
+          "native_device": true,
+          "embodiment_held_out": true,
+          "mean_min_ee_dist_mm": 1.12,
+          "mean_contact_force_n": 0.65,
+          "mean_actuation_travel_mm": 4.0,
+          "failure_reasons": []
+        },
+        "universal-robots-ur7e": {
+          "passed": 0,
+          "total": 3,
+          "pass_rate": 0.0,
+          "causality_ok_rate": 1.0,
+          "native_device": true,
+          "embodiment_held_out": true,
+          "mean_min_ee_dist_mm": 43.9,
+          "mean_contact_force_n": 0.0,
+          "mean_actuation_travel_mm": 0.0,
+          "failure_reasons": [
+            "no_key_pressed (min_ee_dist=40.7mm)",
+            "no_key_pressed (min_ee_dist=44.6mm)",
+            "no_key_pressed (min_ee_dist=46.4mm)"
+          ]
+        },
+        "ufactory-xarm6": {
+          "passed": 3,
+          "total": 3,
+          "pass_rate": 1.0,
+          "causality_ok_rate": 1.0,
+          "native_device": true,
+          "embodiment_held_out": true,
+          "mean_min_ee_dist_mm": 4.96,
+          "mean_contact_force_n": 0.65,
+          "mean_actuation_travel_mm": 4.0,
+          "failure_reasons": []
+        },
+        "ufactory-lite6": {
+          "passed": 3,
+          "total": 3,
+          "pass_rate": 1.0,
+          "causality_ok_rate": 1.0,
+          "native_device": true,
+          "embodiment_held_out": true,
+          "mean_min_ee_dist_mm": 12.29,
+          "mean_contact_force_n": 0.65,
+          "mean_actuation_travel_mm": 4.0,
+          "failure_reasons": []
+        },
+        "doosan-a0509": {
+          "passed": 3,
+          "total": 3,
+          "pass_rate": 1.0,
+          "causality_ok_rate": 1.0,
+          "native_device": true,
+          "embodiment_held_out": true,
+          "mean_min_ee_dist_mm": 11.45,
+          "mean_contact_force_n": 0.65,
+          "mean_actuation_travel_mm": 4.0,
+          "failure_reasons": []
+        },
+        "so101-follower-arm": {
+          "passed": 3,
+          "total": 3,
+          "pass_rate": 1.0,
+          "causality_ok_rate": 1.0,
+          "native_device": true,
+          "embodiment_held_out": true,
+          "mean_min_ee_dist_mm": 12.07,
+          "mean_contact_force_n": 0.65,
+          "mean_actuation_travel_mm": 4.0,
+          "failure_reasons": []
+        },
+        "unitree-z1": {
+          "passed": 3,
+          "total": 3,
+          "pass_rate": 1.0,
+          "causality_ok_rate": 1.0,
+          "native_device": true,
+          "embodiment_held_out": true,
+          "mean_min_ee_dist_mm": 9.18,
+          "mean_contact_force_n": 0.65,
+          "mean_actuation_travel_mm": 4.0,
+          "failure_reasons": []
+        },
+        "commandagi-deskassistant-002": {
+          "passed": 3,
+          "total": 3,
+          "pass_rate": 1.0,
+          "causality_ok_rate": 1.0,
+          "native_device": true,
+          "embodiment_held_out": true,
+          "mean_min_ee_dist_mm": 6.03,
+          "mean_contact_force_n": 0.65,
+          "mean_actuation_travel_mm": 4.0,
+          "failure_reasons": []
+        },
+        "unitree-g1": {
+          "passed": 3,
+          "total": 3,
+          "pass_rate": 1.0,
+          "causality_ok_rate": 1.0,
+          "native_device": true,
+          "embodiment_held_out": true,
+          "mean_min_ee_dist_mm": 11.31,
+          "mean_contact_force_n": 0.65,
+          "mean_actuation_travel_mm": 4.0,
+          "failure_reasons": []
+        }
+      }
+    },
+    "held_out_environments_fr3": {
+      "total_trials": 15,
+      "passed_trials": 14,
+      "mean_pass_rate": 0.9333,
+      "std_pass_rate_across_seeds": 0.0943,
+      "causality_ok_rate": 1.0,
+      "native_device_trials": 15,
+      "per_seed": {
+        "88": {
+          "passed": 5,
+          "total": 5,
+          "pass_rate": 1.0,
+          "causality_ok_rate": 1.0
+        },
+        "101": {
+          "passed": 5,
+          "total": 5,
+          "pass_rate": 1.0,
+          "causality_ok_rate": 1.0
+        },
+        "202": {
+          "passed": 4,
+          "total": 5,
+          "pass_rate": 0.8,
+          "causality_ok_rate": 1.0
+        }
+      },
+      "per_preset": {
+        "trading_desk": {
+          "passed": 3,
+          "total": 3,
+          "pass_rate": 1.0,
+          "causality_ok_rate": 1.0,
+          "native_device": true,
+          "embodiment_held_out": false,
+          "mean_min_ee_dist_mm": 9.02,
+          "mean_contact_force_n": 0.65,
+          "mean_actuation_travel_mm": 4.0,
+          "failure_reasons": []
+        },
+        "datacenter_noc": {
+          "passed": 2,
+          "total": 3,
+          "pass_rate": 0.6667,
+          "causality_ok_rate": 1.0,
+          "native_device": true,
+          "embodiment_held_out": false,
+          "mean_min_ee_dist_mm": 9.26,
+          "mean_contact_force_n": 0.039,
+          "mean_actuation_travel_mm": 4.0,
+          "failure_reasons": [
+            "collateral_or_wrong_keys (['c', 'space'])"
+          ]
+        },
+        "social_coworking": {
+          "passed": 3,
+          "total": 3,
+          "pass_rate": 1.0,
+          "causality_ok_rate": 1.0,
+          "native_device": true,
+          "embodiment_held_out": false,
+          "mean_min_ee_dist_mm": 5.62,
+          "mean_contact_force_n": 0.65,
+          "mean_actuation_travel_mm": 4.0,
+          "failure_reasons": []
+        },
+        "office_1970s": {
+          "passed": 3,
+          "total": 3,
+          "pass_rate": 1.0,
+          "causality_ok_rate": 1.0,
+          "native_device": true,
+          "embodiment_held_out": false,
+          "mean_min_ee_dist_mm": 10.79,
+          "mean_contact_force_n": 0.65,
+          "mean_actuation_travel_mm": 4.0,
+          "failure_reasons": []
+        },
+        "creative_studio": {
+          "passed": 3,
+          "total": 3,
+          "pass_rate": 1.0,
+          "causality_ok_rate": 1.0,
+          "native_device": true,
+          "embodiment_held_out": false,
+          "mean_min_ee_dist_mm": 5.12,
+          "mean_contact_force_n": 0.65,
+          "mean_actuation_travel_mm": 4.0,
+          "failure_reasons": []
+        }
+      }
+    },
+    "held_out_environments_held_out_robot_lite6": {
+      "total_trials": 15,
+      "passed_trials": 15,
+      "mean_pass_rate": 1.0,
+      "std_pass_rate_across_seeds": 0.0,
+      "causality_ok_rate": 1.0,
+      "native_device_trials": 15,
+      "per_seed": {
+        "88": {
+          "passed": 5,
+          "total": 5,
+          "pass_rate": 1.0,
+          "causality_ok_rate": 1.0
+        },
+        "101": {
+          "passed": 5,
+          "total": 5,
+          "pass_rate": 1.0,
+          "causality_ok_rate": 1.0
+        },
+        "202": {
+          "passed": 5,
+          "total": 5,
+          "pass_rate": 1.0,
+          "causality_ok_rate": 1.0
+        }
+      },
+      "per_preset": {
+        "trading_desk": {
+          "passed": 3,
+          "total": 3,
+          "pass_rate": 1.0,
+          "causality_ok_rate": 1.0,
+          "native_device": true,
+          "embodiment_held_out": true,
+          "mean_min_ee_dist_mm": 12.45,
+          "mean_contact_force_n": 0.65,
+          "mean_actuation_travel_mm": 4.0,
+          "failure_reasons": []
+        },
+        "datacenter_noc": {
+          "passed": 3,
+          "total": 3,
+          "pass_rate": 1.0,
+          "causality_ok_rate": 1.0,
+          "native_device": true,
+          "embodiment_held_out": true,
+          "mean_min_ee_dist_mm": 14.87,
+          "mean_contact_force_n": 0.039,
+          "mean_actuation_travel_mm": 4.0,
+          "failure_reasons": []
+        },
+        "social_coworking": {
+          "passed": 3,
+          "total": 3,
+          "pass_rate": 1.0,
+          "causality_ok_rate": 1.0,
+          "native_device": true,
+          "embodiment_held_out": true,
+          "mean_min_ee_dist_mm": 12.49,
+          "mean_contact_force_n": 0.65,
+          "mean_actuation_travel_mm": 4.0,
+          "failure_reasons": []
+        },
+        "office_1970s": {
+          "passed": 3,
+          "total": 3,
+          "pass_rate": 1.0,
+          "causality_ok_rate": 1.0,
+          "native_device": true,
+          "embodiment_held_out": true,
+          "mean_min_ee_dist_mm": 9.31,
+          "mean_contact_force_n": 0.65,
+          "mean_actuation_travel_mm": 4.0,
+          "failure_reasons": []
+        },
+        "creative_studio": {
+          "passed": 3,
+          "total": 3,
+          "pass_rate": 1.0,
+          "causality_ok_rate": 1.0,
+          "native_device": true,
+          "embodiment_held_out": true,
+          "mean_min_ee_dist_mm": 11.54,
+          "mean_contact_force_n": 0.65,
+          "mean_actuation_travel_mm": 4.0,
+          "failure_reasons": []
+        }
+      }
+    },
+    "non_computer_domains": {
+      "total_trials": 10,
+      "passed_trials": 7,
+      "mean_pass_rate": 0.7,
+      "std_pass_rate_across_seeds": 0.1875,
+      "causality_ok_rate": 1.0,
+      "native_device_trials": 10,
+      "per_seed": {
+        "88": {
+          "passed": 5,
+          "total": 8,
+          "pass_rate": 0.625,
+          "causality_ok_rate": 1.0
+        },
+        "101": {
+          "passed": 2,
+          "total": 2,
+          "pass_rate": 1.0,
+          "causality_ok_rate": 1.0
+        }
+      },
+      "per_preset": {
+        "piano_conservatory": {
+          "passed": 3,
+          "total": 4,
+          "pass_rate": 0.75,
+          "causality_ok_rate": 1.0,
+          "native_device": true,
+          "embodiment_held_out": false,
+          "mean_min_ee_dist_mm": 38.76,
+          "mean_contact_force_n": 0.637,
+          "mean_actuation_travel_mm": 0.0,
+          "failure_reasons": [
+            "c4_not_struck (notes=[], noteCount=0)"
+          ]
+        },
+        "electronics_workbench": {
+          "passed": 4,
+          "total": 4,
+          "pass_rate": 1.0,
+          "causality_ok_rate": 1.0,
+          "native_device": true,
+          "embodiment_held_out": false,
+          "mean_min_ee_dist_mm": 7.58,
+          "mean_contact_force_n": 0.85,
+          "mean_actuation_travel_mm": 0.0,
+          "failure_reasons": []
+        },
+        "everyday_manipulation": {
+          "passed": 0,
+          "total": 2,
+          "pass_rate": 0.0,
+          "causality_ok_rate": 1.0,
+          "native_device": true,
+          "embodiment_held_out": false,
+          "mean_min_ee_dist_mm": 127.03,
+          "mean_contact_force_n": 0.0,
+          "mean_actuation_travel_mm": 51.31,
+          "failure_reasons": [
+            "light_switch_not_flipped (min_light=1.00)"
+          ]
+        }
+      }
+    },
+    "adversarial_hover_audit": {
+      "total_trials": 3,
+      "zero_false_positive_trials": 3,
+      "all_passed": true
+    },
+    "baseline_comparison": {
+      "baseline_source": "benchmarks/results/transfer.json",
+      "baseline_native_held_out_passed": 0,
+      "baseline_native_held_out_total": 27,
+      "baseline_native_held_out_rate": 0.0,
+      "cross_embodiment_native_held_out_passed": 24,
+      "cross_embodiment_native_held_out_total": 27,
+      "cross_embodiment_native_held_out_rate": 0.8889
+    }
+  }
+}

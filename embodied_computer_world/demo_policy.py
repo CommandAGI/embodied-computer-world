@@ -340,9 +340,10 @@ class WorkplaceController:
         self.obs, _, _, _, self.info = self.env.step(act)
         yield label, self.obs, self.info
 
-    def strike(self, midi=60, velocity=1.76):
+    def strike(self, midi=60, velocity=1.76, *, side=None):
         x, y, z = self.initial[f"pkey-{midi}"]["pos"]
-        side = "left" if x < 0 else "right"
+        if side is None:
+            side = "left" if x < 0 else "right"
         is_black = midi % 12 in (1, 3, 6, 8, 10)
         ty = y - (0.018 if is_black else 0.048)
 
@@ -354,9 +355,19 @@ class WorkplaceController:
             other = "right" if side == "left" else "left"
             # Compensate small local [0.024, 0, 0] uncalibrated tip offset on non-computer presets
             tx = x + 0.004 * s
+            # Detect if G1 has walked closer to the piano (e.g., depressing sustain pedal) so elbow
+            # starts slightly more flexed for clean vertical key approach without brushing neighbors.
+            pedal_engaged = float(
+                (self.info.get("domain_telemetry") or {}).get("mechanisms", {}).get("piano", {}).get("sustainPedal", 0.0)
+            ) > 0.05
+            if pedal_engaged:
+                # Compensate uncalibrated local [0.024, 0, 0] tip offset when wrist_yaw = +0.78
+                # on non-computer presets (~22 mm lateral offset between reported ee_pos and distal pad).
+                tx += 0.022 * s
             q_cmd = {
-                f"{other}_shoulder_pitch_joint": 0.25,
-                f"{other}_elbow_joint": 1.05,
+                f"{other}_shoulder_pitch_joint": 0.18 if pedal_engaged else 0.25,
+                f"{other}_shoulder_roll_joint": (0.22 if other == "left" else -0.22) if pedal_engaged else 0.0,
+                f"{other}_elbow_joint": 1.18 if pedal_engaged else 1.05,
                 f"{side}_shoulder_pitch_joint": -0.82,
                 f"{side}_shoulder_roll_joint": 0.06 * s,
                 f"{side}_shoulder_yaw_joint": -0.05 if side == "left" else 0.0,
@@ -365,39 +376,140 @@ class WorkplaceController:
                 f"{side}_wrist_pitch_joint": 0.0,
                 f"{side}_wrist_yaw_joint": 0.0,
             }
-            for _ in range(18):
-                yield from self._step_joint_targets("Approach", q_cmd, max_delta=0.09)
+            if pedal_engaged:
+                # Stage 1: Pull active elbow BACK (`shoulder_pitch = +0.68`) and wing shoulder
+                # OUTWARD (`shoulder_roll = -0.48` on right) so the elbow/forearm stay +8 cm ABOVE
+                # neighboring keys, while keeping the idle arm tucked safely at the side.
+                pull_cmd = {
+                    f"{other}_shoulder_pitch_joint": 0.18,
+                    f"{other}_shoulder_roll_joint": 0.22 if other == "left" else -0.22,
+                    f"{other}_shoulder_yaw_joint": 0.0,
+                    f"{other}_elbow_joint": 1.18,
+                    f"{other}_wrist_roll_joint": 0.0,
+                    f"{side}_shoulder_pitch_joint": 0.68,
+                    f"{side}_shoulder_roll_joint": 0.48 * s,
+                    f"{side}_shoulder_yaw_joint": 0.0,
+                    f"{side}_elbow_joint": 0.85,
+                    # Exact FK-optimal wrist orientation (`wr=-1.52, wp=0.02, wy=+0.78` on right):
+                    # guarantees +35.5 mm vertical clearance for every other hand/arm link above
+                    # `index_1_link` so ONLY the narrow index fingertip can touch a key!
+                    f"{side}_wrist_roll_joint": 1.52 * s,
+                    f"{side}_wrist_pitch_joint": 0.02,
+                    f"{side}_wrist_yaw_joint": -0.78 * s,
+                }
+                for _ in range(16):
+                    yield from self._step_joint_targets("Approach", pull_cmd, max_delta=0.05)
+                # Stage 2: Fold forearm UP (`elbow = -0.95`) while elbow stays retracted back & winged
+                # high -> index fingertip rises cleanly above keys with forearm/palm +8 cm clear!
+                raise_cmd = {
+                    **pull_cmd,
+                    f"{side}_elbow_joint": -0.95,
+                }
+                for _ in range(30):
+                    yield from self._step_joint_targets("Approach", raise_cmd, max_delta=0.065)
+                # Stage 3: Sweep elevated hand laterally over `pkey-{midi}` via shoulder_yaw while
+                # keeping shoulder_roll winged out (`0.46 * s`) and elbow high (`-0.96`) so neither
+                # fingertip nor forearm dips below +60 mm above keys during lateral transit.
+                q_cmd = {
+                    **raise_cmd,
+                    f"{side}_shoulder_pitch_joint": 0.42,
+                    f"{side}_shoulder_roll_joint": 0.46 * s,
+                    f"{side}_shoulder_yaw_joint": 0.80 if side == "right" else -0.25,
+                    f"{side}_elbow_joint": -0.96,
+                }
+                for _ in range(22):
+                    yield from self._step_joint_targets("Approach", q_cmd, max_delta=0.045)
+            else:
+                for _ in range(18):
+                    yield from self._step_joint_targets("Approach", q_cmd, max_delta=0.09)
 
-            hover_z = z + 0.072
-            for k in range(28):
+            hover_z = z + (0.064 if pedal_engaged else 0.072)
+            # Strike squarely on the front white-key apron (`y - 0.042 m`), well inside the key
+            # front edge (`y - 0.074 m`) and clear of the raised black keys.
+            ty_eff = (y - 0.042) if (pedal_engaged and not is_black) else ty
+            settled_hover = 0
+            for k in range(44 if pedal_engaged else 28):
                 tip = np.asarray(self.info["ee_left_pos"] if side == "left" else self.obs["ee_pos"], dtype=float)
-                ex, ey, ez = tx - tip[0], ty - tip[1], hover_z - tip[2]
-                q_cmd[f"{side}_shoulder_yaw_joint"] = float(
-                    np.clip(q_cmd[f"{side}_shoulder_yaw_joint"] - 0.55 * np.clip(ex, -0.04, 0.04), -0.9, 0.9)
-                )
-                q_cmd[f"{side}_elbow_joint"] = float(
-                    np.clip(q_cmd[f"{side}_elbow_joint"] + 0.45 * np.clip(ey, -0.04, 0.04), -0.35, 1.35)
-                )
-                q_cmd[f"{side}_shoulder_pitch_joint"] = float(
-                    np.clip(q_cmd[f"{side}_shoulder_pitch_joint"] - 0.65 * np.clip(ez, -0.04, 0.04), -1.65, 0.2)
-                )
-                yield from self._step_joint_targets("Approach", q_cmd, max_delta=0.05)
-                if abs(ex) < 0.004 and abs(ey) < 0.012 and abs(ez) < 0.008 and k >= 8:
-                    break
+                ex, ey, ez = tx - tip[0], ty_eff - tip[1], hover_z - tip[2]
+                if pedal_engaged:
+                    q_cmd[f"{side}_shoulder_yaw_joint"] = float(
+                        np.clip(q_cmd[f"{side}_shoulder_yaw_joint"] - 0.42 * np.clip(ex, -0.03, 0.03), -1.25, 1.25)
+                    )
+                    # Decoupled 2-link corrections:
+                    #  +Y (forward): decrease shoulder_pitch & decrease elbow slightly
+                    #  +Z (up):      decrease elbow & increase shoulder_pitch slightly
+                    cy_p = np.clip(ey, -0.025, 0.025)
+                    cz_p = np.clip(ez, -0.025, 0.025)
+                    q_cmd[f"{side}_shoulder_pitch_joint"] = float(
+                        np.clip(q_cmd[f"{side}_shoulder_pitch_joint"] - 0.55 * cy_p + 0.25 * cz_p, 0.05, 0.90)
+                    )
+                    q_cmd[f"{side}_elbow_joint"] = float(
+                        np.clip(q_cmd[f"{side}_elbow_joint"] - 0.25 * cy_p - 0.45 * cz_p, -1.04, -0.35)
+                    )
+                    yield from self._step_joint_targets("Approach", q_cmd, max_delta=0.035)
+                    if abs(ex) < 0.005 and abs(ey) < 0.014 and abs(ez) < 0.015 and k >= 8:
+                        settled_hover += 1
+                        if settled_hover >= 2:
+                            break
+                    else:
+                        settled_hover = 0
+                else:
+                    q_cmd[f"{side}_shoulder_yaw_joint"] = float(
+                        np.clip(q_cmd[f"{side}_shoulder_yaw_joint"] - 0.55 * np.clip(ex, -0.04, 0.04), -0.9, 0.9)
+                    )
+                    q_cmd[f"{side}_elbow_joint"] = float(
+                        np.clip(q_cmd[f"{side}_elbow_joint"] + 0.55 * np.clip(ey, -0.04, 0.04), -0.35, 1.35)
+                    )
+                    q_cmd[f"{side}_shoulder_pitch_joint"] = float(
+                        np.clip(q_cmd[f"{side}_shoulder_pitch_joint"] - 0.65 * np.clip(ez, -0.04, 0.04), -1.65, 0.2)
+                    )
+                    yield from self._step_joint_targets("Approach", q_cmd, max_delta=0.05)
+                    if abs(ex) < 0.004 and abs(ey) < 0.012 and abs(ez) < 0.008 and k >= 8:
+                        break
 
             strike_rate = float(np.clip(0.024 * velocity, 0.030, 0.055))
-            for _ in range(18):
+            for _ in range(20):
                 tip = np.asarray(self.info["ee_left_pos"] if side == "left" else self.obs["ee_pos"], dtype=float)
                 ex = tx - tip[0]
-                q_cmd[f"{side}_shoulder_yaw_joint"] = float(
-                    np.clip(q_cmd[f"{side}_shoulder_yaw_joint"] - 0.35 * np.clip(ex, -0.02, 0.02), -0.9, 0.9)
-                )
-                q_cmd[f"{side}_shoulder_pitch_joint"] += strike_rate
+                ey = ty_eff - tip[1]
+                if pedal_engaged:
+                    # Coupled vertical plunge: increasing shoulder_yaw moves right tip LEFT (-X),
+                    # canceling the rightward (+X) swing of winged-shoulder elbow extension!
+                    q_cmd[f"{side}_shoulder_yaw_joint"] = float(
+                        np.clip(
+                            q_cmd[f"{side}_shoulder_yaw_joint"]
+                            - 1.35 * s * strike_rate
+                            - 0.85 * np.clip(ex, -0.025, 0.025),
+                            -1.45,
+                            1.45,
+                        )
+                    )
+                    q_cmd[f"{side}_shoulder_pitch_joint"] = float(
+                        np.clip(
+                            q_cmd[f"{side}_shoulder_pitch_joint"]
+                            - 0.55 * strike_rate
+                            - 0.40 * np.clip(ey, -0.02, 0.02),
+                            -0.35,
+                            0.90,
+                        )
+                    )
+                    q_cmd[f"{side}_elbow_joint"] = float(
+                        np.clip(q_cmd[f"{side}_elbow_joint"] + 1.10 * strike_rate, -1.04, 0.20)
+                    )
+                else:
+                    q_cmd[f"{side}_shoulder_yaw_joint"] = float(
+                        np.clip(q_cmd[f"{side}_shoulder_yaw_joint"] - 0.55 * np.clip(ex, -0.02, 0.02), -1.25, 1.25)
+                    )
+                    q_cmd[f"{side}_shoulder_pitch_joint"] += strike_rate
                 yield from self._step_joint_targets("Strike", q_cmd, max_delta=0.08)
                 if any(e.get("midi") == midi for e in self.info["acoustic_events"]):
                     break
 
-            q_cmd[f"{side}_shoulder_pitch_joint"] -= 0.32
+            if pedal_engaged:
+                q_cmd[f"{side}_shoulder_pitch_joint"] = min(0.75, q_cmd[f"{side}_shoulder_pitch_joint"] + 0.20)
+                q_cmd[f"{side}_elbow_joint"] = max(-1.02, q_cmd[f"{side}_elbow_joint"] - 0.42)
+            else:
+                q_cmd[f"{side}_shoulder_pitch_joint"] -= 0.32
             for _ in range(8):
                 yield from self._step_joint_targets("Release", q_cmd, max_delta=0.09)
             return
@@ -411,36 +523,60 @@ class WorkplaceController:
                 break
         yield from self.move("Release", [x, y, z + 0.08], 6, side=side)
 
-    def sustain_pedal_reachable(self) -> tuple[bool, str]:
-        """Honest physical reachability check for `piano-pedal-sustain` on the standing G1.
+    def press_sustain_pedal(self, *, max_steps=110, min_steps=56, min_sustain=0.25, settle_steps=12):
+        """Walk G1 forward via `walk.onnx` onto `piano-pedal-sustain` and depress it with right foot."""
+        if "piano-pedal-sustain" not in self.initial:
+            raise ValueError("No piano-pedal-sustain body present in this environment")
+        held_steps = 0
+        for step_idx in range(max_steps):
+            self.obs, _, _, _, self.info = self.env.step_ik([0.0, 0.0, 0.0], side="pedal_press")
+            piano = (self.info.get("domain_telemetry") or {}).get("mechanisms", {}).get("piano", {})
+            sustain = float(piano.get("sustainPedal", 0.0))
+            yield "Sustain pedal", self.obs, self.info
+            if sustain >= min_sustain:
+                held_steps += 1
+                if step_idx + 1 >= min_steps and held_steps >= settle_steps:
+                    break
+            else:
+                held_steps = 0
 
-        In `piano_conservatory`, G1 stands at y = -0.28 m under the locked `walk.onnx`
-        BalanceStand policy (`balance_mode = 0`, feet planted with right ankle at y ≈ -0.23 m)
-        and `EmbodiedComputerEnv` exposes only the 17 upper-body motors (waist + arms,
-        `UPPER_MOTORS`). The hinged sustain pedal sits on the floor at [0.100, 0.132, 0.060]
-        (front tip at y = +0.054 m — 28.3 cm ahead of the right ankle and ~0.39 m below lowest
-        standing arm reach), so neither foot nor hand can honestly actuate it without walking
-        or leg-joint actuation.
-        """
+    def release_sustain_pedal(self, *, steps=18):
+        """Dorsiflex G1's right ankle to release `piano-pedal-sustain` while maintaining bipedal balance."""
+        for _ in range(steps):
+            self.obs, _, _, _, self.info = self.env.step_ik([0.0, 0.0, 0.0], side="pedal_release")
+            yield "Release pedal", self.obs, self.info
+
+    def sustain_pedal_reachable(self) -> tuple[bool, str]:
+        """Honest physical reachability check for `piano-pedal-sustain` on the standing G1."""
         pedal = self.initial.get("piano-pedal-sustain")
         if pedal is None:
             return False, "No piano-pedal-sustain body present in this environment."
+        if getattr(self.env, "real_body_robot", False) and self.env.robot_type == "humanoid":
+            return (
+                True,
+                "Real Unitree G1 supports walk.onnx forward step + joint-driven 29-DoF lowcmd "
+                "pianist stance with right-ankle sustain pedal depression via press_sustain_pedal().",
+            )
         has_leg_motors = any("ankle" in j or "hip" in j or "knee" in j for j in self.env.joint_names)
         if not has_leg_motors:
             return (
                 False,
-                "Standing walk.onnx BalanceStand locks both feet at y≈-0.23 m (28.3 cm behind pedal tip "
-                "at y=+0.054 m, z=0.060 m) and only UPPER_MOTORS (waist+arms) are exposed; lifting a foot "
-                "onto the pedal requires locomotion/leg-joint control.",
+                "Robot embodiment exposes no leg/locomotion actuators to reach piano-pedal-sustain.",
             )
         return True, "Leg motors available."
 
-    def draw(self):
+    def draw(self, *, freehand=None):
+        x, y, z = self.initial["hex-pencil"]["pos"]
+        has_guide = abs(z - 0.84) <= 0.005
+        if freehand is True or (freehand is None and not has_guide):
+            from .tool_policy import draw_freehand
+
+            yield from draw_freehand(self)
+            return
+        if not has_guide:
+            raise ValueError("Guided drawing requires the passive drafting guide")
         # Push the passive drafting carriage with the closed jaws. The chuck
         # provides normal force, the vertical bearing allows independent travel.
-        x, y, z = self.initial["hex-pencil"]["pos"]
-        if abs(z - 0.84) > 0.005:
-            raise ValueError("Drawing requires the passive drafting guide")
         for j in range(65):
             target = [x - 0.052 + np.clip(j - 24, 0, 30) * 0.0046, y, 0.99 if j < 14 else 0.88]
             yield from self.move("Linear drafting guide", target, 1)
@@ -532,49 +668,61 @@ class WorkplaceController:
             if np.linalg.norm(self.obs["ee_pos"][:2] - np.array([tx, ty])) < 0.018 and self.obs["ee_pos"][2] > 0.85:
                 break
 
-        # 2. Smooth vertical descent to hover + proprioceptive alignment gate (< 4.5 mm XY).
-        hover = np.array([tx, ty, hz + 0.025], dtype=float)
+        # 2. Smooth vertical descent to hover + proprioceptive alignment gate (< 3.5 mm XY, settled).
+        hover = np.array([tx, ty, hz + 0.026], dtype=float)
         for k in range(1, 11):
             a = k / 10
             yield from self.move("Aim for H", [tx, ty, 0.89 * (1 - a) + hover[2] * a], 1, max_step=0.045)
-        for _ in range(32):
-            yield from self.move("Aim for H", hover, 1, max_step=0.05)
-            if (
-                np.linalg.norm(self.obs["ee_pos"][:2] - hover[:2]) < 0.0045
-                and abs(self.obs["ee_pos"][2] - hover[2]) < 0.006
-            ):
-                break
+        settled_ticks = 0
+        for _ in range(36):
+            yield from self.move("Aim for H", hover, 1, max_step=0.045)
+            xy_err = float(np.linalg.norm(self.obs["ee_pos"][:2] - hover[:2]))
+            z_err = abs(float(self.obs["ee_pos"][2]) - hover[2])
+            if xy_err < 0.0038 and z_err < 0.006:
+                settled_ticks += 1
+                if settled_ticks >= 2:
+                    break
+            else:
+                settled_ticks = 0
 
         # 3. Crisp vertical press onto 'h' (stops immediately on key actuation) + 3-stage vertical lift.
         for k in range(1, 9):
             a = min(1.0, k / 5)
             z_cmd = (hz + 0.018) * (1 - a) + (hz - 0.008) * a
-            yield from self.move("Aim for H", [tx, ty, z_cmd], 1, max_step=0.05)
+            yield from self.move("Aim for H", [tx, ty, z_cmd], 1, max_step=0.045)
             if "h" in self.info["pressed_keys"]:
                 break
         for z_up in (hz + 0.018, hz + 0.040, hz + 0.075):
             yield from self.move("Aim for H", [tx, ty, z_up], 3, max_step=0.05)
         yield from self.move("Aim for H", [tx, ty, 0.91], 5, max_step=0.055)
 
-        # 4. Glide high to mouse LMB, align, depress & hold LMB cleanly while dragging, then release.
+        # 4. Glide high to mouse LMB, smoothly descend, align, depress & hold LMB while dragging, then release.
         mx, my, mz = self.env.get_key_positions()["mouse"]["lmb"]
-        m_tx, m_ty = mx - 0.006, my + 0.004
+        m_tx, m_ty = mx - 0.004, my + 0.003
         for k in range(1, 16):
             a = k / 15
             yield from self.move(
                 "Mouse drag", [tx * (1 - a) + m_tx * a, ty * (1 - a) + m_ty * a, 0.91], 1, max_step=0.055
             )
+        m_hover_z = mz + 0.028
+        for k in range(1, 9):
+            a = k / 8
+            yield from self.move(
+                "Mouse drag", [m_tx, m_ty, 0.91 * (1 - a) + m_hover_z * a], 1, max_step=0.042
+            )
         for _ in range(16):
-            yield from self.move("Mouse drag", [m_tx, m_ty, mz + 0.024], 1, max_step=0.045)
+            yield from self.move("Mouse drag", [m_tx, m_ty, m_hover_z], 1, max_step=0.04)
             if (
-                np.linalg.norm(self.obs["ee_pos"][:2] - np.array([m_tx, m_ty])) < 0.007
-                and abs(self.obs["ee_pos"][2] - (mz + 0.024)) < 0.008
+                np.linalg.norm(self.obs["ee_pos"][:2] - np.array([m_tx, m_ty])) < 0.006
+                and abs(self.obs["ee_pos"][2] - m_hover_z) < 0.007
             ):
                 break
+        mx, my, mz = self.env.get_key_positions()["mouse"]["lmb"]
+        m_tx, m_ty = mx - 0.004, my + 0.003
         lmb_held = False
         held_ticks = 0
-        for _ in range(14):
-            yield from self.move("Mouse drag", [m_tx, m_ty, mz - 0.022], 1, max_step=0.045)
+        for _ in range(16):
+            yield from self.move("Mouse drag", [m_tx, m_ty, mz - 0.018], 1, max_step=0.04)
             for ev in self.info["peripheral_events"]:
                 if ev.get("type") == "mouse_down" and ev.get("button", "left") == "left":
                     lmb_held = True
@@ -587,7 +735,7 @@ class WorkplaceController:
         for k in range(1, 16):
             a = k / 15
             yield from self.move(
-                "Mouse drag", [m_tx * (1 - a) + (mx - 0.050) * a, m_ty, mz - 0.022], 1, max_step=0.025
+                "Mouse drag", [m_tx * (1 - a) + (mx - 0.050) * a, m_ty, mz - 0.018], 1, max_step=0.025
             )
         for _ in range(14):
             yield from self.move("Mouse drag", [mx - 0.050, m_ty, 0.92], 1, max_step=0.055)

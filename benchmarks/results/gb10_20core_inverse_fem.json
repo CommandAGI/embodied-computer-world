@@ -1,0 +1,96 @@
+{
+  "host": "promaxgb10-4dfb",
+  "cpus": 20,
+  "femResults": [
+    {
+      "grid": "10x4x4",
+      "freeDofs": 750,
+      "nnzK": 25452,
+      "densityPct": 4.525,
+      "assembleMs": 27.7,
+      "solveMs": 29.9,
+      "f1Hz": 211.86,
+      "f6Hz": 2188.92,
+      "orthogonalityErrorM": 4.440892098500626e-16,
+      "eigenResidualMax": 1.6982483761354373e-7
+    },
+    {
+      "grid": "16x5x5",
+      "freeDofs": 1728,
+      "nnzK": 62334,
+      "densityPct": 2.088,
+      "assembleMs": 23.6,
+      "solveMs": 54.7,
+      "f1Hz": 174.57,
+      "f6Hz": 2176.14,
+      "orthogonalityErrorM": 1.039028211342538e-15,
+      "eigenResidualMax": 2.7108596963217252e-8
+    },
+    {
+      "grid": "20x6x6",
+      "freeDofs": 2940,
+      "nnzK": 109818,
+      "densityPct": 1.271,
+      "assembleMs": 68,
+      "solveMs": 65.2,
+      "f1Hz": 163.4,
+      "f6Hz": 2172.37,
+      "orthogonalityErrorM": 2.5196858488563123e-16,
+      "eigenResidualMax": 8.523121967225807e-8
+    },
+    {
+      "grid": "28x7x7",
+      "freeDofs": 5376,
+      "nnzK": 206622,
+      "densityPct": 0.715,
+      "assembleMs": 50.9,
+      "solveMs": 2103.6,
+      "f1Hz": 153.36,
+      "f6Hz": 2168.48,
+      "orthogonalityErrorM": 1.4057396909114995e-15,
+      "eigenResidualMax": 9.156739321012643e-9
+    }
+  ],
+  "poolResults": [
+    {
+      "workers": 1,
+      "candidates": 80,
+      "wallTimeMs": 38.9,
+      "serialTimeMs": 38.8,
+      "speedup": 1,
+      "mode": "sequential_fallback"
+    },
+    {
+      "workers": 4,
+      "candidates": 80,
+      "wallTimeMs": 26.8,
+      "serialTimeMs": 69,
+      "speedup": 2.57,
+      "mode": "worker_threads"
+    },
+    {
+      "workers": 8,
+      "candidates": 80,
+      "wallTimeMs": 13.9,
+      "serialTimeMs": 79.8,
+      "speedup": 5.74,
+      "mode": "worker_threads"
+    },
+    {
+      "workers": 16,
+      "candidates": 80,
+      "wallTimeMs": 11.5,
+      "serialTimeMs": 135.7,
+      "speedup": 11.78,
+      "mode": "worker_threads"
+    },
+    {
+      "workers": 20,
+      "candidates": 80,
+      "wallTimeMs": 17.8,
+      "serialTimeMs": 235.5,
+      "speedup": 13.23,
+      "mode": "worker_threads"
+    }
+  ]
+}

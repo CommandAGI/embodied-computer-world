@@ -1,0 +1,87 @@
+{
+  "schema_version": "ecw.empirical-data-manifest.v1",
+  "total_bytes": 350040,
+  "datasets": {
+    "so100_robot_manipulator": {
+      "dataset_id": "lerobot/svla_so100_pickplace",
+      "license": "Apache-2.0",
+      "attribution": "HuggingFace LeRobot (lerobot/svla_so100_pickplace)",
+      "source_url": "https://huggingface.co/datasets/lerobot/svla_so100_pickplace",
+      "upstream_commit": "728583b5eaf9e739a7f119e2def466fa1d552402",
+      "upstream_parquet_sha256": "e74b2786f24bc5bb8d9e6b82f5f16cc4ae921fcaf42cabdcb9bf939ca78767e1",
+      "local_file": "so100_real_episodes.json",
+      "local_sha256": "eb6740fbd9f29fd7dbec086d71e225cff19e8325dcbceadc594187129d96b853",
+      "local_bytes": 239508,
+      "train_episodes": [
+        0,
+        1,
+        2
+      ],
+      "held_out_episodes": [
+        3,
+        4
+      ]
+    },
+    "salamander_yamaha_c5_piano": {
+      "dataset_id": "sfzinstruments/SalamanderGrandPiano",
+      "license": "CC-BY-3.0",
+      "attribution": "Alexander Holm \u2014 Salamander Grand Piano v3 (Yamaha C5 recorded with two AKG C414 microphones @ 48kHz/24-bit); SFZ FLAC distribution via sfzinstruments/SalamanderGrandPiano",
+      "source_url": "https://github.com/sfzinstruments/SalamanderGrandPiano",
+      "archive_url": "https://archive.org/details/SalamanderGrandPianoV3",
+      "upstream_commit": "3382bf9496bba2486f5ab0de55a264d1dfc38404",
+      "samples": [
+        {
+          "id": "yamaha_c5_c4_v8",
+          "note": "C4",
+          "midi": 60,
+          "velocity_layer": 8,
+          "velocity_layers_total": 16,
+          "split": "train",
+          "local_file": "salamander_c4_v8.wav",
+          "local_sha256": "2078fba2684ae3a394bb2ac3c27b9442384efef45f0995d6168662589945a640",
+          "local_bytes": 36844,
+          "sample_rate_hz": 16000,
+          "num_samples": 18400,
+          "duration_s": 1.15,
+          "upstream_file": "Samples/C4v8.flac",
+          "upstream_url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C4v8.flac",
+          "upstream_flac_sha256": "36fb0535a1f21fe1dfc367c361dedda73710144e8c4940b40e97e6e5f8a3c694"
+        },
+        {
+          "id": "yamaha_c5_c4_v12",
+          "note": "C4",
+          "midi": 60,
+          "velocity_layer": 12,
+          "velocity_layers_total": 16,
+          "split": "train",
+          "local_file": "salamander_c4_v12.wav",
+          "local_sha256": "0663feda991cf986830d50456c90e65c065ee17726f998dbd41a90ff6d8d98f3",
+          "local_bytes": 36844,
+          "sample_rate_hz": 16000,
+          "num_samples": 18400,
+          "duration_s": 1.15,
+          "upstream_file": "Samples/C4v12.flac",
+          "upstream_url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C4v12.flac",
+          "upstream_flac_sha256": "21ebd25176ad28fabe364f22357cd8b7471b449c91b10ab4400c9c1408c74128"
+        },
+        {
+          "id": "yamaha_c5_c4_v10",
+          "note": "C4",
+          "midi": 60,
+          "velocity_layer": 10,
+          "velocity_layers_total": 16,
+          "split": "held_out_validation",
+          "local_file": "salamander_c4_v10.wav",
+          "local_sha256": "4e66aad64e00b4d4f150bf17a59cfa47c838b9922896c5cefddaea9e1980692f",
+          "local_bytes": 36844,
+          "sample_rate_hz": 16000,
+          "num_samples": 18400,
+          "duration_s": 1.15,
+          "upstream_file": "Samples/C4v10.flac",
+          "upstream_url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/3382bf9496bba2486f5ab0de55a264d1dfc38404/Samples/C4v10.flac",
+          "upstream_flac_sha256": "0e9d6e945df79113cd8bd9e841aed5d4537989704e993bfbed7fa8839724244a"
+        }
+      ]
+    }
+  }
+}
