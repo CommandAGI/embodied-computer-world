@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 50 200" width="256" height="1024">
+  <!-- One cell of a welded wire mesh's openings, 50 x 200 mm with 4 mm wires: white where the wire is, black where it is
+       open (a material's alpha map: maps.alpha, read from green). The image repeats over the panel. -->
+  <rect width="50" height="200" fill="#000"/>
+  <rect x="0" y="0" width="4" height="200" fill="#fff"/>
+  <rect x="0" y="0" width="50" height="4" fill="#fff"/>
+</svg>

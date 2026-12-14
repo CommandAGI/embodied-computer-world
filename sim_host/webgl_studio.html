@@ -560,6 +560,20 @@ function b64ToUint8(b64) {
   return bytes;
 }
 
+function b64ToUint16(b64) {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Uint16Array(bytes.buffer);
+}
+
+function b64ToUint32(b64) {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Uint32Array(bytes.buffer);
+}
+
 function qmat3([x, y, z, w]) {
   return [
     1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w),
@@ -618,6 +632,529 @@ function makeFootShadowTex() {
   return tex;
 }
 
+// Seamless procedural multi-scale human skin micro-pore normal & sebaceous roughness DataTextures (100% offline!)
+function makeSkinMicroTextures() {
+  const size = 256;
+  const height = new Float32Array(size * size);
+  const hash2 = (ix, iy, seed) => {
+    let h = Math.imul(((ix & 255) * 374761393 + (iy & 255) * 668265263 + seed) | 0, 1274126177);
+    h = (h ^ (h >>> 13)) >>> 0;
+    return h / 4294967295;
+  };
+  const smoothNoise = (x, y, period, seed) => {
+    const gx = x * period, gy = y * period;
+    const x0 = Math.floor(gx), y0 = Math.floor(gy);
+    const fx = gx - x0, fy = gy - y0;
+    const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+    const xm0 = ((x0 % period) + period) % period, xm1 = (xm0 + 1) % period;
+    const ym0 = ((y0 % period) + period) % period, ym1 = (ym0 + 1) % period;
+    const a = hash2(xm0, ym0, seed), b = hash2(xm1, ym0, seed);
+    const c = hash2(xm0, ym1, seed), d = hash2(xm1, ym1, seed);
+    return (a * (1 - ux) + b * ux) * (1 - uy) + (c * (1 - ux) + d * ux) * uy;
+  };
+  for (let y = 0; y < size; y++) {
+    const v = y / size;
+    for (let x = 0; x < size; x++) {
+      const u = x / size;
+      // Cellular pore pits + fine Langer's-line epidermal micro-furrows + broad dermal undulation
+      const p1 = smoothNoise(u, v, 48, 101);
+      const p2 = smoothNoise(u, v, 96, 211);
+      const broad = smoothNoise(u, v, 16, 307);
+      const furrow = Math.sin((u * 38 + v * 22 + broad * 1.4) * Math.PI * 2) * 0.12
+                   + Math.sin((u * 26 - v * 44 + p1 * 0.9) * Math.PI * 2) * 0.10;
+      const porePit = Math.pow(Math.max(0, p2 - 0.52) / 0.48, 1.6) * -0.85;
+      height[y * size + x] = 0.55 * broad + 0.35 * p1 + 0.28 * porePit + furrow;
+    }
+  }
+  const nData = new Uint8Array(size * size * 4);
+  const rData = new Uint8Array(size * size * 4);
+  const strength = 2.8;
+  for (let y = 0; y < size; y++) {
+    const ym = (y + size - 1) & 255, yp = (y + 1) & 255;
+    for (let x = 0; x < size; x++) {
+      const xm = (x + size - 1) & 255, xp = (x + 1) & 255;
+      const dx = (height[y * size + xp] - height[y * size + xm]) * strength;
+      const dy = (height[yp * size + x] - height[ym * size + x]) * strength;
+      const len = Math.hypot(-dx, -dy, 1.0) || 1;
+      const idx = 4 * (y * size + x);
+      nData[idx]     = Math.max(0, Math.min(255, Math.round(((-dx / len) * 0.5 + 0.5) * 255)));
+      nData[idx + 1] = Math.max(0, Math.min(255, Math.round(((-dy / len) * 0.5 + 0.5) * 255)));
+      nData[idx + 2] = Math.max(0, Math.min(255, Math.round(((1.0 / len) * 0.5 + 0.5) * 255)));
+      nData[idx + 3] = 255;
+      // Micro-roughness: pores slightly rougher, raised epidermal ridges slightly glossier (sebum film)
+      const hVal = height[y * size + x];
+      const rough = Math.max(0.58, Math.min(0.95, 0.78 - (hVal - 0.42) * 0.24));
+      const rb = Math.round(rough * 255);
+      rData[idx] = rb; rData[idx + 1] = rb; rData[idx + 2] = 0; rData[idx + 3] = 255;
+    }
+  }
+  const normalTex = new THREE.DataTexture(nData, size, size);
+  normalTex.wrapS = normalTex.wrapT = THREE.RepeatWrapping;
+  normalTex.repeat.set(8, 8);
+  normalTex.generateMipmaps = true;
+  normalTex.minFilter = THREE.LinearMipmapLinearFilter;
+  normalTex.magFilter = THREE.LinearFilter;
+  normalTex.needsUpdate = true;
+
+  const roughTex = new THREE.DataTexture(rData, size, size);
+  roughTex.wrapS = roughTex.wrapT = THREE.RepeatWrapping;
+  roughTex.repeat.set(8, 8);
+  roughTex.generateMipmaps = true;
+  roughTex.minFilter = THREE.LinearMipmapLinearFilter;
+  roughTex.magFilter = THREE.LinearFilter;
+  roughTex.needsUpdate = true;
+
+  return { normalTex, roughTex };
+}
+
+const skinMicroTex = makeSkinMicroTextures();
+
+// Procedural feathered eyebrow hair-strand alpha DataTexture in normalized [0..1, 0..1] brow arch UV space!
+function makeEyebrowAlphaTexture() {
+  const w = 256, h = 128;
+  const data = new Uint8Array(w * h * 4);
+  const smooth = (e0, e1, x) => {
+    const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0 || 1e-9)));
+    return t * t * (3 - 2 * t);
+  };
+  for (let iy = 0; iy < h; iy++) {
+    const v = (iy + 0.5) / h; // 0 = lower border, 1 = upper border
+    for (let ix = 0; ix < w; ix++) {
+      const u = (ix + 0.5) / w; // 0 = medial nose bridge, 1 = lateral tail
+      if (u < 0.03 || u > 0.97 || v < 0.06 || v > 0.94) continue;
+      // Natural arched eyebrow centerline: gently rises from medial (0.58) to peak at u=0.66 (0.72), tapers laterally to 0.44
+      const vCenter = 0.56 + 0.16 * Math.sin(Math.pow(u, 0.85) * Math.PI) - 0.14 * Math.pow(u, 1.8);
+      // Natural tapered brow thickness: fuller medially, gracefully tapering toward lateral tail
+      const halfV = 0.30 * (1.0 - 0.50 * Math.pow(u, 1.45)) * smooth(0.03, 0.18, u) * smooth(0.97, 0.68, u);
+      if (halfV <= 1e-4) continue;
+      const dv = (v - vCenter) / halfV;
+      const vertEnv = Math.exp(-0.5 * dv * dv * 1.75);
+      const horizEnv = smooth(0.03, 0.16, u) * smooth(0.97, 0.72, u);
+      // Soft angled fine eyebrow hair strokes (never solid rectangular bar, never patchy gaps!)
+      const s1 = 0.5 + 0.5 * Math.sin((u * 38 - dv * 1.6) * Math.PI * 2);
+      const s2 = 0.5 + 0.5 * Math.sin((u * 67 + dv * 0.9 + 1.1) * Math.PI * 2);
+      const hairs = 0.78 + 0.22 * (0.65 * s1 + 0.35 * s2);
+      const alpha = Math.max(0, Math.min(1, vertEnv * horizEnv * hairs * 0.98));
+      const aByte = Math.round(alpha * 255);
+      const idx = 4 * (iy * w + ix);
+      data[idx] = aByte; data[idx + 1] = aByte; data[idx + 2] = aByte; data[idx + 3] = 255;
+    }
+  }
+  const tex = new THREE.DataTexture(data, w, h);
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+// Procedural anisotropic hair-strand micro-normal DataTexture (fallback when GLB hair PBR not loaded)
+function makeHairMicroNormalTexture() {
+  const size = 256;
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    const v = y / size;
+    for (let x = 0; x < size; x++) {
+      const u = x / size;
+      const dx = Math.cos(u * Math.PI * 2 * 48 + Math.sin(v * Math.PI * 2 * 6) * 1.6) * 0.55
+               + Math.cos(u * Math.PI * 2 * 96 - v * 12) * 0.25;
+      const dy = Math.sin(v * Math.PI * 2 * 10 + u * 8) * 0.12;
+      const len = Math.hypot(dx, dy, 1.0) || 1;
+      const idx = 4 * (y * size + x);
+      data[idx] = Math.round(((dx / len) * 0.5 + 0.5) * 255);
+      data[idx + 1] = Math.round(((dy / len) * 0.5 + 0.5) * 255);
+      data[idx + 2] = Math.round(((1.0 / len) * 0.5 + 0.5) * 255);
+      data[idx + 3] = 255;
+    }
+  }
+  const tex = new THREE.DataTexture(data, size, size);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(4, 4);
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+const browAlphaTex = makeEyebrowAlphaTexture();
+const hairMicroNormalTex = makeHairMicroNormalTexture();
+
+function applySkinSubsurfaceShader(mat) {
+  mat.customProgramCacheKey = () => 'ecw-skin-sss-v2';
+  mat.onBeforeCompile = (shader) => {
+    // 1. Vertex shader: forward per-vertex 6-layer optical channels & live tissue state
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        attribute vec4 aSkinOptics;
+        attribute vec4 aTissueState;
+        varying vec4 vSkinOptics;
+        varying vec4 vTissueState;
+        varying vec3 vSkinLocalPos;`
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        vSkinOptics = aSkinOptics;
+        vTissueState = aTissueState;
+        vSkinLocalPos = position;`
+      );
+
+    // 2. Fragment shader: spatially heterogeneous biological skin optics (ZERO uniform wax!)
+    const physParsSSS = THREE.ShaderChunk.lights_physical_pars_fragment.replace(
+      'reflectedLight.directDiffuse += irradiance * diffuseBRDF * ( 1.0 - F );',
+      `float sssThick = clamp( vSkinOptics.x, 0.05, 1.0 );
+      float sssNail = clamp( vTissueState.w, 0.0, 1.0 );
+      float sssRawNL = dot( geometryNormal, directLight.direction );
+      // Thin translucent regions (ears, nose, knuckles: low sssThick) get warm red scatter;
+      // palpable bony ridges keep crisp tight lighting termination; muscle/fat get deep warm scatter
+      float sssThinBoost = smoothstep( 0.34, 0.10, sssThick );
+      float sssSoftBody = smoothstep( 0.28, 0.82, sssThick );
+      vec3 sssWrap = mix( vec3( 0.24, 0.10, 0.05 ), vec3( 0.48, 0.20, 0.10 ), 0.35 + 0.45 * sssSoftBody + 0.35 * sssThinBoost );
+      vec3 sssWrappedNL = clamp( ( vec3( sssRawNL ) + sssWrap ) / ( vec3( 1.0 ) + sssWrap ), 0.0, 1.0 );
+      float sssTerm = exp( -pow( ( sssRawNL + 0.06 ) / ( 0.26 + 0.14 * sssSoftBody ), 2.0 ) );
+      float hemoGain = ( 0.14 + 0.14 * sssSoftBody + 0.18 * sssThinBoost ) * ( 1.0 - sssNail );
+      vec3 sssHemo = vec3( 1.0, 0.34, 0.18 ) * ( hemoGain * sssTerm );
+      vec3 sssBackDir = normalize( directLight.direction + geometryNormal * 0.42 );
+      float sssBack = pow( saturate( dot( geometryViewDir, -sssBackDir ) ), 3.2 ) * ( 0.06 + 0.24 * sssThinBoost ) * ( 1.0 - sssNail );
+      vec3 sssIrr = ( sssWrappedNL + sssHemo + vec3( 0.98, 0.32, 0.16 ) * sssBack ) * directLight.color;
+      #ifdef USE_SHEEN
+        sssIrr *= sheenEnergyComp;
+      #endif
+      float sssMix = ( 0.34 + 0.30 * sssSoftBody + 0.24 * sssThinBoost ) * ( 1.0 - sssNail );
+      reflectedLight.directDiffuse += mix( irradiance, sssIrr, sssMix ) * diffuseBRDF * ( 1.0 - F );`
+    );
+
+    const physClearcoatFrag = THREE.ShaderChunk.lights_physical_fragment.replace(
+      'material.clearcoat = saturate( material.clearcoat );',
+      `float ccNail = clamp( vTissueState.w, 0.0, 1.0 );
+      float ccSebum = clamp( ( 0.56 - vSkinOptics.y ) * 0.28, 0.0, 0.10 ) * ( 1.0 - clamp( vTissueState.y, 0.0, 1.0 ) );
+      material.clearcoat = saturate( mix( ccSebum, 0.78, ccNail ) );
+      material.clearcoatRoughness = mix( 0.44, 0.11, ccNail );`
+    );
+
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        varying vec4 vSkinOptics;
+        varying vec4 vTissueState;
+        varying vec3 vSkinLocalPos;
+        float ecwHash3( vec3 p ) {
+          p = fract( p * 0.3183099 + vec3( 0.11, 0.17, 0.23 ) );
+          p *= 17.0;
+          return fract( p.x * p.y * p.z * ( p.x + p.y + p.z ) );
+        }
+        float ecwNoise3( vec3 x ) {
+          vec3 i = floor( x );
+          vec3 f = fract( x );
+          f = f * f * ( 3.0 - 2.0 * f );
+          return mix(
+            mix( mix( ecwHash3( i + vec3( 0.0, 0.0, 0.0 ) ), ecwHash3( i + vec3( 1.0, 0.0, 0.0 ) ), f.x ),
+                 mix( ecwHash3( i + vec3( 0.0, 1.0, 0.0 ) ), ecwHash3( i + vec3( 1.0, 1.0, 0.0 ) ), f.x ), f.y ),
+            mix( mix( ecwHash3( i + vec3( 0.0, 0.0, 1.0 ) ), ecwHash3( i + vec3( 1.0, 0.0, 1.0 ) ), f.x ),
+                 mix( ecwHash3( i + vec3( 0.0, 1.0, 1.0 ) ), ecwHash3( i + vec3( 1.0, 1.0, 1.0 ) ), f.x ), f.y ),
+            f.z
+          );
+        }`
+      )
+      .replace('#include <lights_physical_pars_fragment>', physParsSSS)
+      .replace('#include <lights_physical_fragment>', physClearcoatFrag)
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        {
+          float vasc = clamp( vSkinOptics.z, 0.0, 1.0 );
+          float melVar = clamp( vSkinOptics.w, -0.35, 0.35 );
+          float pBlanch = clamp( vTissueState.x, -0.90, 0.70 );
+          float compStr = clamp( vTissueState.y, 0.0, 1.0 );
+          float tensStr = clamp( vTissueState.z, 0.0, 1.0 );
+          float nailM = clamp( vTissueState.w, 0.0, 1.0 );
+
+          // Subtle multi-scale biological epidermal tone variation (photographic skin, zero felt/wax!)
+          float mBroad = ecwNoise3( vSkinLocalPos * 14.0 ) - 0.5;
+          float mMed   = ecwNoise3( vSkinLocalPos * 68.0 ) - 0.5;
+          float mPore  = ecwNoise3( vSkinLocalPos * 620.0 ) - 0.5;
+          vec3 skinCol = diffuseColor.rgb;
+          skinCol *= vec3( 1.0 + mBroad * 0.028 + mMed * 0.014 + mPore * 0.010,
+                           1.0 + mBroad * 0.022 + mMed * 0.011 + mPore * 0.010,
+                           1.0 + mBroad * 0.018 + mMed * 0.009 + mPore * 0.010 );
+
+          // Regional melanin variation & vascular hemoglobin flush vs cool venous undertones
+          skinCol *= vec3( 1.0 + melVar * 0.28, 1.0 + melVar * 0.35, 1.0 + melVar * 0.44 );
+          float vascDelta = vasc - 0.26;
+          float warmFlush = max( 0.0, vascDelta );
+          skinCol *= vec3( 1.0 + 0.16 * warmFlush, 1.0 - 0.10 * warmFlush, 1.0 - 0.14 * warmFlush );
+          float coolVein = max( 0.0, -vascDelta );
+          skinCol *= vec3( 1.0 - 0.09 * coolVein, 1.0 + 0.01 * coolVein, 1.0 + 0.11 * coolVein );
+
+          // Live contact-pressure capillary blanching (< 0 -> pale ivory) & reactive rim hyperemia (> 0 -> warm pink-red)
+          if ( pBlanch < -0.01 ) {
+            float bAmt = clamp( -pBlanch, 0.0, 0.90 );
+            float lum = dot( skinCol, vec3( 0.299, 0.587, 0.114 ) );
+            vec3 paleIvory = mix( vec3( lum * 1.24, lum * 1.18, lum * 1.08 ), vec3( 0.94, 0.89, 0.81 ), 0.28 );
+            skinCol = mix( skinCol, paleIvory, bAmt * 0.72 );
+          } else if ( pBlanch > 0.01 ) {
+            float hAmt = clamp( pBlanch, 0.0, 0.70 );
+            skinCol = mix( skinCol, skinCol * vec3( 1.32, 0.68, 0.60 ), hAmt * 0.78 );
+          }
+
+          // Compression-fold micro-wrinkle darkening (axilla, waist bend, groin, elbow/knee creases)
+          if ( compStr > 0.02 ) {
+            float wrinkleWave = 0.5 + 0.5 * sin( vSkinLocalPos.z * 310.0 + vSkinLocalPos.x * 85.0 + mBroad * 6.0 );
+            float creaseDark = compStr * ( 0.14 + 0.15 * pow( wrinkleWave, 1.8 ) );
+            skinCol *= vec3( 1.0 - creaseDark * 0.62, 1.0 - creaseDark * 0.96, 1.0 - creaseDark * 1.12 );
+          }
+          // Taut stretched dermis subtle pale lift
+          if ( tensStr > 0.02 ) {
+            skinCol *= vec3( 1.0 + 0.05 * tensStr, 1.0 + 0.04 * tensStr, 1.0 + 0.025 * tensStr );
+          }
+          // Keratin nail plate tint
+          if ( nailM > 0.05 ) {
+            vec3 nailCol = mix( skinCol * vec3( 1.18, 1.05, 1.02 ), vec3( 0.85, 0.68, 0.64 ), 0.36 );
+            skinCol = mix( skinCol, nailCol, nailM * 0.76 );
+          }
+          diffuseColor.rgb = clamp( skinCol, 0.0, 1.0 );
+        }`
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `#include <roughnessmap_fragment>
+        {
+          float roughBias = clamp( vSkinOptics.y, 0.18, 0.92 );
+          float compStr = clamp( vTissueState.y, 0.0, 1.0 );
+          float tensStr = clamp( vTissueState.z, 0.0, 1.0 );
+          float nailM = clamp( vTissueState.w, 0.0, 1.0 );
+          float pMicro = ecwNoise3( vSkinLocalPos * 720.0 ) - 0.5;
+          float pLanger = sin( vSkinLocalPos.z * 540.0 + vSkinLocalPos.y * 280.0 + pMicro * 3.0 ) * 0.028;
+          // Non-waxy spatially varying biological roughness (matte palms/soles/elbows, natural dry dermis, subtle oil on nose/brow/clavicles)
+          float bioRough = clamp( 0.36 + roughBias * 0.54 + pMicro * 0.065 + pLanger + 0.08 * compStr - 0.07 * tensStr, 0.36, 0.94 );
+          roughnessFactor = mix( mix( roughnessFactor, bioRough, 0.85 ), 0.14, nailM );
+        }`
+      )
+      .replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+        {
+          float compStr = clamp( vTissueState.y, 0.0, 1.0 );
+          float tensStr = clamp( vTissueState.z, 0.0, 1.0 );
+          float nailM = clamp( vTissueState.w, 0.0, 1.0 );
+          if ( nailM < 0.5 ) {
+            float eps = 0.00045;
+            float f0 = ecwNoise3( vSkinLocalPos * 780.0 );
+            float fx = ecwNoise3( ( vSkinLocalPos + vec3( eps, 0.0, 0.0 ) ) * 780.0 );
+            float fy = ecwNoise3( ( vSkinLocalPos + vec3( 0.0, eps, 0.0 ) ) * 780.0 );
+            float fz = ecwNoise3( ( vSkinLocalPos + vec3( 0.0, 0.0, eps ) ) * 780.0 );
+            vec3 gPore = vec3( fx - f0, fy - f0, fz - f0 );
+            // Fine photographic micro-pore relief + crisp tension-dependent compression creases!
+            float poreAmp = ( 0.42 + 0.25 * compStr ) * ( 1.0 - 0.50 * tensStr ) * ( 1.0 - nailM );
+            vec3 wrk = vec3( 0.0, 0.0, cos( vSkinLocalPos.z * 320.0 + vSkinLocalPos.x * 95.0 ) * compStr * 0.24 );
+            normal = normalize( normal + gPore * poreAmp + wrk );
+          }
+        }`
+      );
+  };
+}
+
+function applyEyeOpticalShader(mat) {
+  mat.customProgramCacheKey = () => 'ecw-eye-optics-v1';
+  mat.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vEyeNormalObj;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvEyeNormalObj = normalize( normal );');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vEyeNormalObj;')
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        {
+          // Natural warm-ivory sclera tint, deeper limbal ring contrast, and subtle upper-eyelid ambient shadow!
+          float lum = dot( diffuseColor.rgb, vec3( 0.299, 0.587, 0.114 ) );
+          float isSclera = smoothstep( 0.42, 0.68, lum );
+          float isLimbus = smoothstep( 0.15, 0.35, lum ) * smoothstep( 0.62, 0.38, lum );
+          vec3 scleraWarm = diffuseColor.rgb * vec3( 0.96, 0.93, 0.89 );
+          vec3 col = mix( diffuseColor.rgb * 0.90, scleraWarm, isSclera );
+          col *= ( 1.0 - 0.24 * isLimbus );
+          // Subtle upper-eyelid shadow darkening superior cornea/sclera
+          float upperLidShadow = smoothstep( 0.22, 0.78, vEyeNormalObj.z );
+          col *= ( 1.0 - 0.32 * upperLidShadow );
+          diffuseColor.rgb = col;
+        }`
+      );
+  };
+}
+
+function classifySkinSlots(slots) {
+  const roles = {
+    pelvis: -1, abdomen: -1, chest: -1, neck: -1, head: -1,
+    upperArmL: -1, forearmL: -1, handL: -1,
+    upperArmR: -1, forearmR: -1, handR: -1,
+    thighL: -1, shinL: -1, footL: -1,
+    thighR: -1, shinR: -1, footR: -1,
+  };
+  for (let i = 0; i < slots.length; i++) {
+    const s = String(slots[i] ?? '').toLowerCase();
+    if (/(?:^|[-_])pelvis$/.test(s)) roles.pelvis = i;
+    else if (/(?:^|[-_])abdomen$/.test(s)) roles.abdomen = i;
+    else if (/(?:^|[-_])chest$/.test(s)) roles.chest = i;
+    else if (/(?:^|[-_])neck$/.test(s)) roles.neck = i;
+    else if (/(?:^|[-_])head$/.test(s)) roles.head = i;
+    else if (/upper[-_]?arm[-_]?l$/.test(s)) roles.upperArmL = i;
+    else if (/forearm[-_]?l$/.test(s)) roles.forearmL = i;
+    else if (/hand[-_]?l$/.test(s)) roles.handL = i;
+    else if (/upper[-_]?arm[-_]?r$/.test(s)) roles.upperArmR = i;
+    else if (/forearm[-_]?r$/.test(s)) roles.forearmR = i;
+    else if (/hand[-_]?r$/.test(s)) roles.handR = i;
+    else if (/thigh[-_]?l$/.test(s)) roles.thighL = i;
+    else if (/shin[-_]?l$/.test(s)) roles.shinL = i;
+    else if (/foot[-_]?l$/.test(s)) roles.footL = i;
+    else if (/thigh[-_]?r$/.test(s)) roles.thighR = i;
+    else if (/shin[-_]?r$/.test(s)) roles.shinR = i;
+    else if (/foot[-_]?r$/.test(s)) roles.footR = i;
+  }
+  return roles;
+}
+
+function dqMul(a, b) {
+  return [
+    a[3]*b[0] + a[0]*b[3] + a[1]*b[2] - a[2]*b[1],
+    a[3]*b[1] - a[0]*b[2] + a[1]*b[3] + a[2]*b[0],
+    a[3]*b[2] + a[0]*b[1] - a[1]*b[0] + a[2]*b[3],
+    a[3]*b[3] - a[0]*b[0] - a[1]*b[1] - a[2]*b[2],
+  ];
+}
+function dqConj(q) { return [-q[0], -q[1], -q[2], q[3]]; }
+function dqNorm(q) { const l = Math.hypot(q[0], q[1], q[2], q[3]) || 1; return [q[0]/l, q[1]/l, q[2]/l, q[3]/l]; }
+function dqRotVec(q, vx, vy, vz) {
+  const qx = q[0], qy = q[1], qz = q[2], qw = q[3];
+  const tx = 2 * (qy * vz - qz * vy);
+  const ty = 2 * (qz * vx - qx * vz);
+  const tz = 2 * (qx * vy - qy * vx);
+  return [vx + qw*tx + (qy*tz - qz*ty), vy + qw*ty + (qz*tx - qx*tz), vz + qw*tz + (qx*ty - qy*tx)];
+}
+function smoothstep01(e0, e1, x) {
+  const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0 || 1e-9)));
+  return t * t * (3 - 2 * t);
+}
+function gauss1(x, mu, sig) {
+  const d = (x - mu) / (sig || 1e-9);
+  return Math.exp(-0.5 * d * d);
+}
+
+function buildJointZoneTopology(restMm, index, weight, roles) {
+  const nVerts = (restMm.length / 3) | 0;
+  const pairScore = (v, bA, bB) => {
+    if (bA < 0 || bB < 0) return 0;
+    let wa = 0, wb = 0;
+    for (let q = 0; q < 4; q++) {
+      const b = index[4 * v + q];
+      if (b === bA) wa += weight[4 * v + q];
+      else if (b === bB) wb += weight[4 * v + q];
+    }
+    return wa > 0.02 && wb > 0.02 ? 4 * wa * wb : 0;
+  };
+  const zoneTag = new Uint8Array(nVerts);
+  const vMask = new Float32Array(nVerts);
+  for (let v = 0; v < nVerts; v++) {
+    const sL = pairScore(v, roles.chest, roles.upperArmL);
+    const sR = pairScore(v, roles.chest, roles.upperArmR);
+    const hL = pairScore(v, roles.pelvis, roles.thighL);
+    const hR = pairScore(v, roles.pelvis, roles.thighR);
+    if (sL > 0) { zoneTag[v] |= 1; vMask[v] = Math.max(vMask[v], sL); }
+    if (sR > 0) { zoneTag[v] |= 2; vMask[v] = Math.max(vMask[v], sR); }
+    if (hL > 0) { zoneTag[v] |= 4; vMask[v] = Math.max(vMask[v], hL); }
+    if (hR > 0) { zoneTag[v] |= 8; vMask[v] = Math.max(vMask[v], hR); }
+  }
+  let sumShZ = 0, cntShZ = 0;
+  for (let v = 0; v < nVerts; v++) {
+    if (zoneTag[v] & 3) { sumShZ += restMm[3 * v + 2]; cntShZ++; }
+  }
+  const shMidZ = cntShZ > 0 ? (sumShZ / cntShZ) : 1425;
+  const keyOf = (v) => `${Math.round(restMm[3 * v] * 4)},${Math.round(restMm[3 * v + 1] * 4)},${Math.round(restMm[3 * v + 2] * 4)}`;
+  for (let r = 0; r < 4; r++) {
+    const keyTag = new Map();
+    for (let t = 0; t + 2 < nVerts; t += 3) {
+      const m = zoneTag[t] | zoneTag[t + 1] | zoneTag[t + 2];
+      const propM = r < 2 ? m : (m & 3);
+      if (!propM) continue;
+      if (r >= 2) {
+        const tz = (restMm[3 * t + 2] + restMm[3 * (t + 1) + 2] + restMm[3 * (t + 2) + 2]) / 3;
+        if (tz > shMidZ + 12) continue;
+      }
+      for (let k = 0; k < 3; k++) {
+        const kk = keyOf(t + k);
+        keyTag.set(kk, (keyTag.get(kk) ?? 0) | propM);
+      }
+    }
+    for (let v = 0; v < nVerts; v++) {
+      const m = keyTag.get(keyOf(v));
+      if (m && !zoneTag[v]) {
+        if (r >= 2 && restMm[3 * v + 2] > shMidZ + 12) continue;
+        zoneTag[v] = m;
+        vMask[v] = Math.max(vMask[v], r === 0 ? 0.62 : r === 1 ? 0.36 : r === 2 ? 0.22 : 0.10);
+      }
+    }
+  }
+  const activeTriStarts = [];
+  for (let t = 0; t + 2 < nVerts; t += 3) {
+    if (zoneTag[t] | zoneTag[t + 1] | zoneTag[t + 2]) activeTriStarts.push(t);
+  }
+  if (!activeTriStarts.length) return null;
+  const map = new Map();
+  const localW2V = [];
+  const v2lw = new Int32Array(nVerts).fill(-1);
+  const lwTag = [];
+  const lwMask = [];
+  for (let ti = 0; ti < activeTriStarts.length; ti++) {
+    const t = activeTriStarts[ti];
+    for (let k = 0; k < 3; k++) {
+      const v = t + k;
+      if (v2lw[v] >= 0) continue;
+      const key = `${Math.round(restMm[3 * v] * 4)},${Math.round(restMm[3 * v + 1] * 4)},${Math.round(restMm[3 * v + 2] * 4)}`;
+      let lw = map.get(key);
+      if (lw === undefined) {
+        lw = localW2V.length;
+        map.set(key, lw);
+        localW2V.push([]);
+        lwTag.push(0);
+        lwMask.push(0);
+      }
+      v2lw[v] = lw;
+      localW2V[lw].push(v);
+      lwTag[lw] |= zoneTag[v];
+      if (vMask[v] > lwMask[lw]) lwMask[lw] = vMask[v];
+    }
+  }
+  const nLW = localW2V.length;
+  const adjSets = Array.from({ length: nLW }, () => new Set());
+  for (let ti = 0; ti < activeTriStarts.length; ti++) {
+    const t = activeTriStarts[ti];
+    const a = v2lw[t], b = v2lw[t + 1], c = v2lw[t + 2];
+    if (a !== b) { adjSets[a].add(b); adjSets[b].add(a); }
+    if (b !== c) { adjSets[b].add(c); adjSets[c].add(b); }
+    if (c !== a) { adjSets[c].add(a); adjSets[a].add(c); }
+  }
+  const adj = adjSets.map(s => Int32Array.from(s));
+  const maskArr = Float32Array.from(lwMask);
+  const maskTmp = new Float32Array(nLW);
+  for (let pass = 0; pass < 2; pass++) {
+    maskTmp.set(maskArr);
+    for (let i = 0; i < nLW; i++) {
+      if (!lwTag[i]) { maskArr[i] = 0; continue; }
+      const nb = adj[i];
+      if (!nb.length) continue;
+      let s = maskTmp[i];
+      for (let k = 0; k < nb.length; k++) s += maskTmp[nb[k]];
+      maskArr[i] = Math.min(1, (s / (nb.length + 1)) * 1.15);
+    }
+  }
+  return { nLW, localW2V, adj, lwTag: Uint8Array.from(lwTag), lwMask: maskArr, activeTriStarts: Int32Array.from(activeTriStarts), v2lw };
+}
+
 const concreteFloorTex = makeTileFloorTexture('#76797c', 'rgba(35,38,42,0.45)', 0.08, false);
 concreteFloorTex.repeat.set(3, 3);
 const esdConcreteFloorTex = makeTileFloorTexture('#686d74', 'rgba(42,46,52,0.42)', 0.05, false);
@@ -630,22 +1167,23 @@ const footShadowTex = makeFootShadowTex();
 const sharedTextures = new Set([
   oakDeskTex, oakFloorTex, lightOakFloorTex, mapleFloorTex, fabricTex, carpet70sTex,
   parquetFloorTex, concreteFloorTex, esdConcreteFloorTex, dcFloorTex, labFloorTex, footShadowTex,
+  skinMicroTex.normalTex, skinMicroTex.roughTex, browAlphaTex, hairMicroNormalTex,
 ]);
 
 const THEME_LIGHTING = {
-  modern_office: { bg: 0x1b1f27, keyCol: 0xfff5e4, key: 1.95, hemiSky: 0xf6f8ff, hemiGnd: 0x5c4a38, hemi: 0.72, fillCol: 0xcbe0ff, fill: 0.72, rimCol: 0xffe7c8, rim: 0.42 },
-  office_1970s: { bg: 0x262018, keyCol: 0xffdfb0, key: 2.05, hemiSky: 0xfff0d4, hemiGnd: 0x5d4c32, hemi: 0.74, fillCol: 0xffd7a4, fill: 0.62, rimCol: 0xffcc88, rim: 0.45 },
-  warehouse: { bg: 0x1d2128, keyCol: 0xf4f7fc, key: 1.90, hemiSky: 0xeaf0f8, hemiGnd: 0x4c4f54, hemi: 0.72, fillCol: 0xc8daef, fill: 0.74, rimCol: 0xf0e4d0, rim: 0.40 },
-  datacenter: { bg: 0x101724, keyCol: 0xdcecff, key: 1.75, hemiSky: 0xc8e0ff, hemiGnd: 0x243044, hemi: 0.82, fillCol: 0x90c2ff, fill: 0.90, rimCol: 0x8ad4ff, rim: 0.48 },
-  trading: { bg: 0x161c28, keyCol: 0xeef3ff, key: 1.85, hemiSky: 0xdce6fa, hemiGnd: 0x343a48, hemi: 0.80, fillCol: 0xb6d0ff, fill: 0.85, rimCol: 0xffdfbc, rim: 0.44 },
+  modern_office: { bg: 0x353c48, keyCol: 0xfff5e4, key: 1.95, hemiSky: 0xf6f8ff, hemiGnd: 0x5c4a38, hemi: 0.72, fillCol: 0xcbe0ff, fill: 0.72, rimCol: 0xffe7c8, rim: 0.42 },
+  office_1970s: { bg: 0x383024, keyCol: 0xffdfb0, key: 2.05, hemiSky: 0xfff0d4, hemiGnd: 0x5d4c32, hemi: 0.74, fillCol: 0xffd7a4, fill: 0.62, rimCol: 0xffcc88, rim: 0.45 },
+  warehouse: { bg: 0x323842, keyCol: 0xf4f7fc, key: 1.90, hemiSky: 0xeaf0f8, hemiGnd: 0x4c4f54, hemi: 0.72, fillCol: 0xc8daef, fill: 0.74, rimCol: 0xf0e4d0, rim: 0.40 },
+  datacenter: { bg: 0x162030, keyCol: 0xdcecff, key: 1.75, hemiSky: 0xc8e0ff, hemiGnd: 0x243044, hemi: 0.82, fillCol: 0x90c2ff, fill: 0.90, rimCol: 0x8ad4ff, rim: 0.48 },
+  trading: { bg: 0x202838, keyCol: 0xeef3ff, key: 1.85, hemiSky: 0xdce6fa, hemiGnd: 0x343a48, hemi: 0.80, fillCol: 0xb6d0ff, fill: 0.85, rimCol: 0xffdfbc, rim: 0.44 },
   wet_lab: { bg: 0xdce6ee, keyCol: 0xffffff, key: 2.05, hemiSky: 0xffffff, hemiGnd: 0x9aaab6, hemi: 0.88, fillCol: 0xe0f0ff, fill: 0.74, rimCol: 0xf4f8ff, rim: 0.46 },
-  factory: { bg: 0x1e2228, keyCol: 0xf8f6ee, key: 1.95, hemiSky: 0xe8eef4, hemiGnd: 0x4b4e52, hemi: 0.74, fillCol: 0xcbd8e8, fill: 0.72, rimCol: 0xffdfa8, rim: 0.42 },
-  creative_studio: { bg: 0x1d1a1a, keyCol: 0xffe9cc, key: 1.95, hemiSky: 0xfff0dc, hemiGnd: 0x4d3a2c, hemi: 0.70, fillCol: 0xd8c8ff, fill: 0.68, rimCol: 0xffcfa0, rim: 0.50 },
-  social_coworking: { bg: 0x24262b, keyCol: 0xfff8ec, key: 2.05, hemiSky: 0xfffaf2, hemiGnd: 0x725d46, hemi: 0.80, fillCol: 0xdcecff, fill: 0.76, rimCol: 0xffe8cc, rim: 0.44 },
-  piano_conservatory: { bg: 0x28211a, keyCol: 0xffecc8, key: 2.15, hemiSky: 0xfff6e5, hemiGnd: 0x6b4c30, hemi: 0.78, fillCol: 0xffebd0, fill: 0.72, rimCol: 0xffd79c, rim: 0.52 },
+  factory: { bg: 0x333942, keyCol: 0xf8f6ee, key: 1.95, hemiSky: 0xe8eef4, hemiGnd: 0x4b4e52, hemi: 0.74, fillCol: 0xcbd8e8, fill: 0.72, rimCol: 0xffdfa8, rim: 0.42 },
+  creative_studio: { bg: 0x3a3735, keyCol: 0xffe9cc, key: 1.95, hemiSky: 0xfff0dc, hemiGnd: 0x4d3a2c, hemi: 0.70, fillCol: 0xd8c8ff, fill: 0.68, rimCol: 0xffcfa0, rim: 0.50 },
+  social_coworking: { bg: 0x3a3e46, keyCol: 0xfff8ec, key: 2.05, hemiSky: 0xfffaf2, hemiGnd: 0x725d46, hemi: 0.80, fillCol: 0xdcecff, fill: 0.76, rimCol: 0xffe8cc, rim: 0.44 },
+  piano_conservatory: { bg: 0x3b3127, keyCol: 0xffecc8, key: 2.15, hemiSky: 0xfff6e5, hemiGnd: 0x6b4c30, hemi: 0.78, fillCol: 0xffebd0, fill: 0.72, rimCol: 0xffd79c, rim: 0.52 },
   written_exam_hall: { bg: 0xd8dce0, keyCol: 0xfffaf2, key: 2.10, hemiSky: 0xffffff, hemiGnd: 0x8f7a5e, hemi: 0.86, fillCol: 0xe2eeff, fill: 0.78, rimCol: 0xfff0d8, rim: 0.42 },
-  electronics_workbench: { bg: 0x20242a, keyCol: 0xf8fbff, key: 2.10, hemiSky: 0xf0f6ff, hemiGnd: 0x4e545c, hemi: 0.78, fillCol: 0xd2e4ff, fill: 0.78, rimCol: 0xe6f0ff, rim: 0.46 },
-  everyday_manipulation: { bg: 0x26211c, keyCol: 0xfff0d8, key: 2.00, hemiSky: 0xfff5e4, hemiGnd: 0x644f3a, hemi: 0.76, fillCol: 0xf4e4cf, fill: 0.70, rimCol: 0xffe0bc, rim: 0.44 },
+  electronics_workbench: { bg: 0x303640, keyCol: 0xf8fbff, key: 2.10, hemiSky: 0xf0f6ff, hemiGnd: 0x4e545c, hemi: 0.78, fillCol: 0xd2e4ff, fill: 0.78, rimCol: 0xe6f0ff, rim: 0.46 },
+  everyday_manipulation: { bg: 0x3a332b, keyCol: 0xfff0d8, key: 2.00, hemiSky: 0xfff5e4, hemiGnd: 0x644f3a, hemi: 0.76, fillCol: 0xf4e4cf, fill: 0.70, rimCol: 0xffe0bc, rim: 0.44 },
 };
 
 const luminaires = new Map();
@@ -766,7 +1304,7 @@ window.initScene = async (payload) => {
   scene.environmentIntensity=.42;
   const maps={};
   for (const k of ['diff','rough','normal']) {
-    if (!payload.assets?.[k]) continue;
+    if (!payload.assets?.[k] || typeof Image === 'undefined') continue;
     try {
       const t=await new THREE.TextureLoader().loadAsync(payload.assets[k]);
       t.wrapS=t.wrapT=THREE.RepeatWrapping;
@@ -817,6 +1355,21 @@ window.initScene = async (payload) => {
   fillLight.intensity = lt.fill;
   rimLight.color.setHex(lt.rimCol);
   rimLight.intensity = lt.rim;
+  if (window.__envTheme === 'creative_studio') {
+    // Raking 3-point sculptural studio lighting so anterior and posterior musculoskeletal relief reads crisply
+    keyLight.position.set(1.55, -1.45, 2.45);
+    keyLight.intensity = 2.35;
+    fillLight.position.set(-1.35, 1.25, 1.75);
+    fillLight.intensity = 0.65;
+    rimLight.position.set(-1.45, -1.20, 2.10);
+    rimLight.intensity = 1.05;
+    hemi.intensity = 0.48;
+    baseLighting = { ...baseLighting, key: 2.35, fill: 0.65, rim: 1.05, hemi: 0.48 };
+  } else {
+    keyLight.position.set(-1.1, -1.0, 2.85);
+    fillLight.position.set(1.6, -1.2, 1.5);
+    rimLight.position.set(0.2, 1.8, 1.8);
+  }
 
   cableAnchor = hasComputerScene ? (payload.cableAnchor || [0.25, 0.70, 0.746]) : null;
   const keyMeta = payload.keyMeta || {};
@@ -904,7 +1457,7 @@ window.initScene = async (payload) => {
     if (item.id==='exam-whiteboard') printed(group,'board',0,-.019,0,1.83,.88);
     if (item.id==='arch-room' && window.__envTheme!=='datacenter')
       printed(group,'sky',2.153,.35,1.495,2.08,1.70);
-    if (payload.assets?.prop && item.id.startsWith('plant-')) {
+    if (payload.assets?.prop && typeof Image !== 'undefined' && item.id.startsWith('plant-')) {
       try {
         const manager=new THREE.LoadingManager();
         manager.setURLModifier(url=>{
@@ -1043,7 +1596,8 @@ window.initScene = async (payload) => {
   dustInstanced.count = 0;
   scene.add(dustInstanced);
 
-  // Load REAL CommandAGI skinned human avatars (`human-avatar` via `skinnedLook`) for zero-transfer LBS skinning!
+  // Load REAL CommandAGI skinned human avatars (`human-avatar` via `skinnedLook`) for DQS + SSS Skin PBR!
+  const skinTexLoader = typeof Image !== 'undefined' ? new THREE.TextureLoader() : null;
   for (const skSpec of payload.skinned || []) {
     const skMeshes = [];
     for (const ms of skSpec.meshes) {
@@ -1052,7 +1606,8 @@ window.initScene = async (payload) => {
       const index = b64ToUint8(ms.indexB64);
       const weight = b64ToFloat32(ms.weightB64);
       const colorsRaw = b64ToFloat32(ms.colorsB64);
-      // Convert sRGB vertex colors -> linear for Three.js r152+ MeshStandardMaterial
+      const uvs = ms.uvsB64 ? b64ToFloat32(ms.uvsB64) : null;
+      // Convert sRGB vertex colors -> linear for Three.js r152+ PBR materials
       const colorsLin = new Float32Array(colorsRaw.length);
       const tmpC = new THREE.Color();
       for (let i = 0; i < colorsRaw.length; i += 3) {
@@ -1069,17 +1624,152 @@ window.initScene = async (payload) => {
       geom.setAttribute('position', posAttr);
       geom.setAttribute('normal', nrmAttr);
       geom.setAttribute('color', new THREE.BufferAttribute(colorsLin, 3));
-      const mat = new THREE.MeshStandardMaterial({
-        vertexColors: true,
-        roughness: ms.material?.roughness ?? 0.68,
-        metalness: ms.material?.metallic ?? 0.04,
-      });
+      if (uvs) geom.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+
+      const nVertsMesh = (rest.length / 3) | 0;
+      let skinOpticsAttr = null;
+      let tissueStateAttr = null;
+      let v2w = null;
+      let weldedCount = ms.weldedCount || 0;
+      if (ms.name === 'skin') {
+        const skinOptics = ms.skinOpticsB64 ? b64ToFloat32(ms.skinOpticsB64) : new Float32Array(nVertsMesh * 4);
+        if (!ms.skinOpticsB64) {
+          for (let i = 0; i < nVertsMesh; i++) {
+            skinOptics[4 * i] = 0.42;
+            skinOptics[4 * i + 1] = 0.50;
+            skinOptics[4 * i + 2] = 0.26;
+            skinOptics[4 * i + 3] = 0.0;
+          }
+        }
+        const tissueState = ms.tissueStateB64 ? b64ToFloat32(ms.tissueStateB64) : new Float32Array(nVertsMesh * 4);
+        skinOpticsAttr = new THREE.BufferAttribute(skinOptics, 4);
+        tissueStateAttr = new THREE.BufferAttribute(tissueState, 4);
+        geom.setAttribute('aSkinOptics', skinOpticsAttr);
+        geom.setAttribute('aTissueState', tissueStateAttr);
+        if (ms.v2wB64) {
+          v2w = ms.v2wBits === 32 ? b64ToUint32(ms.v2wB64) : b64ToUint16(ms.v2wB64);
+        }
+      }
+
+      let mat;
+      if (ms.name === 'skin') {
+        let normalMap = skinMicroTex.normalTex;
+        let roughnessMap = skinMicroTex.roughTex;
+        let normalScaleVal = ms.pbr?.set?.normalScale ?? 0.48;
+        if (skinTexLoader && ms.pbr?.normalUrl) {
+          try {
+            const nt = await skinTexLoader.loadAsync(ms.pbr.normalUrl);
+            nt.flipY = false;
+            nt.wrapS = nt.wrapT = THREE.RepeatWrapping;
+            nt.repeat.set(3, 3);
+            nt.anisotropy = 8;
+            normalMap = nt;
+            normalScaleVal = Math.max(0.45, ms.pbr?.set?.normalScale ?? 0.52);
+          } catch { /* fallback to procedural skin micro-pore normal map */ }
+        }
+        if (skinTexLoader && ms.pbr?.roughnessUrl) {
+          try {
+            const rt = await skinTexLoader.loadAsync(ms.pbr.roughnessUrl);
+            rt.flipY = false;
+            rt.wrapS = rt.wrapT = THREE.RepeatWrapping;
+            rt.repeat.set(2, 2);
+            rt.anisotropy = 4;
+            roughnessMap = rt;
+          } catch { /* fallback to procedural skin roughness map */ }
+        }
+        const sc = ms.pbr?.set?.sheenColor ?? [0.92, 0.72, 0.60];
+        mat = new THREE.MeshPhysicalMaterial({
+          vertexColors: true,
+          roughness: 0.76,
+          metalness: 0.0,
+          normalMap: uvs ? normalMap : null,
+          normalScale: new THREE.Vector2(normalScaleVal, normalScaleVal),
+          roughnessMap: uvs ? roughnessMap : null,
+          sheen: ms.pbr?.set?.sheen ?? 0.28,
+          sheenRoughness: ms.pbr?.set?.sheenRoughness ?? 0.68,
+          sheenColor: new THREE.Color().setRGB(sc[0], sc[1], sc[2], THREE.SRGBColorSpace),
+          clearcoat: 0.04,
+          clearcoatRoughness: 0.48,
+          ior: 1.38,
+        });
+        applySkinSubsurfaceShader(mat);
+      } else if (ms.name === 'brows') {
+        mat = new THREE.MeshStandardMaterial({
+          vertexColors: true,
+          alphaMap: uvs ? browAlphaTex : null,
+          transparent: true,
+          alphaTest: 0.04,
+          depthWrite: false,
+          roughness: 0.68,
+          metalness: 0.0,
+          side: THREE.DoubleSide,
+          polygonOffset: true,
+          polygonOffsetFactor: -1,
+        });
+      } else if (String(ms.name).startsWith('hair:')) {
+        let hairNormal = hairMicroNormalTex;
+        if (skinTexLoader && ms.pbr?.normalUrl) {
+          try {
+            const nt = await skinTexLoader.loadAsync(ms.pbr.normalUrl);
+            nt.flipY = false;
+            nt.wrapS = nt.wrapT = THREE.RepeatWrapping;
+            nt.repeat.set(3, 3);
+            nt.anisotropy = 8;
+            hairNormal = nt;
+          } catch { /* fallback to procedural hair strand normal map */ }
+        }
+        const hsc = ms.pbr?.set?.sheenColor ?? [0.64, 0.50, 0.38];
+        mat = new THREE.MeshPhysicalMaterial({
+          vertexColors: true,
+          roughness: 0.76,
+          metalness: 0.0,
+          normalMap: uvs ? hairNormal : null,
+          normalScale: new THREE.Vector2(0.32, 0.32),
+          sheen: 0.30,
+          sheenRoughness: 0.62,
+          sheenColor: new THREE.Color().setRGB(hsc[0], hsc[1], hsc[2], THREE.SRGBColorSpace),
+          side: THREE.DoubleSide,
+        });
+      } else if (ms.name === 'eyes') {
+        mat = new THREE.MeshPhysicalMaterial({
+          vertexColors: true,
+          roughness: 0.09,
+          metalness: 0.0,
+          clearcoat: 1.0,
+          clearcoatRoughness: 0.04,
+          ior: 1.38,
+        });
+        applyEyeOpticalShader(mat);
+      } else {
+        mat = new THREE.MeshStandardMaterial({
+          vertexColors: true,
+          roughness: ms.material?.roughness ?? 0.68,
+          metalness: ms.material?.metallic ?? 0.04,
+        });
+      }
       const mesh = new THREE.Mesh(geom, mat);
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
+      mesh.castShadow = ms.name !== 'brows';
+      mesh.receiveShadow = ms.name !== 'brows';
       mesh.frustumCulled = false;
       scene.add(mesh);
-      skMeshes.push({ mesh, geom, posAttr, nrmAttr, rest, restNormals, index, weight });
+      const rolesForMesh = classifySkinSlots(skSpec.slots);
+      const jointTopo = (ms.name === 'skin' || String(ms.name).startsWith('outfit:'))
+        ? buildJointZoneTopology(rest, index, weight, rolesForMesh)
+        : null;
+      skMeshes.push({
+        name: ms.name,
+        anatomy: ms.anatomy || skSpec.anatomy || null,
+        jointTopo,
+        mesh, geom, posAttr, nrmAttr, rest, restNormals, index, weight,
+        skinOpticsAttr,
+        tissueStateAttr,
+        v2w,
+        weldedCount,
+        deformedRest: ms.name === 'skin' ? new Float32Array(rest.length) : null,
+        deformedRestNormals: ms.name === 'skin' ? new Float32Array(restNormals.length) : null,
+        hasLiveDeform: false,
+        hasDirectWorldPose: false,
+      });
     }
     const footShadows = [];
     for (const side of ['foot-l', 'foot-r']) {
@@ -1091,7 +1781,16 @@ window.initScene = async (payload) => {
       scene.add(fMesh);
       footShadows.push({ bodyId: `${skSpec.unit}-${side}`, mesh: fMesh });
     }
-    skinnedEntries.push({ unit: skSpec.unit, slots: skSpec.slots, start: skSpec.start, meshes: skMeshes, footShadows });
+    skinnedEntries.push({
+      unit: skSpec.unit,
+      slots: skSpec.slots,
+      roles: classifySkinSlots(skSpec.slots),
+      start: skSpec.start,
+      yaw: skSpec.yaw || 0,
+      anatomy: skSpec.anatomy || null,
+      meshes: skMeshes,
+      footShadows,
+    });
   }
 
   return { ok: true, count: objectsById.size, skinned: skinnedEntries.length };
@@ -1164,6 +1863,124 @@ window.updateDynamicVisuals = ({ roomLightIntensity = null, ledStates = null } =
   return true;
 };
 
+/**
+ * Apply live 6-layer SoftTissueBodySolver rest-space displacement & per-vertex optical/tissue state
+ * onto a skinned human avatar, recomputing smooth watertight welded normals in <1 ms!
+ */
+window.updateHumanTissuePose = (unitId, payload = {}) => {
+  const sk = skinnedEntries.find(e => e.unit === unitId);
+  if (!sk) return false;
+  const sm = sk.meshes.find(m => m.name === 'skin');
+  if (!sm) return false;
+
+  if (payload.reset) {
+    sm.hasLiveDeform = false;
+    sm.hasDirectWorldPose = false;
+    return true;
+  }
+
+  const nVerts = (sm.rest.length / 3) | 0;
+  const v2w = sm.v2w;
+  const weldedCount = sm.weldedCount;
+
+  // Path A: Welded rest-space local displacement from SoftTissueBodySolver (rotated by avatar yaw & carried by DQS!)
+  if (payload.dispLocalMmB64 && v2w && weldedCount > 0 && sm.deformedRest && sm.deformedRestNormals) {
+    const disp = b64ToFloat32(payload.dispLocalMmB64);
+    const cs = Math.cos(sk.yaw || 0), sn = Math.sin(sk.yaw || 0);
+    const dst = sm.deformedRest;
+    const src = sm.rest;
+    for (let i = 0; i < nVerts; i++) {
+      const wi3 = 3 * v2w[i];
+      const o3 = 3 * i;
+      const dx = disp[wi3], dy = disp[wi3 + 1], dz = disp[wi3 + 2];
+      dst[o3]     = src[o3]     + (cs * dx - sn * dy);
+      dst[o3 + 1] = src[o3 + 1] + (sn * dx + cs * dy);
+      dst[o3 + 2] = src[o3 + 2] + dz;
+    }
+    // Recompute smooth area-weighted normals across welded vertices so every bulge/indentation/fold lights crisply!
+    const acc = sm._nrmAcc || (sm._nrmAcc = new Float64Array(weldedCount * 3));
+    acc.fill(0);
+    for (let t = 0; t + 2 < nVerts; t += 3) {
+      const o0 = 3 * t, o1 = 3 * (t + 1), o2 = 3 * (t + 2);
+      const e1x = dst[o1] - dst[o0], e1y = dst[o1 + 1] - dst[o0 + 1], e1z = dst[o1 + 2] - dst[o0 + 2];
+      const e2x = dst[o2] - dst[o0], e2y = dst[o2 + 1] - dst[o0 + 1], e2z = dst[o2 + 2] - dst[o0 + 2];
+      const nx = e1y * e2z - e1z * e2y;
+      const ny = e1z * e2x - e1x * e2z;
+      const nz = e1x * e2y - e1y * e2x;
+      const w0 = 3 * v2w[t], w1 = 3 * v2w[t + 1], w2 = 3 * v2w[t + 2];
+      acc[w0] += nx; acc[w0 + 1] += ny; acc[w0 + 2] += nz;
+      acc[w1] += nx; acc[w1 + 1] += ny; acc[w1 + 2] += nz;
+      acc[w2] += nx; acc[w2 + 1] += ny; acc[w2 + 2] += nz;
+    }
+    for (let wi = 0; wi < weldedCount; wi++) {
+      const o = 3 * wi;
+      const l = Math.hypot(acc[o], acc[o + 1], acc[o + 2]) || 1;
+      acc[o] /= l; acc[o + 1] /= l; acc[o + 2] /= l;
+    }
+    const dn = sm.deformedRestNormals;
+    for (let i = 0; i < nVerts; i++) {
+      const wi3 = 3 * v2w[i];
+      const o3 = 3 * i;
+      dn[o3] = acc[wi3]; dn[o3 + 1] = acc[wi3 + 1]; dn[o3 + 2] = acc[wi3 + 2];
+    }
+    sm.hasLiveDeform = true;
+    sm.hasDirectWorldPose = false;
+  }
+
+  // Path B: Pre-posed world-space positions (mm) & normals override
+  if (payload.positionsMmB64) {
+    const posMm = b64ToFloat32(payload.positionsMmB64);
+    const dstP = sm.posAttr.array;
+    for (let i = 0; i < dstP.length; i++) dstP[i] = posMm[i] * 0.001;
+    sm.posAttr.needsUpdate = true;
+    if (payload.normalsB64) {
+      sm.nrmAttr.array.set(b64ToFloat32(payload.normalsB64));
+      sm.nrmAttr.needsUpdate = true;
+    }
+    sm.hasDirectWorldPose = true;
+  }
+
+  // Upload live tissueState [pressureBlanch, compressionStrain, tensionStretch, nailMask]
+  if (sm.tissueStateAttr) {
+    if (payload.tissueStateWeldedB64 && v2w) {
+      const tw = b64ToFloat32(payload.tissueStateWeldedB64);
+      const dstT = sm.tissueStateAttr.array;
+      for (let i = 0; i < nVerts; i++) {
+        const w4 = 4 * v2w[i], o4 = 4 * i;
+        dstT[o4]     = tw[w4];
+        dstT[o4 + 1] = tw[w4 + 1];
+        dstT[o4 + 2] = tw[w4 + 2];
+        dstT[o4 + 3] = tw[w4 + 3];
+      }
+      sm.tissueStateAttr.needsUpdate = true;
+    } else if (payload.tissueStateB64) {
+      sm.tissueStateAttr.array.set(b64ToFloat32(payload.tissueStateB64));
+      sm.tissueStateAttr.needsUpdate = true;
+    }
+  }
+
+  // Upload live dynamic opticalChannels [sssThickness, roughnessBias, vascularity, melaninVar]
+  if (sm.skinOpticsAttr) {
+    if (payload.opticalChannelsWeldedB64 && v2w) {
+      const ow = b64ToFloat32(payload.opticalChannelsWeldedB64);
+      const dstO = sm.skinOpticsAttr.array;
+      for (let i = 0; i < nVerts; i++) {
+        const w4 = 4 * v2w[i], o4 = 4 * i;
+        dstO[o4]     = ow[w4];
+        dstO[o4 + 1] = ow[w4 + 1];
+        dstO[o4 + 2] = ow[w4 + 2];
+        dstO[o4 + 3] = ow[w4 + 3];
+      }
+      sm.skinOpticsAttr.needsUpdate = true;
+    } else if (payload.opticalChannelsB64) {
+      sm.skinOpticsAttr.array.set(b64ToFloat32(payload.opticalChannelsB64));
+      sm.skinOpticsAttr.needsUpdate = true;
+    }
+  }
+
+  return true;
+};
+
 window.renderFrame = ({ poses, dust, cameraSpec, width, height, hideIds = [] }) => {
   if (renderer.domElement.width !== width || renderer.domElement.height !== height) {
     renderer.setSize(width, height);
@@ -1179,60 +1996,382 @@ window.renderFrame = ({ poses, dust, cameraSpec, width, height, hideIds = [] }) 
     }
   }
 
-  // Real-time Linear Blend Skinning for all MakeHuman CC0 human avatars directly from their 17 body poses!
+  // Real-time Antipodality-Corrected Dual-Quaternion Skinning (DQS) + Scapulohumeral Rhythm + PSD!
   for (const sk of skinnedEntries) {
     const n = sk.slots.length;
-    const M = new Float64Array(n * 12);
+    const dq = new Float64Array(n * 8);
+    const relQ = new Array(n);
     for (let j = 0; j < n; j++) {
       const now = poses[sk.slots[j]];
       const s0 = sk.start[j];
-      if (!now) {
-        M.set([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], j * 12);
+      if (!now || !s0) {
+        dq[j * 8 + 3] = 1;
+        relQ[j] = [0, 0, 0, 1];
         continue;
       }
-      const R1 = qmat3(now.q), R0 = qmat3(s0.q);
-      const R00 = R1[0]*R0[0] + R1[1]*R0[1] + R1[2]*R0[2];
-      const R01 = R1[0]*R0[3] + R1[1]*R0[4] + R1[2]*R0[5];
-      const R02 = R1[0]*R0[6] + R1[1]*R0[7] + R1[2]*R0[8];
-      const R10 = R1[3]*R0[0] + R1[4]*R0[1] + R1[5]*R0[2];
-      const R11 = R1[3]*R0[3] + R1[4]*R0[4] + R1[5]*R0[5];
-      const R12 = R1[3]*R0[6] + R1[4]*R0[7] + R1[5]*R0[8];
-      const R20 = R1[6]*R0[0] + R1[7]*R0[1] + R1[8]*R0[2];
-      const R21 = R1[6]*R0[3] + R1[7]*R0[4] + R1[8]*R0[5];
-      const R22 = R1[6]*R0[6] + R1[7]*R0[7] + R1[8]*R0[8];
-      const p0x = s0.p[0]*1000, p0y = s0.p[1]*1000, p0z = s0.p[2]*1000;
-      const o = j * 12;
-      M[o]   = R00; M[o+1] = R01; M[o+2] = R02;
-      M[o+3] = R10; M[o+4] = R11; M[o+5] = R12;
-      M[o+6] = R20; M[o+7] = R21; M[o+8] = R22;
-      M[o+9]  = now.p[0]*1000 - (R00*p0x + R01*p0y + R02*p0z);
-      M[o+10] = now.p[1]*1000 - (R10*p0x + R11*p0y + R12*p0z);
-      M[o+11] = now.p[2]*1000 - (R20*p0x + R21*p0y + R22*p0z);
+      const qr = dqNorm(dqMul(now.q, dqConj(s0.q)));
+      relQ[j] = qr;
+      const p0x = s0.p[0] * 1000, p0y = s0.p[1] * 1000, p0z = s0.p[2] * 1000;
+      const rp0 = dqRotVec(qr, p0x, p0y, p0z);
+      const tx = now.p[0] * 1000 - rp0[0];
+      const ty = now.p[1] * 1000 - rp0[1];
+      const tz = now.p[2] * 1000 - rp0[2];
+      const rx = qr[0], ry = qr[1], rz = qr[2], rw = qr[3];
+      const o = j * 8;
+      dq[o] = rx; dq[o + 1] = ry; dq[o + 2] = rz; dq[o + 3] = rw;
+      dq[o + 4] = 0.5 * (tx * rw + ty * rz - tz * ry);
+      dq[o + 5] = 0.5 * (-tx * rz + ty * rw + tz * rx);
+      dq[o + 6] = 0.5 * (tx * ry - ty * rx + tz * rw);
+      dq[o + 7] = 0.5 * (-tx * rx - ty * ry - tz * rz);
     }
+
+    const roles = sk.roles || classifySkinSlots(sk.slots);
+    const relAngle = (a, b) => {
+      if (a < 0 || b < 0 || !poses[sk.slots[a]] || !poses[sk.slots[b]]) return 0;
+      const qr = dqNorm(dqMul(dqConj(relQ[a]), relQ[b]));
+      return 2 * Math.acos(Math.max(0, Math.min(1, Math.abs(qr[3]))));
+    };
+    const armElev = (armIdx) => {
+      if (armIdx < 0 || roles.chest < 0 || !poses[sk.slots[armIdx]] || !poses[sk.slots[roles.chest]]) return 0;
+      const qr = dqNorm(dqMul(dqConj(relQ[roles.chest]), relQ[armIdx]));
+      const dir = dqRotVec(qr, 0, 0, -1);
+      return Math.acos(Math.max(-1, Math.min(1, -dir[2])));
+    };
+    const shElevL = armElev(roles.upperArmL), shElevR = armElev(roles.upperArmR);
+    const elFlexL = relAngle(roles.upperArmL, roles.forearmL), elFlexR = relAngle(roles.upperArmR, roles.forearmR);
+    const hipFlexL = relAngle(roles.pelvis, roles.thighL), hipFlexR = relAngle(roles.pelvis, roles.thighR);
+    const kneeFlexL = relAngle(roles.thighL, roles.shinL), kneeFlexR = relAngle(roles.thighR, roles.shinR);
+
+    const pChest = roles.chest >= 0 && sk.start[roles.chest] ? sk.start[roles.chest].p : null;
+    const pPelvis = roles.pelvis >= 0 && sk.start[roles.pelvis] ? sk.start[roles.pelvis].p : null;
+    const pArmL = roles.upperArmL >= 0 && sk.start[roles.upperArmL] ? sk.start[roles.upperArmL].p : null;
+    const pArmR = roles.upperArmR >= 0 && sk.start[roles.upperArmR] ? sk.start[roles.upperArmR].p : null;
+    const pThighL = roles.thighL >= 0 && sk.start[roles.thighL] ? sk.start[roles.thighL].p : null;
+    const pThighR = roles.thighR >= 0 && sk.start[roles.thighR] ? sk.start[roles.thighR].p : null;
+
+    const chestX = pChest ? pChest[0] * 1000 : 35;
+    const chestZ = pChest ? pChest[2] * 1000 : 1430;
+    const chestY = pChest ? pChest[1] * 1000 : 0;
+    const armLY = pArmL ? pArmL[1] * 1000 : 208;
+    const armLZ = pArmL ? pArmL[2] * 1000 : 1349;
+    const armRY = pArmR ? pArmR[1] * 1000 : -208;
+    const armRZ = pArmR ? pArmR[2] * 1000 : 1349;
+    const pelvZ = pPelvis ? pPelvis[2] * 1000 : 964;
+    const thighLY = pThighL ? pThighL[1] * 1000 : 100;
+    const thighLZ = pThighL ? pThighL[2] * 1000 : 737;
+    const thighRY = pThighR ? pThighR[1] * 1000 : -100;
+    const thighRZ = pThighR ? pThighR[2] * 1000 : 737;
+
+    const evalBonePos = (slotIdx, rx, ry, rz) => {
+      if (slotIdx < 0) return [rx, ry, rz];
+      const o = slotIdx * 8;
+      const qr = [dq[o], dq[o + 1], dq[o + 2], dq[o + 3]];
+      const qd = [dq[o + 4], dq[o + 5], dq[o + 6], dq[o + 7]];
+      const tx = 2 * (-qd[3] * qr[0] + qd[0] * qr[3] - qd[1] * qr[2] + qd[2] * qr[1]);
+      const ty = 2 * (-qd[3] * qr[1] + qd[0] * qr[2] + qd[1] * qr[3] - qd[2] * qr[0]);
+      const tz = 2 * (-qd[3] * qr[2] - qd[0] * qr[1] + qd[1] * qr[0] + qd[2] * qr[3]);
+      const rv = dqRotVec(qr, rx, ry, rz);
+      return [rv[0] + tx, rv[1] + ty, rv[2] + tz];
+    };
+    const makeAxis = (a, b) => {
+      if (!a || !b) return [0, 0, 1];
+      const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
+      const l = Math.hypot(dx, dy, dz) || 1;
+      return [dx / l, dy / l, dz / l];
+    };
+    const chestFwdRest = roles.chest >= 0 && sk.start[roles.chest] ? dqRotVec(sk.start[roles.chest].q, 1, 0, 0) : [1, 0, 0];
+    const chestFwdNow = roles.chest >= 0 && poses[sk.slots[roles.chest]] ? dqRotVec(poses[sk.slots[roles.chest]].q, 1, 0, 0) : [1, 0, 0];
+    const chestLeftRest = roles.chest >= 0 && sk.start[roles.chest] ? dqRotVec(sk.start[roles.chest].q, 0, 1, 0) : [0, 1, 0];
+    const armSpanL = pArmL ? ((pArmL[0] * 1000 - chestX) * chestLeftRest[0] + (pArmL[1] * 1000 - chestY) * chestLeftRest[1]) : 208;
+    const armSpanR = pArmR ? ((pArmR[0] * 1000 - chestX) * chestLeftRest[0] + (pArmR[1] * 1000 - chestY) * chestLeftRest[1]) : -208;
+    const ghRestL = [
+      chestX - 10 * chestFwdRest[0] + armSpanL * 0.88 * chestLeftRest[0],
+      chestY - 10 * chestFwdRest[1] + armSpanL * 0.88 * chestLeftRest[1],
+      chestZ + 18,
+    ];
+    const ghRestR = [
+      chestX - 10 * chestFwdRest[0] + armSpanR * 0.88 * chestLeftRest[0],
+      chestY - 10 * chestFwdRest[1] + armSpanR * 0.88 * chestLeftRest[1],
+      chestZ + 18,
+    ];
+    const ghPosedL = shElevL > 0.25 ? evalBonePos(roles.chest, ghRestL[0], ghRestL[1], ghRestL[2]) : null;
+    const ghPosedR = shElevR > 0.25 ? evalBonePos(roles.chest, ghRestR[0], ghRestR[1], ghRestR[2]) : null;
+    const armNowL = roles.upperArmL >= 0 && poses[sk.slots[roles.upperArmL]] ? poses[sk.slots[roles.upperArmL]].p.map(v => v * 1000) : null;
+    const armNowR = roles.upperArmR >= 0 && poses[sk.slots[roles.upperArmR]] ? poses[sk.slots[roles.upperArmR]].p.map(v => v * 1000) : null;
+    const humAxisL = makeAxis(ghPosedL, armNowL);
+    const humAxisR = makeAxis(ghPosedR, armNowR);
+
     for (const sm of sk.meshes) {
       sm.mesh.visible = !hidden.has(sk.unit);
       if (!sm.mesh.visible) continue;
-      const rest = sm.rest, rn = sm.restNormals, idx = sm.index, wt = sm.weight;
+      if (sm.hasDirectWorldPose) continue;
+      const rest = (sm.hasLiveDeform && sm.deformedRest) ? sm.deformedRest : sm.rest;
+      const rn = (sm.hasLiveDeform && sm.deformedRestNormals) ? sm.deformedRestNormals : sm.restNormals;
+      const idx = sm.index, wt = sm.weight;
       const dstP = sm.posAttr.array, dstN = sm.nrmAttr.array;
+      const enablePsd = sm.name === 'skin' || String(sm.name).startsWith('outfit:');
+      const muscleGain = Math.max(0.15, Math.min(1.0, Number(sm.anatomy?.muscle ?? sk.anatomy?.muscle ?? 0.72)));
+      const shFactorL = enablePsd && shElevL > 0.25 ? smoothstep01(0.32, 2.25, shElevL) : 0;
+      const shFactorR = enablePsd && shElevR > 0.25 ? smoothstep01(0.32, 2.25, shElevR) : 0;
+      const shLiftL = 24.0 * shFactorL;
+      const shLiftR = 24.0 * shFactorR;
+      // When live 6-layer SoftTissueBodySolver is active, muscle contraction is physically solved by Hill-type muscles
+      // (avoid double-counting heuristic bicep/quad PSD bulges while retaining Codman scapulohumeral clavicle lift!)
+      const heuristicMuscleScale = sm.hasLiveDeform ? 0.0 : 1.0;
+      const bicepBulgeL = enablePsd && elFlexL > 0.20 ? 7.5 * muscleGain * heuristicMuscleScale * smoothstep01(0.22, 1.55, elFlexL) : 0;
+      const bicepBulgeR = enablePsd && elFlexR > 0.20 ? 7.5 * muscleGain * heuristicMuscleScale * smoothstep01(0.22, 1.55, elFlexR) : 0;
+      const quadBulgeL = enablePsd && (hipFlexL > 0.20 || kneeFlexL > 0.20)
+        ? 6.5 * muscleGain * heuristicMuscleScale * Math.max(smoothstep01(0.25, 1.25, hipFlexL), smoothstep01(0.30, 1.55, kneeFlexL)) : 0;
+      const quadBulgeR = enablePsd && (hipFlexR > 0.20 || kneeFlexR > 0.20)
+        ? 6.5 * muscleGain * heuristicMuscleScale * Math.max(smoothstep01(0.25, 1.25, hipFlexR), smoothstep01(0.30, 1.55, kneeFlexR)) : 0;
+      const anyPsd = shLiftL > 0 || shLiftR > 0 || bicepBulgeL > 0 || bicepBulgeR > 0 || quadBulgeL > 0 || quadBulgeR > 0;
+
       for (let i = 0, v = 0; v < rest.length; i += 4, v += 3) {
-        const x = rest[v], y = rest[v+1], z = rest[v+2];
-        const a = rn[v], b = rn[v+1], c = rn[v+2];
-        let px = 0, py = 0, pz = 0, nx = 0, ny = 0, nz = 0;
-        for (let k = 0; k < 4; k++) {
-          const w = wt[i + k];
-          if (!w) continue;
-          const o = idx[i + k] * 12;
-          px += w * (M[o]*x + M[o+1]*y + M[o+2]*z + M[o+9]);
-          py += w * (M[o+3]*x + M[o+4]*y + M[o+5]*z + M[o+10]);
-          pz += w * (M[o+6]*x + M[o+7]*y + M[o+8]*z + M[o+11]);
-          nx += w * (M[o]*a + M[o+1]*b + M[o+2]*c);
-          ny += w * (M[o+3]*a + M[o+4]*b + M[o+5]*c);
-          nz += w * (M[o+6]*a + M[o+7]*b + M[o+8]*c);
+        let x = rest[v], y = rest[v + 1], z = rest[v + 2];
+        const restX0 = x, restY0 = y, restZ0 = z;
+        const a = rn[v], b = rn[v + 1], c = rn[v + 2];
+
+        if (anyPsd) {
+          const b0 = idx[i], b1 = idx[i + 1];
+          if (shLiftL > 0 && (b0 === roles.chest || b0 === roles.upperArmL || b1 === roles.upperArmL || b1 === roles.chest)) {
+            const dyL = (x - chestX) * chestLeftRest[0] + (y - chestY) * chestLeftRest[1];
+            if (dyL > 30 && z > chestZ - 42 && z < chestZ + 125) {
+              const shEnv = smoothstep01(30, Math.max(105, Math.abs(armSpanL)), dyL) * smoothstep01(chestZ - 42, chestZ + 28, z) * smoothstep01(chestZ + 125, chestZ + 55, z);
+              if (shEnv > 0.01) {
+                z += shLiftL * shEnv;
+                x -= shLiftL * 0.25 * shEnv * chestLeftRest[0];
+                y -= shLiftL * 0.25 * shEnv * chestLeftRest[1];
+              }
+            }
+          }
+          if (shLiftR > 0 && (b0 === roles.chest || b0 === roles.upperArmR || b1 === roles.upperArmR || b1 === roles.chest)) {
+            const dyR = -((x - chestX) * chestLeftRest[0] + (y - chestY) * chestLeftRest[1]);
+            if (dyR > 30 && z > chestZ - 42 && z < chestZ + 125) {
+              const shEnv = smoothstep01(30, Math.max(105, Math.abs(armSpanR)), dyR) * smoothstep01(chestZ - 42, chestZ + 28, z) * smoothstep01(chestZ + 125, chestZ + 55, z);
+              if (shEnv > 0.01) {
+                z += shLiftR * shEnv;
+                x += shLiftR * 0.25 * shEnv * chestLeftRest[0];
+                y += shLiftR * 0.25 * shEnv * chestLeftRest[1];
+              }
+            }
+          }
+          if (bicepBulgeL > 0 && (b0 === roles.upperArmL || b1 === roles.upperArmL)) {
+            const env = gauss1(z, armLZ - 70, 58) * smoothstep01(0.05, 0.65, a);
+            if (env > 0.02) { const bl = bicepBulgeL * env; x += a * bl; y += b * bl; z += c * bl; }
+          }
+          if (bicepBulgeR > 0 && (b0 === roles.upperArmR || b1 === roles.upperArmR)) {
+            const env = gauss1(z, armRZ - 70, 58) * smoothstep01(0.05, 0.65, a);
+            if (env > 0.02) { const bl = bicepBulgeR * env; x += a * bl; y += b * bl; z += c * bl; }
+          }
+          if (quadBulgeL > 0 && (b0 === roles.thighL || b1 === roles.thighL || b0 === roles.pelvis)) {
+            const quadEnv = gauss1(z, thighLZ - 20, 105) * gauss1(y, thighLY, 85) * smoothstep01(-0.1, 0.65, a);
+            const hipRing = gauss1(z, pelvZ - 90, 62) * gauss1(y, thighLY, 75) * smoothstep01(-0.35, 0.45, -a + 0.5 * Math.abs(b));
+            const bl = quadBulgeL * (0.85 * quadEnv + 0.70 * hipRing);
+            if (bl > 0.05) { x += a * bl; y += b * bl; z += c * bl; }
+          }
+          if (quadBulgeR > 0 && (b0 === roles.thighR || b1 === roles.thighR || b0 === roles.pelvis)) {
+            const quadEnv = gauss1(z, thighRZ - 20, 105) * gauss1(y, thighRY, 85) * smoothstep01(-0.1, 0.65, a);
+            const hipRing = gauss1(z, pelvZ - 90, 62) * gauss1(y, thighRY, 75) * smoothstep01(-0.35, 0.45, -a + 0.5 * Math.abs(b));
+            const bl = quadBulgeR * (0.85 * quadEnv + 0.70 * hipRing);
+            if (bl > 0.05) { x += a * bl; y += b * bl; z += c * bl; }
+          }
         }
-        dstP[v] = px * 0.001; dstP[v+1] = py * 0.001; dstP[v+2] = pz * 0.001;
+
+        const o0 = idx[i] * 8;
+        const p0x = dq[o0], p0y = dq[o0 + 1], p0z = dq[o0 + 2], p0w = dq[o0 + 3];
+        let rx = 0, ry = 0, rz = 0, rw = 0;
+        let dx = 0, dy = 0, dz = 0, dw = 0;
+        for (let k = 0; k < 4; k++) {
+          let w = wt[i + k];
+          if (!w) continue;
+          const o = idx[i + k] * 8;
+          const qx = dq[o], qy = dq[o + 1], qz = dq[o + 2], qw = dq[o + 3];
+          if (k > 0 && (qx * p0x + qy * p0y + qz * p0z + qw * p0w) < 0) w = -w;
+          rx += w * qx; ry += w * qy; rz += w * qz; rw += w * qw;
+          dx += w * dq[o + 4]; dy += w * dq[o + 5]; dz += w * dq[o + 6]; dw += w * dq[o + 7];
+        }
+        const invR = 1 / (Math.hypot(rx, ry, rz, rw) || 1);
+        rx *= invR; ry *= invR; rz *= invR; rw *= invR;
+        dx *= invR; dy *= invR; dz *= invR; dw *= invR;
+
+        const tx = 2 * (-dw * rx + dx * rw - dy * rz + dz * ry);
+        const ty = 2 * (-dw * ry + dx * rz + dy * rw - dz * rx);
+        const tz = 2 * (-dw * rz - dx * ry + dy * rx + dz * rw);
+
+        const ux = 2 * (ry * z - rz * y);
+        const uy = 2 * (rz * x - rx * z);
+        const uz = 2 * (rx * y - ry * x);
+        let px = x + rw * ux + (ry * uz - rz * uy) + tx;
+        let py = y + rw * uy + (rz * ux - rx * uz) + ty;
+        let pz = z + rw * uz + (rx * uy - ry * ux) + tz;
+
+        if (shFactorL > 0.08 && ghPosedL) {
+          const distRest = Math.hypot(restX0 - ghRestL[0], restY0 - ghRestL[1], restZ0 - ghRestL[2]);
+          if (distRest < 140) {
+            const env = smoothstep01(140, 35, distRest) * shFactorL;
+            const ox = px - ghPosedL[0], oy = py - ghPosedL[1], oz = pz - ghPosedL[2];
+            const along = ox * humAxisL[0] + oy * humAxisL[1] + oz * humAxisL[2];
+            if (along < 20) {
+              const pull = smoothstep01(20, -60, along) * env;
+              const liftDist = Math.min(72, (-along + 20) * 0.85) * pull;
+              const restFwd = (restX0 - chestX) * chestFwdRest[0] + (restY0 - chestY) * chestFwdRest[1];
+              const antBridge = smoothstep01(5, 55, restFwd) * smoothstep01(chestZ + 5, chestZ - 55, restZ0) * 5.0 * pull;
+              px += humAxisL[0] * liftDist - ox * 0.30 * pull + chestFwdNow[0] * antBridge;
+              py += humAxisL[1] * liftDist - oy * 0.30 * pull + chestFwdNow[1] * antBridge;
+              pz += humAxisL[2] * liftDist - oz * 0.22 * pull + chestFwdNow[2] * antBridge;
+            }
+          }
+        }
+        if (shFactorR > 0.08 && ghPosedR) {
+          const distRest = Math.hypot(restX0 - ghRestR[0], restY0 - ghRestR[1], restZ0 - ghRestR[2]);
+          if (distRest < 140) {
+            const env = smoothstep01(140, 35, distRest) * shFactorR;
+            const ox = px - ghPosedR[0], oy = py - ghPosedR[1], oz = pz - ghPosedR[2];
+            const along = ox * humAxisR[0] + oy * humAxisR[1] + oz * humAxisR[2];
+            if (along < 20) {
+              const pull = smoothstep01(20, -60, along) * env;
+              const liftDist = Math.min(72, (-along + 20) * 0.85) * pull;
+              const restFwd = (restX0 - chestX) * chestFwdRest[0] + (restY0 - chestY) * chestFwdRest[1];
+              const antBridge = smoothstep01(5, 55, restFwd) * smoothstep01(chestZ + 5, chestZ - 55, restZ0) * 5.0 * pull;
+              px += humAxisR[0] * liftDist - ox * 0.30 * pull + chestFwdNow[0] * antBridge;
+              py += humAxisR[1] * liftDist - oy * 0.30 * pull + chestFwdNow[1] * antBridge;
+              pz += humAxisR[2] * liftDist - oz * 0.22 * pull + chestFwdNow[2] * antBridge;
+            }
+          }
+        }
+
+        dstP[v] = px * 0.001; dstP[v + 1] = py * 0.001; dstP[v + 2] = pz * 0.001;
+
+        const nux = 2 * (ry * c - rz * b);
+        const nuy = 2 * (rz * a - rx * c);
+        const nuz = 2 * (rx * b - ry * a);
+        const nx = a + rw * nux + (ry * nuz - rz * nuy);
+        const ny = b + rw * nuy + (rz * nux - rx * nuz);
+        const nz = c + rw * nuz + (rx * nuy - ry * nux);
         const nl = Math.hypot(nx, ny, nz) || 1;
-        dstN[v] = nx / nl; dstN[v+1] = ny / nl; dstN[v+2] = nz / nl;
+        dstN[v] = nx / nl; dstN[v + 1] = ny / nl; dstN[v + 2] = nz / nl;
       }
+
+      // Post-DQS shrink-free Taubin elastic dermis relaxation + local smooth normal recomputation
+      const relaxShL = enablePsd ? smoothstep01(0.65, 2.20, shElevL) : 0;
+      const relaxShR = enablePsd ? smoothstep01(0.65, 2.20, shElevR) : 0;
+      const relaxHipL = enablePsd ? smoothstep01(0.55, 1.35, hipFlexL) : 0;
+      const relaxHipR = enablePsd ? smoothstep01(0.55, 1.35, hipFlexR) : 0;
+      const maxRelax = Math.max(relaxShL, relaxShR, relaxHipL, relaxHipR);
+      if (maxRelax > 0.02 && sm.jointTopo) {
+        const { nLW, localW2V, adj, lwTag, lwMask, activeTriStarts, v2lw } = sm.jointTopo;
+        const wPos = new Float32Array(nLW * 3);
+        const wTmp = new Float32Array(nLW * 3);
+        const wStrength = new Float32Array(nLW);
+        const wAxilla = new Float32Array(nLW);
+        for (let i = 0; i < nLW; i++) {
+          const v0 = localW2V[i][0];
+          wPos[3 * i] = dstP[3 * v0]; wPos[3 * i + 1] = dstP[3 * v0 + 1]; wPos[3 * i + 2] = dstP[3 * v0 + 2];
+          const tag = lwTag[i];
+          let gain = 0;
+          if (tag & 1) gain = Math.max(gain, relaxShL);
+          if (tag & 2) gain = Math.max(gain, relaxShR);
+          if (tag & 4) gain = Math.max(gain, relaxHipL * 0.75);
+          if (tag & 8) gain = Math.max(gain, relaxHipR * 0.75);
+          wStrength[i] = lwMask[i] * gain;
+          if (tag & 3) {
+            const rz = rest[3 * v0 + 2];
+            const axEnv = smoothstep01(chestZ + 18, chestZ - 26, rz);
+            wAxilla[i] = lwMask[i] * ((tag & 1 ? relaxShL : 0) + (tag & 2 ? relaxShR : 0)) * axEnv;
+          }
+        }
+        const isShoulderActive = Math.max(relaxShL, relaxShR) > 0.35;
+        const passes = isShoulderActive ? 24 : 6;
+        for (let pass = 0; pass < passes; pass++) {
+          const step = isShoulderActive ? 0.48 : ((pass % 2 === 0) ? 0.50 : -0.32);
+          wTmp.set(wPos);
+          for (let i = 0; i < nLW; i++) {
+            const st = (isShoulderActive && pass >= 12) ? wAxilla[i] : wStrength[i];
+            if (st <= 1e-4) continue;
+            const nb = adj[i];
+            if (!nb.length) continue;
+            let ax = 0, ay = 0, az = 0;
+            for (let k = 0; k < nb.length; k++) {
+              const j = 3 * nb[k];
+              ax += wTmp[j]; ay += wTmp[j + 1]; az += wTmp[j + 2];
+            }
+            const invN = 1 / nb.length;
+            const f = step * st;
+            const o = 3 * i;
+            wPos[o] = wTmp[o] + f * (ax * invN - wTmp[o]);
+            wPos[o + 1] = wTmp[o + 1] + f * (ay * invN - wTmp[o + 1]);
+            wPos[o + 2] = wTmp[o + 2] + f * (az * invN - wTmp[o + 2]);
+          }
+        }
+        for (let i = 0; i < nLW; i++) {
+          if (wStrength[i] <= 1e-4) continue;
+          const px = wPos[3 * i], py = wPos[3 * i + 1], pz = wPos[3 * i + 2];
+          const list = localW2V[i];
+          for (let k = 0; k < list.length; k++) {
+            const v = 3 * list[k];
+            dstP[v] = px; dstP[v + 1] = py; dstP[v + 2] = pz;
+          }
+        }
+        const nAcc = new Float64Array(nLW * 3);
+        for (let ti = 0; ti < activeTriStarts.length; ti++) {
+          const t = activeTriStarts[ti];
+          const o0 = 3 * t, o1 = 3 * (t + 1), o2 = 3 * (t + 2);
+          const e1x = dstP[o1] - dstP[o0], e1y = dstP[o1 + 1] - dstP[o0 + 1], e1z = dstP[o1 + 2] - dstP[o0 + 2];
+          const e2x = dstP[o2] - dstP[o0], e2y = dstP[o2 + 1] - dstP[o0 + 1], e2z = dstP[o2 + 2] - dstP[o0 + 2];
+          const nx = e1y * e2z - e1z * e2y, ny = e1z * e2x - e1x * e2z, nz = e1x * e2y - e1y * e2x;
+          for (let k = 0; k < 3; k++) {
+            const lw = 3 * v2lw[t + k];
+            nAcc[lw] += nx; nAcc[lw + 1] += ny; nAcc[lw + 2] += nz;
+          }
+        }
+        const nSm = new Float64Array(nLW * 3);
+        for (let i = 0; i < nLW; i++) {
+          const o = 3 * i;
+          const nl = Math.hypot(nAcc[o], nAcc[o + 1], nAcc[o + 2]) || 1;
+          nSm[o] = nAcc[o] / nl; nSm[o + 1] = nAcc[o + 1] / nl; nSm[o + 2] = nAcc[o + 2] / nl;
+        }
+        if (isShoulderActive) {
+          const nTmp = new Float64Array(nLW * 3);
+          for (let np = 0; np < 5; np++) {
+            nTmp.set(nSm);
+            for (let i = 0; i < nLW; i++) {
+              if (wStrength[i] <= 1e-4) continue;
+              const nb = adj[i];
+              if (!nb.length) continue;
+              const o = 3 * i;
+              let ax = nTmp[o], ay = nTmp[o + 1], az = nTmp[o + 2];
+              for (let k = 0; k < nb.length; k++) {
+                const j = 3 * nb[k];
+                ax += nTmp[j]; ay += nTmp[j + 1]; az += nTmp[j + 2];
+              }
+              const nl = Math.hypot(ax, ay, az) || 1;
+              const bf = 0.62 * Math.min(1, wStrength[i] * 1.25);
+              const bx = nTmp[o] * (1 - bf) + (ax / nl) * bf;
+              const by = nTmp[o + 1] * (1 - bf) + (ay / nl) * bf;
+              const bz = nTmp[o + 2] * (1 - bf) + (az / nl) * bf;
+              const bl = Math.hypot(bx, by, bz) || 1;
+              nSm[o] = bx / bl; nSm[o + 1] = by / bl; nSm[o + 2] = bz / bl;
+            }
+          }
+        }
+        for (let i = 0; i < nLW; i++) {
+          const st = wStrength[i];
+          if (st <= 1e-4) continue;
+          const o = 3 * i;
+          const rnx = nSm[o], rny = nSm[o + 1], rnz = nSm[o + 2];
+          const list = localW2V[i];
+          const blend = Math.min(1, st * 1.4);
+          for (let k = 0; k < list.length; k++) {
+            const v = 3 * list[k];
+            const bx = dstN[v] * (1 - blend) + rnx * blend;
+            const by = dstN[v + 1] * (1 - blend) + rny * blend;
+            const bz = dstN[v + 2] * (1 - blend) + rnz * blend;
+            const bl = Math.hypot(bx, by, bz) || 1;
+            dstN[v] = bx / bl; dstN[v + 1] = by / bl; dstN[v + 2] = bz / bl;
+          }
+        }
+      }
+
       sm.posAttr.needsUpdate = true;
       sm.nrmAttr.needsUpdate = true;
     }

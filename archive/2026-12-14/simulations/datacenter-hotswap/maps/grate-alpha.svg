@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 25 25" width="256" height="256">
+  <!-- A cast aluminium airflow grate tile's openings: 19 mm square cells with 3 mm radiused corners on a 25 mm pitch
+       (about 56 % open), one cell. Alpha map (green): white is metal, black is open. -->
+  <rect width="25" height="25" fill="#fff"/>
+  <rect x="3" y="3" width="19" height="19" rx="3" fill="#000"/>
+</svg>

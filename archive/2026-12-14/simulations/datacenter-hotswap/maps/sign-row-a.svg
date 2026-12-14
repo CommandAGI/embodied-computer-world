@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 150" width="800" height="300">
+  <!-- A hall sign (synthetic): ROW A. Drawn for its face as factories/kit/decals.tsx says. -->
+  <g transform="translate(0 150) scale(1 -1)">
+    <rect width="400" height="150" rx="6" fill="#2b2f35"/>
+    <text x="200.0" y="84.00000000000001" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-weight="700" font-size="57.0" fill="#fff">ROW A</text>
+    <text x="200.0" y="129.0" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="25.500000000000004" fill="#e8eef8">Racks A01 – A09</text>
+  </g>
+</svg>

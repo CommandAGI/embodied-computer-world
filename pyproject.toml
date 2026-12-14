@@ -3,17 +3,19 @@ requires = ["setuptools>=68.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "embodied-computer-world"
-version = "0.2.0"
-description = "Realistic 3D Embodied Computer Use RL Environment powered 100% offline by the open-source CommandAGI Simulator (SimEngine + Rapier WASM), featuring all 591 CommandAGI Assets Library robots, granular dust, variable friction, binaural stereo microphones, and real OS backends."
+name = "commandagi-worldsim"
+version = "0.3.0"
+description = "CommandAGI WorldSim — General-purpose 3D physically grounded embodied world simulation powered 100% offline by CommandAGI's open-source multiphysics kernel (Rapier WASM, coupled FEM/vibration/acoustics/soft-tissue/thermal/back-EMF, 6-layer biomechanical humans, 74-muscle OpenSim MASS, compact sparse SE(3) trackers, organic agents, inverse multiphysics, and real OS desktops)."
 readme = "README.md"
 license = {text = "MIT"}
 requires-python = ">=3.10"
 authors = [{name = "CommandAGI", email = "engineering@commandagi.com"}]
 keywords = [
+    "world-simulation",
+    "multiphysics",
     "robotics",
     "embodied-ai",
-    "computer-use",
+    "biomechanics",
     "reinforcement-learning",
     "gymnasium",
     "commandagi",
@@ -38,10 +40,11 @@ dev = [
 ]
 
 [project.scripts]
+worldsim = "embodied_computer_world.cli:main"
 ecw = "embodied_computer_world.cli:main"
 
 [tool.setuptools.packages.find]
-include = ["embodied_computer_world*"]
+include = ["worldsim*", "embodied_computer_world*"]
 
 [tool.setuptools.package-data]
 embodied_computer_world = ["data/*.json.gz"]

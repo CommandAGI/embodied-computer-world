@@ -1,8 +1,17 @@
-# CommandAGI Embodied Computer World
+# CommandAGI WorldSim
 
-**Realistic 3D Embodied Computer Use RL Environment — powered 100% offline by the open-source [CommandAGI Simulator](https://github.com/CommandAGI/commandagi-core-public) (`SimEngine` + Rapier WASM + `scene-render.js`) — ZERO MuJoCo, ZERO gantry cheating, ZERO cloud API keys required.**
+*(Formerly `embodied-computer-world`; the legacy `embodied_computer_world` Python namespace and CLI `ecw` remain supported as drop-in aliases.)*
 
-Embody **any of the 591 articulated robots** from the CommandAGI Assets Library — defaulting to a **Unitree G1 humanoid standing naturally on the floor at a realistic dusty workstation** — and force agents to operate real computers under real-world physical, optical, sensory, and acoustic conditions.
+**General-Purpose 3D Physically Grounded Embodied World Simulator — powered 100% offline by the open-source [CommandAGI Core](https://github.com/CommandAGI/commandagi-core-public) (`SimEngine` + Rapier WASM + coupled multiphysics + GPU WebGL PBR) — ZERO MuJoCo, ZERO gantry cheating, ZERO cloud API keys required.**
+
+Train and evaluate embodied agents across **computer work, warehouses, factories, data halls, wet labs, music conservatories, written exams, electronics benches, and multi-agent social spaces** — embodying any of **591+ robots** or **6-layer biomechanical humans** under coupled rigid/soft-tissue/vibrational/thermal/acoustic physics.
+
+### Key Capabilities (Upstream Kernel + WorldSim)
+- **Unified Bidirectional Multiphysics (`MultiphysicsCoupler`)**: Iterative Gauss-Seidel coupling across Rapier3D rigid/articulated dynamics, volumetric Stable Neo-Hookean soft tissue (with live muscle stiffening), modal/FEM structural vibration compliance, frictional heating ↔ live collider $\mu(T)$ / Andrade viscosity / Archard wear, and electromechanical back-EMF with verified discrete passivity & bit-exact snapshots.
+- **Bottom-Up Organic Embodied Humans (`OrganicAgentRuntime`)**: Zero hardcoded scripts/routines across all workplace presets; strictly egocentric FOV + 3D wall occlusion, spatial Klatt speech + acoustic habituation, proxemic yielding, live `NeDO` deformable clothing, `pelvisAssist = false` neuromuscular balance, and pluggable LLM/RL cognitive backends.
+- **Inside-Out 6-Layer Biomechanical Anatomy & 74-Muscle OpenSim `MASS` (`anatomical-body.js`, `musculoskeletal-mass.js`, `sparse-pose-tracker.js`)**: Orthogonal multi-dimensional anthropometry (shared across mesh shape, 16-segment mass/inertia, and 74 OpenSim `maxIsometricForceN` scales), volume-preserving anisotropic muscle contraction, superficial tendon tension, gravity shift & damped inertial oscillation, Hertz/Boussinesq contact flattening + lateral Poisson bulge + pressure blanching/hyperemia, deep-squat thigh–calf self-contact, spatially varying biological skin optics, `36.8 µs` 74-muscle neural coordination (`R² = 0.9995`), and `0.026 ms` sub-100K sparse 4-keypoint SE(3) cross-morphology tracking (`2.66 mm` / `0.29°`).
+- **Inverse Multiphysics & Empirical Calibration**: Parameter registry, multimodal residuals, parallel Bayesian MCMC (`R-hat <= 1.013`), active EIG SysID, live 240 Hz Rapier3D Online UKF/EnKF adaptation, and real-data calibration (`lerobot/svla_so100_pickplace`, `lerobot/aloha_static_coffee`, `SalamanderGrandPiano`).
+- **Flagship Worlds Truth Archive (`archive/2026-12-14/`)**: Immutable snapshot of the 7 decade offices (`office-1970s`..`office-2026`), `warehouse`, `datacenter-hotswap`, `fulfilment-center` (Factory D), and shared realism `kit/` ready to evolve forward on the new kernel.
 
 ---
 
@@ -24,8 +33,8 @@ Most benchmarks give agents clean API calls or cheat with floating Cartesian gan
 ## Quick Install (100% Local & Offline)
 
 ```bash
-git clone --recursive https://github.com/CommandAGI/embodied-computer-world.git
-cd embodied-computer-world
+git clone --recursive https://github.com/CommandAGI/worldsim.git
+cd worldsim
 
 # 1. Install CommandAGI Simulator WASM runtime (@dimforge/rapier3d-compat)
 npm install

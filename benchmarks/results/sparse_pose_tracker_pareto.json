@@ -1,0 +1,503 @@
+{
+  "schema": "commandagi.sparse-pose-tracker-pareto.v1",
+  "device": "NVIDIA GB10",
+  "pytorch_version": "2.14.0+cu130",
+  "dataset": {
+    "train_samples": 80000,
+    "val_seen_samples": 8000,
+    "val_unseen_morphology_samples": 4000,
+    "behaviors": [
+      "walking",
+      "squatting",
+      "overhead_reach",
+      "desk_typing",
+      "warehouse_shelving",
+      "lateral_lunge",
+      "uneven_terrain_step_up",
+      "balance_recovery"
+    ],
+    "human_height_range_m": [
+      1.55,
+      1.95
+    ],
+    "human_mass_range_kg": [
+      52.0,
+      105.0
+    ],
+    "humanoid_g1": {
+      "height_m": 1.32,
+      "mass_kg": 35.0,
+      "arm_span_ratio": 0.94,
+      "leg_length_ratio": 1.04
+    }
+  },
+  "fk_parity": {
+    "skipped": false,
+    "n_samples": 48,
+    "max_kp_pos_diff_m": 4.440892098500626e-16,
+    "max_kp_ori_diff": 3.3306690738754696e-16,
+    "max_com_diff_m": 6.661338147750939e-16,
+    "parity_ok": true
+  },
+  "selected_winner": {
+    "name": "compact",
+    "label": "Compact (256->128)",
+    "param_count": 50658,
+    "json_size_bytes": 157089,
+    "json_size_kb": 153.41,
+    "model_path": "benchmarks/results/sparse_pose_tracker.json"
+  },
+  "tiers": [
+    {
+      "name": "tiny",
+      "label": "Tiny (128->64)",
+      "hidden_dims": [
+        128,
+        64
+      ],
+      "param_count": 17762,
+      "train_time_sec": 370.63,
+      "held_out_seen_closed_loop": {
+        "n_samples": 8000,
+        "kp_pos_rmse_mm": 3.741,
+        "kp_pos_mae_mm": 3.25,
+        "per_keypoint_rmse_mm": {
+          "head": 3.427,
+          "pelvis": 3.183,
+          "left_hand": 4.099,
+          "right_hand": 4.159
+        },
+        "kp_ori_proxy_deg": 0.446,
+        "kp_so3_err_deg": 0.74,
+        "joint_rmse_deg": 1.864,
+        "joint_mae_deg": 1.195,
+        "com_inside_support_pct": 93.24,
+        "com_mean_violation_mm": 0.271
+      },
+      "held_out_seen_human": {
+        "n_samples": 6039,
+        "kp_pos_rmse_mm": 3.835,
+        "kp_pos_mae_mm": 3.331,
+        "per_keypoint_rmse_mm": {
+          "head": 3.504,
+          "pelvis": 3.242,
+          "left_hand": 4.22,
+          "right_hand": 4.269
+        },
+        "kp_ori_proxy_deg": 0.442,
+        "kp_so3_err_deg": 0.733,
+        "joint_rmse_deg": 1.846,
+        "joint_mae_deg": 1.187,
+        "com_inside_support_pct": 93.96,
+        "com_mean_violation_mm": 0.266
+      },
+      "held_out_seen_unitree_g1": {
+        "n_samples": 1961,
+        "kp_pos_rmse_mm": 3.435,
+        "kp_pos_mae_mm": 3.0,
+        "per_keypoint_rmse_mm": {
+          "head": 3.18,
+          "pelvis": 2.993,
+          "left_hand": 3.699,
+          "right_hand": 3.801
+        },
+        "kp_ori_proxy_deg": 0.461,
+        "kp_so3_err_deg": 0.761,
+        "joint_rmse_deg": 1.918,
+        "joint_mae_deg": 1.222,
+        "com_inside_support_pct": 91.02,
+        "com_mean_violation_mm": 0.286
+      },
+      "held_out_seen_cold_start_ik": {
+        "n_samples": 8000,
+        "kp_pos_rmse_mm": 4.321,
+        "kp_pos_mae_mm": 3.614,
+        "per_keypoint_rmse_mm": {
+          "head": 3.908,
+          "pelvis": 3.569,
+          "left_hand": 4.641,
+          "right_hand": 5.014
+        },
+        "kp_ori_proxy_deg": 0.479,
+        "kp_so3_err_deg": 0.792,
+        "joint_rmse_deg": 1.986,
+        "joint_mae_deg": 1.277,
+        "com_inside_support_pct": 95.51,
+        "com_mean_violation_mm": 0.252
+      },
+      "held_out_unseen_morphology_zeroshot": {
+        "n_samples": 4000,
+        "kp_pos_rmse_mm": 6.528,
+        "kp_pos_mae_mm": 5.615,
+        "per_keypoint_rmse_mm": {
+          "head": 5.818,
+          "pelvis": 5.199,
+          "left_hand": 7.531,
+          "right_hand": 7.271
+        },
+        "kp_ori_proxy_deg": 0.585,
+        "kp_so3_err_deg": 0.913,
+        "joint_rmse_deg": 1.944,
+        "joint_mae_deg": 1.303,
+        "com_inside_support_pct": 92.0,
+        "com_mean_violation_mm": 0.445
+      },
+      "per_behavior_seen_mm": {
+        "walking": {
+          "kp_pos_rmse_mm": 4.101,
+          "kp_ori_proxy_deg": 0.445,
+          "joint_rmse_deg": 1.39
+        },
+        "squatting": {
+          "kp_pos_rmse_mm": 3.048,
+          "kp_ori_proxy_deg": 0.383,
+          "joint_rmse_deg": 1.559
+        },
+        "overhead_reach": {
+          "kp_pos_rmse_mm": 4.319,
+          "kp_ori_proxy_deg": 0.566,
+          "joint_rmse_deg": 1.985
+        },
+        "desk_typing": {
+          "kp_pos_rmse_mm": 3.427,
+          "kp_ori_proxy_deg": 0.443,
+          "joint_rmse_deg": 2.533
+        },
+        "warehouse_shelving": {
+          "kp_pos_rmse_mm": 4.609,
+          "kp_ori_proxy_deg": 0.538,
+          "joint_rmse_deg": 1.576
+        },
+        "lateral_lunge": {
+          "kp_pos_rmse_mm": 3.156,
+          "kp_ori_proxy_deg": 0.334,
+          "joint_rmse_deg": 1.513
+        },
+        "uneven_terrain_step_up": {
+          "kp_pos_rmse_mm": 3.007,
+          "kp_ori_proxy_deg": 0.361,
+          "joint_rmse_deg": 1.196
+        },
+        "balance_recovery": {
+          "kp_pos_rmse_mm": 3.914,
+          "kp_ori_proxy_deg": 0.503,
+          "joint_rmse_deg": 2.653
+        }
+      },
+      "json_size_bytes": 57355,
+      "json_size_kb": 56.01,
+      "fp32_vs_int16_max_q_diff_rad": 0.0001008,
+      "exported_json_kp_pos_rmse_mm": 3.741,
+      "nodejs_benchmark": {
+        "skipped": false,
+        "node_binary": "/home/brandonin/.nvm/versions/node/v24.22.2/bin/node",
+        "torch_json_vs_js_max_abs_diff": 1.1102230246251565e-15,
+        "parity_ok": true,
+        "mean_latency_ms": 0.01125,
+        "median_latency_ms": 0.01126,
+        "p95_latency_ms": 0.01141
+      }
+    },
+    {
+      "name": "compact",
+      "label": "Compact (256->128)",
+      "hidden_dims": [
+        256,
+        128
+      ],
+      "param_count": 50658,
+      "train_time_sec": 328.21,
+      "held_out_seen_closed_loop": {
+        "n_samples": 8000,
+        "kp_pos_rmse_mm": 2.658,
+        "kp_pos_mae_mm": 2.292,
+        "per_keypoint_rmse_mm": {
+          "head": 2.439,
+          "pelvis": 2.311,
+          "left_hand": 2.856,
+          "right_hand": 2.968
+        },
+        "kp_ori_proxy_deg": 0.292,
+        "kp_so3_err_deg": 0.547,
+        "joint_rmse_deg": 1.66,
+        "joint_mae_deg": 1.023,
+        "com_inside_support_pct": 94.29,
+        "com_mean_violation_mm": 0.211
+      },
+      "held_out_seen_human": {
+        "n_samples": 6039,
+        "kp_pos_rmse_mm": 2.723,
+        "kp_pos_mae_mm": 2.349,
+        "per_keypoint_rmse_mm": {
+          "head": 2.485,
+          "pelvis": 2.337,
+          "left_hand": 2.939,
+          "right_hand": 3.062
+        },
+        "kp_ori_proxy_deg": 0.288,
+        "kp_so3_err_deg": 0.542,
+        "joint_rmse_deg": 1.642,
+        "joint_mae_deg": 1.014,
+        "com_inside_support_pct": 95.13,
+        "com_mean_violation_mm": 0.195
+      },
+      "held_out_seen_unitree_g1": {
+        "n_samples": 1961,
+        "kp_pos_rmse_mm": 2.446,
+        "kp_pos_mae_mm": 2.119,
+        "per_keypoint_rmse_mm": {
+          "head": 2.29,
+          "pelvis": 2.228,
+          "left_hand": 2.581,
+          "right_hand": 2.656
+        },
+        "kp_ori_proxy_deg": 0.304,
+        "kp_so3_err_deg": 0.562,
+        "joint_rmse_deg": 1.714,
+        "joint_mae_deg": 1.05,
+        "com_inside_support_pct": 91.69,
+        "com_mean_violation_mm": 0.26
+      },
+      "held_out_seen_cold_start_ik": {
+        "n_samples": 8000,
+        "kp_pos_rmse_mm": 3.429,
+        "kp_pos_mae_mm": 2.781,
+        "per_keypoint_rmse_mm": {
+          "head": 3.106,
+          "pelvis": 2.792,
+          "left_hand": 3.622,
+          "right_hand": 4.06
+        },
+        "kp_ori_proxy_deg": 0.323,
+        "kp_so3_err_deg": 0.592,
+        "joint_rmse_deg": 1.773,
+        "joint_mae_deg": 1.094,
+        "com_inside_support_pct": 95.93,
+        "com_mean_violation_mm": 0.185
+      },
+      "held_out_unseen_morphology_zeroshot": {
+        "n_samples": 4000,
+        "kp_pos_rmse_mm": 4.958,
+        "kp_pos_mae_mm": 4.195,
+        "per_keypoint_rmse_mm": {
+          "head": 4.352,
+          "pelvis": 3.88,
+          "left_hand": 5.568,
+          "right_hand": 5.772
+        },
+        "kp_ori_proxy_deg": 0.416,
+        "kp_so3_err_deg": 0.692,
+        "joint_rmse_deg": 1.697,
+        "joint_mae_deg": 1.102,
+        "com_inside_support_pct": 93.05,
+        "com_mean_violation_mm": 0.309
+      },
+      "per_behavior_seen_mm": {
+        "walking": {
+          "kp_pos_rmse_mm": 2.779,
+          "kp_ori_proxy_deg": 0.3,
+          "joint_rmse_deg": 1.174
+        },
+        "squatting": {
+          "kp_pos_rmse_mm": 2.16,
+          "kp_ori_proxy_deg": 0.247,
+          "joint_rmse_deg": 1.266
+        },
+        "overhead_reach": {
+          "kp_pos_rmse_mm": 3.085,
+          "kp_ori_proxy_deg": 0.367,
+          "joint_rmse_deg": 1.671
+        },
+        "desk_typing": {
+          "kp_pos_rmse_mm": 2.417,
+          "kp_ori_proxy_deg": 0.3,
+          "joint_rmse_deg": 2.446
+        },
+        "warehouse_shelving": {
+          "kp_pos_rmse_mm": 3.245,
+          "kp_ori_proxy_deg": 0.352,
+          "joint_rmse_deg": 1.329
+        },
+        "lateral_lunge": {
+          "kp_pos_rmse_mm": 2.209,
+          "kp_ori_proxy_deg": 0.217,
+          "joint_rmse_deg": 1.222
+        },
+        "uneven_terrain_step_up": {
+          "kp_pos_rmse_mm": 2.054,
+          "kp_ori_proxy_deg": 0.226,
+          "joint_rmse_deg": 1.043
+        },
+        "balance_recovery": {
+          "kp_pos_rmse_mm": 3.042,
+          "kp_ori_proxy_deg": 0.331,
+          "joint_rmse_deg": 2.47
+        }
+      },
+      "json_size_bytes": 151655,
+      "json_size_kb": 148.1,
+      "fp32_vs_int16_max_q_diff_rad": 0.0001142,
+      "exported_json_kp_pos_rmse_mm": 2.658,
+      "nodejs_benchmark": {
+        "skipped": false,
+        "node_binary": "/home/brandonin/.nvm/versions/node/v24.22.2/bin/node",
+        "torch_json_vs_js_max_abs_diff": 7.771561172376096e-16,
+        "parity_ok": true,
+        "mean_latency_ms": 0.02889,
+        "median_latency_ms": 0.02893,
+        "p95_latency_ms": 0.02906
+      }
+    },
+    {
+      "name": "medium",
+      "label": "Medium (512->256->128)",
+      "hidden_dims": [
+        512,
+        256,
+        128
+      ],
+      "param_count": 195554,
+      "train_time_sec": 328.44,
+      "held_out_seen_closed_loop": {
+        "n_samples": 8000,
+        "kp_pos_rmse_mm": 1.602,
+        "kp_pos_mae_mm": 1.366,
+        "per_keypoint_rmse_mm": {
+          "head": 1.519,
+          "pelvis": 1.43,
+          "left_hand": 1.712,
+          "right_hand": 1.729
+        },
+        "kp_ori_proxy_deg": 0.172,
+        "kp_so3_err_deg": 0.395,
+        "joint_rmse_deg": 1.526,
+        "joint_mae_deg": 0.885,
+        "com_inside_support_pct": 96.8,
+        "com_mean_violation_mm": 0.024
+      },
+      "held_out_seen_human": {
+        "n_samples": 6039,
+        "kp_pos_rmse_mm": 1.634,
+        "kp_pos_mae_mm": 1.396,
+        "per_keypoint_rmse_mm": {
+          "head": 1.543,
+          "pelvis": 1.425,
+          "left_hand": 1.763,
+          "right_hand": 1.778
+        },
+        "kp_ori_proxy_deg": 0.17,
+        "kp_so3_err_deg": 0.393,
+        "joint_rmse_deg": 1.511,
+        "joint_mae_deg": 0.878,
+        "com_inside_support_pct": 97.15,
+        "com_mean_violation_mm": 0.02
+      },
+      "held_out_seen_unitree_g1": {
+        "n_samples": 1961,
+        "kp_pos_rmse_mm": 1.501,
+        "kp_pos_mae_mm": 1.274,
+        "per_keypoint_rmse_mm": {
+          "head": 1.443,
+          "pelvis": 1.443,
+          "left_hand": 1.545,
+          "right_hand": 1.57
+        },
+        "kp_ori_proxy_deg": 0.178,
+        "kp_so3_err_deg": 0.403,
+        "joint_rmse_deg": 1.572,
+        "joint_mae_deg": 0.905,
+        "com_inside_support_pct": 95.72,
+        "com_mean_violation_mm": 0.036
+      },
+      "held_out_seen_cold_start_ik": {
+        "n_samples": 8000,
+        "kp_pos_rmse_mm": 1.98,
+        "kp_pos_mae_mm": 1.615,
+        "per_keypoint_rmse_mm": {
+          "head": 1.769,
+          "pelvis": 1.747,
+          "left_hand": 2.137,
+          "right_hand": 2.221
+        },
+        "kp_ori_proxy_deg": 0.19,
+        "kp_so3_err_deg": 0.421,
+        "joint_rmse_deg": 1.593,
+        "joint_mae_deg": 0.932,
+        "com_inside_support_pct": 98.04,
+        "com_mean_violation_mm": 0.019
+      },
+      "held_out_unseen_morphology_zeroshot": {
+        "n_samples": 4000,
+        "kp_pos_rmse_mm": 3.386,
+        "kp_pos_mae_mm": 2.814,
+        "per_keypoint_rmse_mm": {
+          "head": 2.946,
+          "pelvis": 2.658,
+          "left_hand": 3.909,
+          "right_hand": 3.853
+        },
+        "kp_ori_proxy_deg": 0.272,
+        "kp_so3_err_deg": 0.511,
+        "joint_rmse_deg": 1.538,
+        "joint_mae_deg": 0.947,
+        "com_inside_support_pct": 94.65,
+        "com_mean_violation_mm": 0.062
+      },
+      "per_behavior_seen_mm": {
+        "walking": {
+          "kp_pos_rmse_mm": 1.618,
+          "kp_ori_proxy_deg": 0.166,
+          "joint_rmse_deg": 0.952
+        },
+        "squatting": {
+          "kp_pos_rmse_mm": 1.273,
+          "kp_ori_proxy_deg": 0.143,
+          "joint_rmse_deg": 1.084
+        },
+        "overhead_reach": {
+          "kp_pos_rmse_mm": 1.861,
+          "kp_ori_proxy_deg": 0.213,
+          "joint_rmse_deg": 1.535
+        },
+        "desk_typing": {
+          "kp_pos_rmse_mm": 1.496,
+          "kp_ori_proxy_deg": 0.185,
+          "joint_rmse_deg": 2.372
+        },
+        "warehouse_shelving": {
+          "kp_pos_rmse_mm": 1.948,
+          "kp_ori_proxy_deg": 0.22,
+          "joint_rmse_deg": 1.008
+        },
+        "lateral_lunge": {
+          "kp_pos_rmse_mm": 1.303,
+          "kp_ori_proxy_deg": 0.126,
+          "joint_rmse_deg": 0.949
+        },
+        "uneven_terrain_step_up": {
+          "kp_pos_rmse_mm": 1.137,
+          "kp_ori_proxy_deg": 0.125,
+          "joint_rmse_deg": 0.873
+        },
+        "balance_recovery": {
+          "kp_pos_rmse_mm": 1.973,
+          "kp_ori_proxy_deg": 0.202,
+          "joint_rmse_deg": 2.461
+        }
+      },
+      "json_size_bytes": 555591,
+      "json_size_kb": 542.57,
+      "fp32_vs_int16_max_q_diff_rad": 7.45e-05,
+      "exported_json_kp_pos_rmse_mm": 1.603,
+      "nodejs_benchmark": {
+        "skipped": false,
+        "node_binary": "/home/brandonin/.nvm/versions/node/v24.22.2/bin/node",
+        "torch_json_vs_js_max_abs_diff": 6.661338147750939e-16,
+        "parity_ok": true,
+        "mean_latency_ms": 0.11331,
+        "median_latency_ms": 0.11364,
+        "p95_latency_ms": 0.11405
+      }
+    }
+  ]
+}

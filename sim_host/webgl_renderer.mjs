@@ -203,21 +203,63 @@ export class WebGLStudioRenderer {
     const skinned = [];
     if (skinnedLooks?.length) {
       const toB64 = ta => Buffer.from(ta.buffer, ta.byteOffset, ta.byteLength).toString('base64');
+      const imgToDataUrl = im => (im?.bytes ? `data:${im.mimeType || 'image/jpeg'};base64,${Buffer.from(im.bytes).toString('base64')}` : null);
       for (const sk of skinnedLooks) {
         for (const sid of sk.slots) skip.add(sid);
+        const topSkinSet = sk.pbr?.sets?.skin;
+        const topSkinPbr = topSkinSet && sk.pbr?.images ? {
+          set: topSkinSet,
+          normalUrl: imgToDataUrl(sk.pbr.images[topSkinSet.normal]),
+          roughnessUrl: imgToDataUrl(sk.pbr.images[topSkinSet.roughness]),
+        } : null;
+        const topHairSet = sk.pbr?.sets?.hair;
+        const topHairPbr = topHairSet && sk.pbr?.images ? {
+          set: topHairSet,
+          normalUrl: imgToDataUrl(sk.pbr.images[topHairSet.normal]),
+          roughnessUrl: imgToDataUrl(sk.pbr.images[topHairSet.roughness]),
+        } : null;
         skinned.push({
           unit: sk.unit,
           slots: sk.slots,
           start: sk.start,
-          meshes: sk.meshes.map(m => ({
-            name: m.name,
-            restB64: toB64(m.rest),
-            restNormalsB64: toB64(m.restNormals),
-            indexB64: toB64(m.index),
-            weightB64: toB64(m.weight),
-            colorsB64: toB64(m.colors),
-            material: m.material || null,
-          })),
+          yaw: sk.yaw || 0,
+          anatomy: sk.anatomy || null,
+          meshes: sk.meshes.map(m => {
+            const meshSkinPbr = m.pbr ? {
+              set: m.pbr.set || null,
+              normalUrl: imgToDataUrl(m.pbr.normal),
+              roughnessUrl: imgToDataUrl(m.pbr.roughness),
+            } : (m.name === 'skin' ? topSkinPbr : String(m.name).startsWith('hair:') ? topHairPbr : null);
+            const weld = m.weld || null;
+            let v2wB64 = null;
+            let v2wBits = 16;
+            if (weld?.v2w) {
+              if (weld.weldedCount < 65536) {
+                v2wB64 = toB64(Uint16Array.from(weld.v2w));
+                v2wBits = 16;
+              } else {
+                v2wB64 = toB64(Uint32Array.from(weld.v2w));
+                v2wBits = 32;
+              }
+            }
+            return {
+              name: m.name,
+              restB64: toB64(m.rest),
+              restNormalsB64: toB64(m.restNormals),
+              indexB64: toB64(m.index),
+              weightB64: toB64(m.weight),
+              colorsB64: toB64(m.colors),
+              uvsB64: m.uvs ? toB64(m.uvs) : null,
+              skinOpticsB64: m.opticalChannels ? toB64(m.opticalChannels) : null,
+              tissueStateB64: m.tissueState ? toB64(m.tissueState) : null,
+              weldedCount: weld?.weldedCount || 0,
+              v2wB64,
+              v2wBits,
+              anatomy: m.anatomy || null,
+              pbr: meshSkinPbr,
+              material: m.material || null,
+            };
+          }),
         });
       }
     }
@@ -321,6 +363,36 @@ export class WebGLStudioRenderer {
 
   async updateDynamicVisuals({ roomLightIntensity = null, ledStates = null } = {}) {
     return this._eval(`window.updateDynamicVisuals(${JSON.stringify({ roomLightIntensity, ledStates })})`);
+  }
+
+  /**
+   * Push live 6-layer `SoftTissueBodySolver` state (`dispLocalMm` welded displacement,
+   * `tissueStateWelded` [pressureBlanch, compressionStrain, tensionStretch, nailMask],
+   * `opticalChannelsWelded` [sssThickness, roughnessBias, vascularity, melaninVar]) or
+   * pre-posed `positionsMm`/`normals` directly into the WebGL skin buffers for `unitId`.
+   */
+  async updateHumanTissuePose(unitId, {
+    dispLocalMm = null,
+    tissueStateWelded = null,
+    opticalChannelsWelded = null,
+    positionsMm = null,
+    normals = null,
+    tissueState = null,
+    opticalChannels = null,
+    reset = false,
+  } = {}) {
+    const toB64 = ta => ta ? Buffer.from(ta.buffer, ta.byteOffset, ta.byteLength).toString('base64') : null;
+    const payload = {
+      reset: Boolean(reset),
+      dispLocalMmB64: toB64(dispLocalMm),
+      tissueStateWeldedB64: toB64(tissueStateWelded),
+      opticalChannelsWeldedB64: toB64(opticalChannelsWelded),
+      positionsMmB64: toB64(positionsMm),
+      normalsB64: toB64(normals),
+      tissueStateB64: toB64(tissueState),
+      opticalChannelsB64: toB64(opticalChannels),
+    };
+    return this._eval(`window.updateHumanTissuePose(${JSON.stringify(unitId)}, ${JSON.stringify(payload)})`);
   }
 
   async render({ engine, frame, cameraSpec, width = 960, height = 540, hideIds = [] }) {

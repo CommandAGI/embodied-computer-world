@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 25.4 25.4" width="128" height="128">
+  <!-- A steel pegboard's holes: 6.4 mm round on a 25.4 mm (1 inch) square pitch, one cell. Alpha (green): white is steel,
+       black is open. -->
+  <rect width="25.4" height="25.4" fill="#fff"/>
+  <circle cx="12.7" cy="12.7" r="3.2" fill="#000"/>
+</svg>

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 46.51 44.45" width="256" height="245">
+  <!-- An EIA-310 rack rail's square holes: 9.5 mm cage-nut holes, three per rack unit (centred 6.35, 22.225 and 38.1 mm
+       up a 44.45 mm unit), one unit of one column. The column is centred on the cell's edge (u = 0): the rails' hole
+       centres stand 465.1 mm apart, ten cells, each 232.55 mm (five cells) off the rack's centre line, and the first unit
+       starts on a whole unit above the floor. Alpha (green): white is steel, black is open. -->
+  <rect width="46.51" height="44.45" fill="#fff"/>
+  <g fill="#000">
+    <rect x="0" y="1.6" width="4.75" height="9.5"/><rect x="41.76" y="1.6" width="4.75" height="9.5"/>
+    <rect x="0" y="17.475" width="4.75" height="9.5"/><rect x="41.76" y="17.475" width="4.75" height="9.5"/>
+    <rect x="0" y="33.35" width="4.75" height="9.5"/><rect x="41.76" y="33.35" width="4.75" height="9.5"/>
+  </g>
+</svg>

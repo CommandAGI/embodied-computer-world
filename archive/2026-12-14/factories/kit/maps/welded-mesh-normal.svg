@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 50 200" width="256" height="1024">
+  <!-- The same cell's tangent-space normals (OpenGL, green up): each 4 mm wire is round, its normal turning across it from
+       one side to the other; the horizontal wire lies over the vertical one where they are welded. -->
+  <defs>
+    <linearGradient id="across" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="rgb(10,128,140)"/><stop offset="0.5" stop-color="rgb(128,128,255)"/><stop offset="1" stop-color="rgb(245,128,140)"/>
+    </linearGradient>
+    <linearGradient id="up" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="rgb(128,10,140)"/><stop offset="0.5" stop-color="rgb(128,128,255)"/><stop offset="1" stop-color="rgb(128,245,140)"/>
+    </linearGradient>
+  </defs>
+  <rect width="50" height="200" fill="rgb(128,128,255)"/>
+  <rect x="0" y="0" width="4" height="200" fill="url(#across)"/>
+  <rect x="0" y="0" width="50" height="4" fill="url(#up)"/>
+</svg>

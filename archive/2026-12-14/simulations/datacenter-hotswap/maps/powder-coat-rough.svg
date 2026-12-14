@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="1024" height="1024">
+  <!-- The same powder coat's roughness (linear, white is rough): a matte coat (about 0.7) with the glossier marks hands
+       leave on it, fingerprints near where a door or panel is pulled and smeared wipes, and polished rub marks.
+       Synthetic; repeats every 600 mm, over powder-coat-color.svg. -->
+  <defs>
+    <filter id="grain" x="0" y="0" width="1" height="1">
+      <feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="1" seed="2" stitchTiles="stitch"/>
+      <feColorMatrix type="matrix" values="0 0 0 0 0.5  0 0 0 0 0.5  0 0 0 0 0.5  0.35 0 0 0 0"/>
+    </filter>
+    <filter id="blur"><feGaussianBlur stdDeviation="1.2"/></filter>
+    <filter id="smear"><feGaussianBlur stdDeviation="6"/></filter>
+    <g id="print">
+      <ellipse rx="7" ry="9.5" fill="#6b6b6b" opacity="0.55"/>
+      <g fill="none" stroke="#4d4d4d" stroke-width="0.55" opacity="0.7">
+        <ellipse rx="1.5" ry="2.2"/><ellipse rx="2.6" ry="3.6"/><ellipse rx="3.7" ry="5"/><ellipse rx="4.8" ry="6.4"/><ellipse rx="5.9" ry="7.8"/>
+      </g>
+    </g>
+  </defs>
+  <rect width="600" height="600" fill="#b5b5b5"/>
+  <rect width="600" height="600" filter="url(#grain)"/>
+  <g filter="url(#blur)">
+    <use href="#print" transform="translate(470 300) rotate(-12)"/>
+    <use href="#print" transform="translate(488 278) rotate(-4)"/>
+    <use href="#print" transform="translate(505 262) rotate(6)"/>
+    <use href="#print" transform="translate(452 326) rotate(-30) scale(0.9)"/>
+    <use href="#print" transform="translate(150 410) rotate(20)"/>
+    <use href="#print" transform="translate(170 392) rotate(14)"/>
+    <use href="#print" transform="translate(300 90) rotate(80) scale(1.1)"/>
+    <use href="#print" transform="translate(80 120) rotate(-60)"/>
+  </g>
+  <g filter="url(#smear)" fill="#7e7e7e" opacity="0.6">
+    <ellipse cx="480" cy="290" rx="50" ry="22" transform="rotate(-25 480 290)"/>
+    <ellipse cx="230" cy="500" rx="90" ry="14" transform="rotate(4 230 500)"/>
+    <ellipse cx="380" cy="190" rx="30" ry="60"/>
+  </g>
+  <g stroke="#5c5c5c" stroke-linecap="round" filter="url(#blur)" opacity="0.6">
+    <path d="M40 520 l120 -6" stroke-width="2.5"/><path d="M330 570 l140 4" stroke-width="3"/>
+  </g>
+</svg>

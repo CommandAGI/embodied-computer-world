@@ -21,11 +21,19 @@ import { ContactAudio } from '../core/packages/domain/world/contact-audio.js';
 import { auditPhysicalIntegrity, tagBodyMaterial, tagContactExclusion } from '../core/packages/domain/world/physical-integrity-audit.js';
 import { embodimentCapabilities } from '../core/packages/domain/world/sim-agents.js';
 import fs from 'node:fs';
+import path from 'node:path';
 import readline from 'node:readline';
+import { fileURLToPath } from 'node:url';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { SimEngine } from '../core/packages/runtime/adapters/sim-engine.js';
 import { policySteps } from '../core/packages/runtime/adapters/sim-policy-step.js';
 import { bodyPose } from '../core/packages/domain/world/sim.js';
+import { OrganicAgentRuntime, ORGANIC_MOTOR_JOINTS } from '../core/packages/domain/world/organic-agent.js';
+import {
+  MassMuscleCoordinator,
+  OPENSIM_MUSCULOTENDON_ATLAS,
+  MASS_SKELETAL_DOFS,
+} from '../core/packages/domain/world/musculoskeletal-mass.js';
 import { UPPER_MOTORS } from '../core/packages/domain/world/g1.js';
 import { createG1ComputerReach } from '../core/packages/domain/world/g1-computer-reach.js';
 import { robotModel, forward } from '../core/packages/domain/world/sim-robots.js';
@@ -91,6 +99,122 @@ const GLB_SLUG_ALIASES = Object.freeze({
   'ufactory-xarm7': 'ufactory-xarm6',
 });
 
+const __HOST_DIR = path.dirname(fileURLToPath(import.meta.url));
+const _TRAINED_WEIGHTS_CACHE = { loaded: false, motorWeights: null, massWeights: null };
+
+/**
+ * Adapt GB10-trained `organic_human_motor.json` (`W`/`b`, 28->64->64->14) cleanly into
+ * `OrganicMotorController.loadMotorPolicyWeights(...)` (`weight`/`bias`, 56-dim obsVec),
+ * mapping shared features into exact slots and folding unmapped neutral features into layer-0 bias.
+ */
+function adaptOrganicMotorWeights(raw) {
+  if (!raw || !Array.isArray(raw.layers) || raw.layers.length === 0) return null;
+  if (raw.layers[0].weight && raw.layers[0].bias) return raw;
+
+  const obsIdxByJoint = Object.fromEntries(ORGANIC_MOTOR_JOINTS.map((j, i) => [j, 10 + i]));
+  const inNameToObs56 = {
+    torso_pitch: 0,
+    torso_pitch_vel: 1,
+    torso_roll: 2,
+    torso_roll_vel: 3,
+    gaze_rel_yaw: 4,
+    gaze_rel_pitch: 5,
+    desired_weight_shift: 6,
+    fatigue_level: 7,
+    speech_rms_env: 9,
+    neck_yaw: obsIdxByJoint.neck_turn,
+    neck_pitch: obsIdxByJoint.neck_nod,
+    spine_yaw: obsIdxByJoint.spine_upper_twist,
+    spine_pitch: obsIdxByJoint.spine_upper,
+    r_shoulder_pitch: obsIdxByJoint.shoulder_r,
+    r_elbow_flex: obsIdxByJoint.elbow_r,
+    l_shoulder_pitch: obsIdxByJoint.shoulder_l,
+    l_elbow_flex: obsIdxByJoint.elbow_l,
+  };
+  const outNameToJoint = {
+    l_ankle_pitch: 'ankle_l',
+    r_ankle_pitch: 'ankle_r',
+    l_ankle_roll: null,
+    r_ankle_roll: null,
+    l_hip_pitch: 'hip_l',
+    r_hip_pitch: 'hip_r',
+    neck_yaw_cmd: 'neck_turn',
+    neck_pitch_cmd: 'neck_nod',
+    spine_yaw_cmd: 'spine_upper_twist',
+    spine_pitch_cmd: 'spine_upper',
+    r_shoulder_pitch_cmd: 'shoulder_r',
+    r_elbow_flex_cmd: 'elbow_r',
+    l_shoulder_pitch_cmd: 'shoulder_l',
+    l_elbow_flex_cmd: 'elbow_l',
+  };
+
+  const obsDim = 10 + 2 * ORGANIC_MOTOR_JOINTS.length;
+  const obsMean = new Array(obsDim).fill(0);
+  const obsStd = new Array(obsDim).fill(1);
+  const inNames = raw.input_names ?? [];
+  const inMean = raw.input_mean ?? [];
+  const inStd = raw.input_std ?? [];
+
+  const l0 = raw.layers[0];
+  const W0 = l0.W;
+  const b0 = [...l0.b];
+  const W0Lifted = W0.map(() => new Array(obsDim).fill(0));
+  for (let k = 0; k < inNames.length; k++) {
+    const slot = inNameToObs56[inNames[k]];
+    const mu = Number.isFinite(inMean[k]) ? inMean[k] : 0;
+    const sd = Number.isFinite(inStd[k]) && inStd[k] > 1e-8 ? inStd[k] : 1;
+    if (slot !== undefined) {
+      obsMean[slot] = mu;
+      obsStd[slot] = sd;
+      for (let o = 0; o < W0.length; o++) W0Lifted[o][slot] = W0[o][k];
+    } else {
+      const z0 = -mu / sd;
+      for (let o = 0; o < W0.length; o++) b0[o] += W0[o][k] * z0;
+    }
+  }
+
+  const layers = raw.layers.map((l, idx) => ({
+    weight: idx === 0 ? W0Lifted : l.W,
+    bias: idx === 0 ? b0 : l.b,
+    activation: idx < raw.layers.length - 1 ? 'elu' : 'linear',
+  }));
+  const jointOrder = (raw.output_names ?? []).map(n => outNameToJoint[n] ?? null);
+
+  return {
+    schema: raw.schema,
+    obsMean,
+    obsStd,
+    layers,
+    jointOrder,
+    actionScale: 0.12,
+    metadata: raw.metadata ?? {},
+  };
+}
+
+/** Lazily load trained organic motor & 74-muscle MASS weights once (cwd-independent). */
+function loadTrainedOrganicWeights() {
+  if (_TRAINED_WEIGHTS_CACHE.loaded) return _TRAINED_WEIGHTS_CACHE;
+  _TRAINED_WEIGHTS_CACHE.loaded = true;
+  const motorPath = path.resolve(__HOST_DIR, '../benchmarks/results/organic_human_motor.json');
+  const massPath = path.resolve(__HOST_DIR, '../benchmarks/results/mass_muscle_coordinator.json');
+  try {
+    if (fs.existsSync(motorPath)) {
+      const rawMotor = JSON.parse(fs.readFileSync(motorPath, 'utf-8'));
+      _TRAINED_WEIGHTS_CACHE.motorWeights = adaptOrganicMotorWeights(rawMotor);
+    }
+  } catch {
+    _TRAINED_WEIGHTS_CACHE.motorWeights = null;
+  }
+  try {
+    if (fs.existsSync(massPath)) {
+      _TRAINED_WEIGHTS_CACHE.massWeights = JSON.parse(fs.readFileSync(massPath, 'utf-8'));
+    }
+  } catch {
+    _TRAINED_WEIGHTS_CACHE.massWeights = null;
+  }
+  return _TRAINED_WEIGHTS_CACHE;
+}
+
 class CommandAGISimSession {
   constructor() {
     this.engine = null;
@@ -152,6 +276,10 @@ class CommandAGISimSession {
     this._vibrationActuatorIds = [];
     this._upperPdMotors = [];
     this._proxyActuatorAccounting = null;
+    this.organicRuntime = null;
+    this.massCoordinators = null;
+    this._massMuscleTelemetry = null;
+    this._lastOrganicStep = null;
   }
 
   /**
@@ -218,6 +346,7 @@ class CommandAGISimSession {
       useRealG1: cfg.use_real_g1 !== false,
       envPreset: cfg.env_preset || 'modern_office',
       includeHumans: Boolean(cfg.include_humans),
+      multiphysicsConfig: cfg.multiphysics_config ?? cfg.multiphysics ?? null,
     };
     this.meshBundle = null;
     if (this.config.meshBundlePath && fs.existsSync(this.config.meshBundlePath)) {
@@ -231,9 +360,12 @@ class CommandAGISimSession {
     return this.reset({ seed: this.config.seed });
   }
 
-  async reset({ seed } = {}) {
+  async reset({ seed, multiphysics_config } = {}) {
     if (seed !== undefined && seed !== null) {
       this.config.seed = seed;
+    }
+    if (multiphysics_config !== undefined) {
+      this.config.multiphysicsConfig = multiphysics_config;
     }
     this.rng = mulberry32(this.config.seed);
     this.realG1 = null;
@@ -247,6 +379,12 @@ class CommandAGISimSession {
     this.boundCad = null;
     this.selfCollisionCount = 0;
     this.fatFingerEvents = 0;
+    this.organicRuntime = null;
+    this.massCoordinators = null;
+    this._massMuscleTelemetry = null;
+    this._lastOrganicStep = null;
+    let wsHumanAgents = [];
+    let wsStaticBodies = [];
 
     const mergeCadLooks = (cadMap, extraMap = null) => {
       const merged = new Map();
@@ -381,7 +519,10 @@ class CommandAGISimSession {
         particles: ws.particles,
         robots: allHumans.map(h => ({ id: h.id, device: this.humanDev.definition.id, at: h.at, yaw: h.yaw })),
         policies: [opPolicy, ...extraPolicies],
+        ...(this.config.multiphysicsConfig ? { multiphysics: this.config.multiphysicsConfig } : {}),
       };
+      wsHumanAgents = (ws.humanAgents ?? []).filter(a => a.id !== 'maya');
+      wsStaticBodies = ws.bodies;
 
       this.engine = new SimEngine(sceneSpec, {
         rapier: RAPIER,
@@ -509,7 +650,10 @@ class CommandAGISimSession {
           },
           ...extras.humanPolicies,
         ],
+        ...(this.config.multiphysicsConfig ? { multiphysics: this.config.multiphysicsConfig } : {}),
       };
+      wsHumanAgents = ws.humanAgents ?? [];
+      wsStaticBodies = ws.bodies;
 
       this.engine = new SimEngine(sceneSpec, {
         rapier: RAPIER,
@@ -672,7 +816,10 @@ class CommandAGISimSession {
           ...extras.humanRobots,
         ],
         policies: extras.humanPolicies,
+        ...(this.config.multiphysicsConfig ? { multiphysics: this.config.multiphysicsConfig } : {}),
       };
+      wsHumanAgents = ws.humanAgents ?? [];
+      wsStaticBodies = ws.bodies;
 
       this.engine = new SimEngine(sceneSpec, {
         rapier: RAPIER,
@@ -753,6 +900,21 @@ class CommandAGISimSession {
       this.cameraPresets = this.built.cameraPresets || null;
       this.monitorSpec = this.built.monitorSpec ?? null;
       const extras = buildHumanExtras({ humans: this.built.humans, humanPolicies: this.built.humanPolicies });
+      if (this.config.multiphysicsConfig) {
+        this.built.scene.multiphysics = this.config.multiphysicsConfig;
+      }
+      wsStaticBodies = this.built.scene.bodies ?? [];
+      if (this.config.includeHumans) {
+        wsHumanAgents = this.built.humanAgents ?? (
+          this.built.humans?.length
+            ? (buildWorkplaceEnvironment({
+                preset: this.config.envPreset,
+                seed: this.config.seed,
+                includeHumans: true,
+              }).humanAgents ?? [])
+            : []
+        );
+      }
       if (extras.humanRobots.length && this.humanDev) {
         this.built.scene.robots = extras.humanRobots;
         this.built.scene.policies = extras.humanPolicies;
@@ -940,6 +1102,42 @@ class CommandAGISimSession {
     }
     this._lastVibration = this.audio.endEffectorPerturbation('robot-forearm');
     this._proxyActuatorAccounting = null;
+
+    // Initialize live bottom-up OrganicAgentRuntime + 74-muscle MassMuscleCoordinator when humans are enabled
+    if (this.config.includeHumans && wsHumanAgents.length > 0) {
+      const { motorWeights, massWeights } = loadTrainedOrganicWeights();
+      this.organicRuntime = new OrganicAgentRuntime({
+        sampleRate: this.config.audioRate,
+        seed: this.config.seed,
+        agents: wsHumanAgents,
+        enableCloth: true,
+        roomDimensions: this.envTheme.includes('warehouse') ? [18, 26, 8] : [6.5, 5.2, 3.0],
+      });
+      if (motorWeights) {
+        this.organicRuntime.loadMotorPolicyWeights(motorWeights);
+      }
+      this.massCoordinators = new Map();
+      this._massMuscleTelemetry = new Map();
+      for (const agent of this.organicRuntime.agents.values()) {
+        const coord = new MassMuscleCoordinator({ look: agent.look });
+        if (massWeights) {
+          coord.loadWeights(massWeights);
+        }
+        this.massCoordinators.set(agent.id, coord);
+      }
+      // Register static architectural walls/partitions for visual & acoustic line-of-sight occlusion
+      for (const b of wsStaticBodies) {
+        if (!b?.id || b.id === 'arch-room' || b.shape?.type !== 'box') continue;
+        if (/^(wall-|rack-|partition-|pillar-|arch-)/.test(b.id)) {
+          this.organicRuntime.addWall(b);
+        }
+      }
+    } else {
+      this.organicRuntime = null;
+      this.massCoordinators = null;
+      this._massMuscleTelemetry = null;
+      this._lastOrganicStep = null;
+    }
 
     this.hardware = this.engine.scene.bodies.filter(b =>
       /^(oil-brush|drum-head|drum-mallet|nvme-sled|pkey-|piano-pedal|hex-pencil|rubber-eraser|bb-tact|breadboard|jumper|phillips|m3-|light-switch|cabinet-|lab-|micropipette|pipette-)/.test(b.id));
@@ -1984,6 +2182,9 @@ class CommandAGISimSession {
       ? Buffer.from(this.audioBlock.buffer, this.audioBlock.byteOffset, this.audioBlock.byteLength).toString('base64')
       : null;
 
+    const organicAgents = this._getOrganicAgentsTelemetry();
+    const multiphysics = this._getMultiphysicsTelemetry();
+
     if (stateOnly) {
       const resp = {
         ok: true,
@@ -2010,10 +2211,12 @@ class CommandAGISimSession {
       if (this.hardware?.length && this.hardwareState) resp.hardware = this.hardwareState;
       const telemetry = this.mechanisms?.getTelemetry?.() ?? null;
       if (telemetry !== null) resp.domain_telemetry = telemetry;
+      if (organicAgents !== null) resp.organic_agents = organicAgents;
+      if (multiphysics !== null) resp.multiphysics = multiphysics;
       return resp;
     }
 
-    return {
+    const fullResp = {
       ok: true,
       step: this.stepCount,
       sim_time: this.engine.t,
@@ -2051,6 +2254,297 @@ class CommandAGISimSession {
       },
       renders,
       depth_b64: depthB64,
+    };
+    if (organicAgents !== null) fullResp.organic_agents = organicAgents;
+    if (multiphysics !== null) fullResp.multiphysics = multiphysics;
+    return fullResp;
+  }
+
+  /** Build compact worldBodies list from live Rapier poses for OrganicAgentRuntime perception. */
+  _buildOrganicWorldBodies(frame) {
+    const worldBodies = [];
+    const eeRight = this._tipWorldPos(frame, 'right');
+    if (Array.isArray(eeRight) && eeRight.length === 3) {
+      worldBodies.push({
+        id: 'robot-ee-right',
+        position: eeRight,
+        kind: 'robot_ee',
+        isRobot: true,
+      });
+    }
+    if (this.built?.robot?.secondaryTip) {
+      const eeLeft = this._tipWorldPos(frame, 'left');
+      if (Array.isArray(eeLeft) && eeLeft.length === 3) {
+        worldBodies.push({
+          id: 'robot-ee-left',
+          position: eeLeft,
+          kind: 'robot_ee',
+          isRobot: true,
+        });
+      }
+    }
+    const pelvisPose = this.built?.robot?.pelvisBodyId
+      ? bodyPose(this.engine.layout, frame, this.built.robot.pelvisBodyId)
+      : null;
+    if (pelvisPose) {
+      worldBodies.push({
+        id: 'robot-body',
+        position: [...pelvisPose.p],
+        kind: 'robot',
+        isRobot: true,
+      });
+    }
+    const agentPrefixSet = new Set([...(this.organicRuntime?.agents?.keys() ?? [])]);
+    for (const b of this.engine.scene.bodies ?? []) {
+      const id = b?.id;
+      if (!id || id === 'floor' || id === 'arch-room' || id.startsWith('key-') || id.startsWith('baseboard')) continue;
+      const firstSeg = id.split('-')[0];
+      if (agentPrefixSet.has(id) || agentPrefixSet.has(firstSeg)) continue;
+      const isSeat = /chair|bench|stool|seat/i.test(id);
+      const isSalient = isSeat || /monitor|laptop|desk|table|cabinet|piano|notebook|switch|scope|balance|hood|cnc/i.test(id);
+      if (!isSalient) continue;
+      const pose = bodyPose(this.engine.layout, frame, id);
+      const pos = pose ? [...pose.p] : (Array.isArray(b.at) ? [...b.at] : null);
+      if (!pos) continue;
+      worldBodies.push({
+        id,
+        position: pos,
+        at: pos,
+        rot: pose?.q ?? b.rot ?? null,
+        shape: b.shape,
+        isSeat,
+        kind: isSeat ? 'seat' : 'object',
+      });
+    }
+    return worldBodies;
+  }
+
+  /** Convert live step acousticEvents + optional physical req.external_sound into OrganicAgentRuntime events. */
+  _buildOrganicAcousticEvents(acousticEvents, externalSound, simTime) {
+    const out = [];
+    for (let i = 0; i < (acousticEvents?.length ?? 0); i++) {
+      const ev = acousticEvents[i];
+      const pos = ev?.pos ?? ev?.position;
+      if (!Array.isArray(pos) || pos.length !== 3) continue;
+      const kind = ev.kind ?? ev.sourceKind ?? 'ambient_event';
+      const imp = Number.isFinite(ev.impulse) ? Math.max(0.02, ev.impulse) : 0.25;
+      // Physically grounded logarithmic SPL scaling (re 0.1 N*s gentle tap ~ 48 dB; 1.0 N*s desk slam ~ 68 dB)
+      const splDb = Number.isFinite(ev.splDb)
+        ? ev.splDb
+        : (kind.includes('impact')
+          ? Math.max(42, Math.min(86, 48 + 20 * Math.log10(imp / 0.10)))
+          : Math.max(40, Math.min(76, 44 + 18 * Math.log10(imp / 0.10))));
+      out.push({
+        id: ev.id ?? `step-ac-${this.stepCount}-${i}`,
+        sourceKind: kind.includes('impact') ? 'impact' : kind,
+        position: [...pos],
+        splDb,
+        freqHz: ev.freqHz ?? 750,
+        timestamp: simTime,
+      });
+    }
+    if (externalSound) {
+      const list = Array.isArray(externalSound) ? externalSound : [externalSound];
+      for (let i = 0; i < list.length; i++) {
+        const s = list[i];
+        const pos = s?.pos ?? s?.position;
+        if (!Array.isArray(pos) || pos.length !== 3) continue;
+        out.push({
+          id: s.id ?? `ext-sound-${this.stepCount}-${i}`,
+          sourceKind: s.kind ?? s.sourceKind ?? 'impact',
+          position: [Number(pos[0]), Number(pos[1]), Number(pos[2])],
+          splDb: Number.isFinite(s.spl_db) ? s.spl_db : (Number.isFinite(s.splDb) ? s.splDb : 82.0),
+          freqHz: Number.isFinite(s.freq_hz) ? s.freq_hz : (Number.isFinite(s.freqHz) ? s.freqHz : 880.0),
+          timestamp: simTime,
+        });
+      }
+    }
+    return out;
+  }
+
+  /**
+   * Step OrganicAgentRuntime + 74-muscle MassMuscleCoordinator, apply motor & facial targets cleanly
+   * to SimEngine (never teleporting!), and mix live spatialized 3D human speech into `this.audioBlock`.
+   */
+  _stepOrganicRuntime(frame, dtControl, acousticEvents, externalSound, wantAudio, samples) {
+    if (!this.organicRuntime) return;
+
+    const worldBodies = this._buildOrganicWorldBodies(frame);
+    const organicAcousticEvents = this._buildOrganicAcousticEvents(acousticEvents, externalSound, this.engine.t);
+
+    this._lastOrganicStep = this.organicRuntime.step({
+      dt: dtControl,
+      simTime: this.engine.t,
+      worldBodies,
+      acousticEvents: organicAcousticEvents,
+    });
+
+    // Step 74-muscle OpenSim MassMuscleCoordinator per agent and build motor/face commands for SimEngine
+    const motorSet = {};
+    for (const [agentId, agent] of this.organicRuntime.agents.entries()) {
+      const coord = this.massCoordinators?.get(agentId);
+      if (coord) {
+        const q = {};
+        const qd = {};
+        const qDes = {};
+        for (const dof of MASS_SKELETAL_DOFS) {
+          const val = agent.motor.joints[dof];
+          const vel = agent.motor.jointVel[dof];
+          const act = agent.motor.activations[dof];
+          q[dof] = Number.isFinite(val) ? val : 0.0;
+          qd[dof] = Number.isFinite(vel) ? vel : 0.0;
+          qDes[dof] = q[dof] + (Number.isFinite(act) ? act : 0.0);
+        }
+        const mOut = coord.step({ q, qd, qDes, dt: dtControl });
+        const acts = mOut.activations;
+        const fats = mOut.fatigue;
+        const nM = acts.length;
+        let actSum = 0;
+        let actMax = 0;
+        let fatSum = 0;
+        const ranked = new Array(nM);
+        for (let i = 0; i < nM; i++) {
+          const a = acts[i];
+          const f = fats[i];
+          actSum += a;
+          if (a > actMax) actMax = a;
+          fatSum += f;
+          ranked[i] = { idx: i, a, f };
+        }
+        ranked.sort((x, y) => y.a - x.a);
+        const top5Muscles = ranked.slice(0, 5).map(({ idx, a, f }) => {
+          const spec = OPENSIM_MUSCULOTENDON_ATLAS[idx];
+          return {
+            name: spec.name,
+            region: spec.region,
+            activation: Number(a.toFixed(4)),
+            fatigue: Number(f.toFixed(4)),
+          };
+        });
+        const regionalRounded = {};
+        for (const [rKey, rVal] of Object.entries(mOut.regional?.regions ?? {})) {
+          regionalRounded[rKey] = Number(rVal.toFixed(4));
+        }
+        const metabolicPowerW = Number((mOut.metabolic?.totalWatts ?? 0).toFixed(3));
+        this._massMuscleTelemetry.set(agentId, {
+          muscleCount: nM,
+          solver: mOut.solver,
+          metabolicPowerW,
+          totalMetabolicPowerW: metabolicPowerW,
+          meanActivation: Number((actSum / Math.max(1, nM)).toFixed(4)),
+          maxActivation: Number(actMax.toFixed(4)),
+          meanFatigue: Number((fatSum / Math.max(1, nM)).toFixed(4)),
+          torqueNrmse: Number((mOut.torqueNrmse ?? 0).toFixed(5)),
+          regional: regionalRounded,
+          regionalActivations: regionalRounded,
+          top5Muscles,
+        });
+      }
+
+      // Apply live joint targets via SimEngine's physical joint motors (NEVER teleporting bodies!)
+      for (const [jKey, val] of Object.entries(agent.motor.joints)) {
+        if (!Number.isFinite(val)) continue;
+        const cid = `${agentId}-${jKey.replace(/_/g, '-')}`;
+        const m = this.engine.motorOf?.(cid);
+        if (!m || !m.drive || !m.spec?.motor || 'torque' in m.spec.motor || 'pd' in m.spec.motor) continue;
+        const lim = m.spec.limits;
+        const clamped = lim ? Math.max(lim[0] + 1e-4, Math.min(lim[1] - 1e-4, val)) : val;
+        motorSet[cid] = { target: clamped };
+      }
+
+      // Apply live facial blendshapes (lip-sync visemes, gaze saccades, blinks, emotion)
+      const face = this.engine.faces?.get(agentId);
+      if (face && agent.motor.lastFaceWeights) {
+        const fSet = {};
+        for (const [fn, fw] of Object.entries(agent.motor.lastFaceWeights)) {
+          if (face.names.includes(fn) && Number.isFinite(fw)) {
+            fSet[fn] = Math.max(0, Math.min(1, fw));
+          }
+        }
+        if (Object.keys(fSet).length > 0) {
+          this.engine.apply({ verb: 'face', unit: agentId, set: fSet });
+        }
+      }
+    }
+
+    if (Object.keys(motorSet).length > 0) {
+      this.engine.apply({ verb: 'motors', set: motorSet });
+    }
+
+    // Mix spatialized 3D human speech audio directly into the robot's stereo microphone block!
+    if (wantAudio && this.audioBlock && samples > 0) {
+      const headRb = this._headRb ?? this.engine.bodies.get(this.built.robot.headBodyId)?.rb ?? null;
+      const earOffsets = this.built.robot.earOffsets ?? { left: [-0.085, 0, 0], right: [0.085, 0, 0] };
+      let listenerPose = { position: [0, 0, 1.25], forward: [0, 1, 0], up: [0, 0, 1] };
+      if (headRb) {
+        const p = headRb.translation();
+        const q = headRb.rotation();
+        const pv = [p.x, p.y, p.z];
+        const qv = [q.x, q.y, q.z, q.w];
+        const earL = add3(pv, rotq(qv, earOffsets.left));
+        const earR = add3(pv, rotq(qv, earOffsets.right));
+        listenerPose = {
+          position: [0.5 * (earL[0] + earR[0]), 0.5 * (earL[1] + earR[1]), 0.5 * (earL[2] + earR[2])],
+          forward: rotq(qv, [0, 1, 0]),
+          up: rotq(qv, [0, 0, 1]),
+        };
+      }
+      const speechOut = this.organicRuntime.renderSpeechAudio(samples, this.config.audioRate, listenerPose);
+      if (speechOut?.left && speechOut?.right) {
+        const n = Math.min(samples, speechOut.left.length, speechOut.right.length);
+        for (let i = 0; i < n; i++) {
+          const l = this.audioBlock[i] + speechOut.left[i];
+          const r = this.audioBlock[samples + i] + speechOut.right[i];
+          this.audioBlock[i] = l < -0.98 ? -0.98 : (l > 0.98 ? 0.98 : l);
+          this.audioBlock[samples + i] = r < -0.98 ? -0.98 : (r > 0.98 ? 0.98 : r);
+        }
+      }
+    }
+  }
+
+  /** Structured per-agent organic runtime + 74-muscle MASS telemetry (null when inactive). */
+  _getOrganicAgentsTelemetry() {
+    if (!this.organicRuntime) return null;
+    const base = this.organicRuntime.getAgentTelemetry();
+    const activeUtts = this._lastOrganicStep?.activeUtterances
+      ?? this.organicRuntime.speechBus.getActiveUtterances(this.organicRuntime.simTime).map(u => ({
+        id: u.id,
+        speakerId: u.speakerId,
+        to: u.to,
+        text: u.text,
+        startSec: u.startSec,
+        endSec: u.endSec,
+      }));
+    const out = {};
+    for (const [id, t] of Object.entries(base)) {
+      out[id] = {
+        ...t,
+        mass_muscles: this._massMuscleTelemetry?.get(id) ?? null,
+        active_utterances: activeUtts.filter(u => u.speakerId === id),
+      };
+    }
+    return out;
+  }
+
+  /** Compact JSON-safe telemetry from SimEngine's MultiphysicsCoupler (null when inactive). */
+  _getMultiphysicsTelemetry() {
+    const raw = this.engine?.multiphysics?.getTelemetry?.()
+      ?? this.engine?.multiphysicsState?.()
+      ?? this.engine?.coupler?.state?.()
+      ?? null;
+    if (!raw) return null;
+    const softTissues = {};
+    for (const [id, st] of Object.entries(raw.softTissues ?? {})) {
+      const { positions, ...summary } = st;
+      softTissues[id] = summary;
+    }
+    return {
+      audit: raw.audit,
+      thermal: raw.thermal,
+      softTissues,
+      vibrationStructures: raw.vibrationStructures,
+      thermalFriction: raw.thermalFriction,
+      electromechanical: raw.electromechanical,
     };
   }
 
@@ -2303,6 +2797,9 @@ class CommandAGISimSession {
     const frameAfter = lastFrame ?? this.engine.frame(this.engine.tmpFrame);
     const dtControl = 1 / Math.max(1, this.config.controlHz);
     if (!this.hardware.length) this.mechanisms.step({}, dtControl, false);
+    if (this.organicRuntime) {
+      this._stepOrganicRuntime(frameAfter, dtControl, acousticEvents, req.external_sound ?? null, wantAudio, samples);
+    }
     this._auditDynamicBodies(frameAfter, dtControl);
     await this._syncDynamicVisualsToWebgl();
 

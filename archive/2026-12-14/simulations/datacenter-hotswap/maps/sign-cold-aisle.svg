@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 160" width="1200" height="320">
+  <!-- A hall sign (synthetic): COLD AISLE 2. Drawn for its face as factories/kit/decals.tsx says. -->
+  <g transform="translate(0 160) scale(1 -1)">
+    <rect width="600" height="160" rx="6" fill="#1f5aa8"/>
+    <text x="300.0" y="89.60000000000001" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-weight="700" font-size="60.8" fill="#fff">COLD AISLE 2</text>
+    <text x="300.0" y="137.6" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="27.200000000000003" fill="#e8eef8">Keep doors closed · ESD zone</text>
+  </g>
+</svg>

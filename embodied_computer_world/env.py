@@ -36,6 +36,7 @@ from .sim_client import (
     decode_depth_b64,
     decode_render_payload,
     decode_rgb_b64,
+    encode_rgb_b64,
 )
 from .tasks import ComputerTask, TypeTextTask
 
@@ -125,6 +126,7 @@ class EmbodiedComputerEnv(gym.Env):
         lab_station: str = "balance",
         allow_asset_download: bool = False,
         render_mode: str | None = "rgb_array",
+        multiphysics_config: dict[str, Any] | None = None,
     ) -> None:
         super().__init__()
         if lab_station not in ("balance", "lims"):
@@ -176,6 +178,7 @@ class EmbodiedComputerEnv(gym.Env):
         self.renderer = str(renderer)
         self.use_real_g1 = bool(use_real_g1)
         self.render_mode = render_mode
+        self.multiphysics_config: dict[str, Any] | None = multiphysics_config
 
         # Start offline CommandAGI SimEngine subprocess
         self._sim = CommandAGISimClient()
@@ -193,45 +196,46 @@ class EmbodiedComputerEnv(gym.Env):
         self.mesh_bundle_path = mesh_bundle_path
 
         try:
-            init_res = self._sim.init(
-                {
-                    "robot_spec": {
-                        "slug": self.robot_spec.slug,
-                        "name": self.robot_spec.name,
-                        "manufacturer": self.robot_spec.manufacturer,
-                        "category": self.robot_spec.category,
-                        "dof": self.robot_spec.dof,
-                        "dimensions_mm": list(self.robot_spec.dimensions_mm) if self.robot_spec.dimensions_mm else None,
-                    },
-                    "mesh_bundle_path": mesh_bundle_path,
-                    "seed": self.seed_val,
-                    "dust_intensity": self.realism.dust_intensity,
-                    "dust_particle_count": self.realism.dust_particle_count,
-                    "friction_variance": self.realism.friction_variance,
-                    "action_delay_steps": self.realism.action_delay_steps,
-                    "sensor_noise": self.realism.sensor_noise,
-                    "optics_noise": self.realism.optics_noise,
-                    "glare_strength": self.realism.glare_strength,
-                    "smudge_strength": self.realism.smudge_strength,
-                    "hz": self.physics_hz,
-                    "control_hz": self.control_hz,
-                    "render_width": self.render_width,
-                    "render_height": self.render_height,
-                    "camera_name": self.camera,
-                    "with_depth": render_mode is not None,
-                    "headless": render_mode is None,
-                    "audio_rate": self.mix_rate,
-                    "mic_floor": self.realism.ambient_audio_level,
-                    "lab_station": lab_station,
-                    "renderer": self.renderer,
-                    "use_real_g1": self.use_real_g1,
-                    "env_preset": self.env_preset,
-                    "include_humans": self.include_humans,
-                    "drafting_guide": drafting_guide,
-                    "typing_probes": typing_probes,
-                    "allow_asset_download": allow_asset_download,
-                }
-            )
+            init_payload: dict[str, Any] = {
+                "robot_spec": {
+                    "slug": self.robot_spec.slug,
+                    "name": self.robot_spec.name,
+                    "manufacturer": self.robot_spec.manufacturer,
+                    "category": self.robot_spec.category,
+                    "dof": self.robot_spec.dof,
+                    "dimensions_mm": list(self.robot_spec.dimensions_mm) if self.robot_spec.dimensions_mm else None,
+                },
+                "mesh_bundle_path": mesh_bundle_path,
+                "seed": self.seed_val,
+                "dust_intensity": self.realism.dust_intensity,
+                "dust_particle_count": self.realism.dust_particle_count,
+                "friction_variance": self.realism.friction_variance,
+                "action_delay_steps": self.realism.action_delay_steps,
+                "sensor_noise": self.realism.sensor_noise,
+                "optics_noise": self.realism.optics_noise,
+                "glare_strength": self.realism.glare_strength,
+                "smudge_strength": self.realism.smudge_strength,
+                "hz": self.physics_hz,
+                "control_hz": self.control_hz,
+                "render_width": self.render_width,
+                "render_height": self.render_height,
+                "camera_name": self.camera,
+                "with_depth": render_mode is not None,
+                "headless": render_mode is None,
+                "audio_rate": self.mix_rate,
+                "mic_floor": self.realism.ambient_audio_level,
+                "lab_station": lab_station,
+                "renderer": self.renderer,
+                "use_real_g1": self.use_real_g1,
+                "env_preset": self.env_preset,
+                "include_humans": self.include_humans,
+                "drafting_guide": drafting_guide,
+                "typing_probes": typing_probes,
+                "allow_asset_download": allow_asset_download,
+            }
+            if self.multiphysics_config is not None:
+                init_payload["multiphysics_config"] = self.multiphysics_config
+            init_res = self._sim.init(init_payload)
         except BaseException:
             self.close()
             raise
@@ -428,6 +432,8 @@ class EmbodiedComputerEnv(gym.Env):
     def step(
         self,
         action: np.ndarray | list[float],
+        *,
+        external_sound: dict[str, Any] | list[dict[str, Any]] | None = None,
     ) -> tuple[dict[str, np.ndarray], float, bool, bool, dict[str, Any]]:
         act = np.asarray(action, dtype=np.float32).reshape(-1)
         if self.action_mode == "ee_ik_delta":
@@ -435,6 +441,26 @@ class EmbodiedComputerEnv(gym.Env):
             target = (cur + act[:3] * 0.035).tolist()
             side = "left" if (len(act) >= 4 and act[3] < -0.25) else "right"
             return self.step_ik(target_pos=target, side=side)
+
+        if external_sound is not None:
+            payload: dict[str, Any] = {
+                "cmd": "step",
+                "action": [float(x) for x in act.tolist()],
+                "action_mode": self.action_mode,
+                "delta_scale": 0.08,
+                "skip_render": self.render_mode is None,
+                "include_depth": bool(self.render_mode),
+                "render_cameras": [self.camera] if self.render_mode else [],
+                "external_sound": external_sound,
+            }
+            screen_rgb = self._last_screen if self.has_computer else None
+            if screen_rgb is not None:
+                h, w = screen_rgb.shape[:2]
+                payload["screen_rgb_b64"] = encode_rgb_b64(screen_rgb)
+                payload["screen_w"] = int(w)
+                payload["screen_h"] = int(h)
+            res = self._sim.call(payload)
+            return self._finish_step(res)
 
         res = self._sim.step(
             action=act.tolist(),
@@ -543,7 +569,7 @@ class EmbodiedComputerEnv(gym.Env):
             self.physical_integrity = dict(res["physical_integrity"])
         if res.get("embodiment_capabilities") is not None:
             self.embodiment_capabilities = res["embodiment_capabilities"]
-        return {
+        info: dict[str, Any] = {
             "engine": "commandagi-sim-engine",
             "robot": self.robot_spec.slug,
             "robot_name": self.robot_spec.name,
@@ -581,6 +607,11 @@ class EmbodiedComputerEnv(gym.Env):
             "task_info": task_info or {},
             "computer_state": self.computer.state(),
         }
+        if res.get("organic_agents") is not None:
+            info["organic_agents"] = res["organic_agents"]
+        if res.get("multiphysics") is not None:
+            info["multiphysics"] = res["multiphysics"]
+        return info
 
     def render_camera(
         self,
