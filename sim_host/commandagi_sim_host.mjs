@@ -2236,7 +2236,7 @@ class CommandAGISimSession {
       embodiment_capabilities: this.embodimentCapabilities,
       vibration: vibrationTelemetry,
       actuator_accounting: actuatorAccounting,
-      humans_count: this.humanUnits.length,
+      humans_count: Math.max(this.humanUnits.length, this.organicRuntime?.agents?.size ?? 0),
       self_collision_count: this.selfCollisionCount,
       fat_finger_events: this.fatFingerEvents,
       ...sensed,
