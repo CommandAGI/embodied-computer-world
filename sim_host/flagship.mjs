@@ -1,4 +1,5 @@
 import {loadLocalCommandAGIDevice} from './device_loader.mjs';
+import { buildInspection } from './logistics-hall.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { FLAGSHIPS,readFlagship,buildFlagship } from '../core/packages/domain/world/flagship.js';
@@ -31,9 +32,10 @@ export function resolveLocalProp({asset,at,q,scale,credit},cache=process.env.WOR
 
 export function buildWorkplaceEnvironment(opts={}){
   const key=opts.preset;
+  if(key==='logistics-hall')return buildInspection(opts,loadLocalCommandAGIDevice('generic-forklift').definition);
   if(!Object.hasOwn(FLAGSHIPS,key))return compact(opts);
   const uri=new URL('../archive/2026-12-14/'+FLAGSHIPS[key][1],import.meta.url);
   return buildFlagship(readFlagship(key,fs.readFileSync(uri,'utf8')),opts,resolveLocalProp,
     id=>id==='forklift-parked' ? loadLocalCommandAGIDevice('generic-forklift')?.definition : null);
 }
-export const mechanismPreset=name=>Object.hasOwn(FLAGSHIPS,name)?FLAGSHIPS[name][0]:name;
+export const mechanismPreset=name=>name==='logistics-hall'?'warehouse_dispatch':Object.hasOwn(FLAGSHIPS,name)?FLAGSHIPS[name][0]:name;

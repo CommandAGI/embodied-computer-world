@@ -87,7 +87,13 @@ export function filmScene(session,camera='social_cam',options={}){
   }
   const ceiling=engine.bodies.get('hall-ceiling-1')?.spec??engine.bodies.get('hall-ceiling')?.spec;
   const z=Math.min(4.9,ceiling ? ceiling.at[2]-ceiling.shape.hz-.21 : 4.8);
-  const lights=options.lights??(hall ? [
+  const highBays=[];
+  for(const [id,{spec:b}] of engine.bodies){
+    if(!id.startsWith('high-bay-'))continue;
+    const [x,y,height]=b.at;
+    highBays.push([x,y,height-b.shape.hz-.002,2*b.shape.hx-.04,0,0,0,2*b.shape.hy-.04,0,20.8,22.4,24]);
+  }
+  const lights=options.lights??(highBays.length ? highBays : hall ? [
     ...windowLights,
     ...(engine.bodies.has('hall-wall-n') ? [
       [-5.2,-2.8,4.1, 2.8,0,0, 0,1.3,0, 10.5,11.2,12],

@@ -29,7 +29,7 @@ import { SimEngine } from '../core/packages/runtime/adapters/sim-engine.js';
 import { policySteps } from '../core/packages/runtime/adapters/sim-policy-step.js';
 import { bodyPose } from '../core/packages/domain/world/sim.js';
 import { SparsePoseTracker, computeWholeBodyFK } from '../core/packages/domain/world/sparse-pose-tracker.js';
-import { LiveBody, measuredPlacement, workspaceReference, StationController } from '../core/packages/domain/world/live-body.js';
+import { LiveBody, measuredPlacement, workspaceReference, reachFeedback, StationController } from '../core/packages/domain/world/live-body.js';
 import { createHash } from 'node:crypto';
 import { compileMotorProgram } from '../core/packages/domain/world/motor-program.js';
 import { OrganicAgentRuntime } from '../core/packages/domain/world/organic-agent.js';
@@ -2336,7 +2336,7 @@ export class CommandAGISimSession {
         const { q, qd } = live?.measure(frame) ?? { q: agent.motor.joints, qd: agent.motor.jointVel };
         if (live) {
           const placement=physicalAgents.get(agentId);
-          const ref=workspaceReference(agent,{...placement,q},live.reference,dtControl);
+          const ref=workspaceReference(agent,{...placement,q,gesture:live.control?.gesture},live.reference,dtControl);
           commands={...ref.q};
           live.reference=ref.q;
           let residual=null;
@@ -2359,7 +2359,11 @@ export class CommandAGISimSession {
             this.engine.apply({verb:'assist',body:agentId+'-pelvis',heading,vx,vy,gait:walking?1:0,free_arms:!ref.gesture});
           }
           live.walking=walking;
-          live.control={...motion,walking,gesture:ref.gesture,trackerResidualMm:residual,
+          const intent=agent.mind.lastIntention;
+          const reach=ref.gesture && intent.action==='reach' && !walking
+            ? reachFeedback(live,ref.gesture,intent.attentionPoint,placement.position,commands,dtControl)
+            : null;
+          live.control={...motion,walking,gesture:ref.gesture,trackerResidualMm:residual,reach,
             motorGates:agent.motor.activeMotorGates??null};
         }
         const qDes = {};

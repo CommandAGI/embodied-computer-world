@@ -11,7 +11,7 @@ if(!file || !(Number(ticks)>0))throw Error('Expected results.jsonl [ticks] [pres
 await RAPIER.init();
 const output=fs.openSync(file,'wx');
 const failures=[];
-const presets=subset.length ? subset : [...WORKPLACE_PRESETS,...Object.keys(FLAGSHIPS)];
+const presets=subset.length ? subset : [...WORKPLACE_PRESETS,...Object.keys(FLAGSHIPS),'logistics-hall'];
 try{
   for(const preset of presets)for(const edited of [false,true]){
     const session=new CommandAGISimSession();
@@ -27,7 +27,14 @@ try{
         // Exercise the public motor settings path with identical weights in
         // both trials. Never mutate the checkpoint between runs.
         agent.motor.programMotor({strength:edited?1:0});
-        stats[id]={minHeadM:Infinity,maxHeadSpeed:0,meanFootN:0,maxPressureKPa:0,
+        // Keep the head threshold relative to each worker's starting floor.
+        // The dock yard is 1.2 m below the dispatch slab.
+        const [x,y]=session.liveBodies.get(id).root.bind.p;
+        const yard=engine.bodies.get('yard')?.spec;
+        const ground=yard && Math.abs(x-yard.at[0])<yard.shape.hx && Math.abs(y-yard.at[1])<yard.shape.hy ? 'yard':'floor';
+        const support=engine.bodies.get(ground)?.spec;
+        const floorZ=ground==='yard'?support.at[2]+support.shape.hz:0;
+        stats[id]={ground,floorZ,minHeadM:Infinity,maxHeadSpeed:0,meanFootN:0,maxPressureKPa:0,
           maxSeatN:0,loadedSeatTicks:0,maxIndentMm:0,meanTrackerMm:0,walkingTicks:0,
           lowestHeadTick:null,nonFloorN:0,strongestContact:null,actions:{},upperSpeedSq:0,upperSamples:0,displacementM:0};
       }
@@ -40,14 +47,22 @@ try{
           if(a.motor.pelvisAssist)throw Error('Unexpected pelvis assist');
           const head=engine.bodies.get(id+'-head').rb;
           const v=head.linvel(),p=live.root.rb.translation();
-          const z=head.translation().z;
+          const z=head.translation().z-s.floorZ;
           if(!Number.isFinite(z))throw Error('Non-finite head position '+id);
           if(z<s.minHeadM){s.minHeadM=z;s.lowestHeadTick=i;}
           for(const w of t.contactWrenches){
-            if(w.other!=='floor' && w.forceN>s.nonFloorN){
+            if(w.other!==s.ground && w.forceN>s.nonFloorN){
               s.nonFloorN=w.forceN;
               s.strongestContact={body:w.body,other:w.other,tick:i};
             }
+          }
+          if(live.control.reach){
+            const reach=s.reach??={samples:0,peakForceN:0,sideSwitches:0};
+            reach.samples++;
+            if(reach.side && reach.side!==live.control.gesture)reach.sideSwitches++;
+            reach.side=live.control.gesture;
+            reach.peakForceN=Math.max(reach.peakForceN,live.control.reach.contactN);
+            reach.centreDistanceM=live.control.reach.centreDistanceM;
           }
           s.maxHeadSpeed=Math.max(s.maxHeadSpeed,Math.hypot(v.x,v.y,v.z));
           s.meanFootN+=t.supportN/Number(ticks);

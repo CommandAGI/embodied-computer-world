@@ -63,8 +63,9 @@ _KEY_TO_KEYSYM: dict[str, str] = {
 
 
 FLAGSHIP_PRESETS: tuple[str, ...] = (
-    "office-1970s", "office-2020s", "office-2026",
-    "warehouse", "datacenter-hotswap", "fulfilment-center",
+    "office-1970s", "office-1980s", "office-1990s", "office-2000s",
+    "office-2010s", "office-2020s", "office-2026",
+    "warehouse", "datacenter-hotswap", "fulfilment-center", "logistics-hall",
 )
 
 WORKPLACE_PRESETS: tuple[str, ...] = (
