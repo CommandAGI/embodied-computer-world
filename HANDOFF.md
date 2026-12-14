@@ -2,6 +2,23 @@
 
 ## Current handoff · 2026-12-14 · Codex
 
+The local WorldSim implementation is `fa9dd75` on `main`, with shared core `cb1331d` in both checkouts. The companion project is [CommandAGI](../commandagi/HANDOFF-ASTRA-REALISM.md). The detailed replay commands and controller API are in [HANDOFF-ROLLOUTS.md](HANDOFF-ROLLOUTS.md). Earlier notes about stopped jobs and remote revisions below are historical.
+
+**Start here.** Open [the inspection aisle](preview_frames/astra/aisle.png), then compare [the contact receipt](preview_frames/astra/aisle.json) and [the paired trials](preview_frames/astra/logistics-final.jsonl). The ignored local outputs require this workspace. Reproduction does not require executing the archived TSX. The layout exporter in CommandAGI reads its existing hall generator directly.
+
+- The seven archived office eras now instantiate all 59 workers. A blocked spawn searches for room to turn before physics starts. The policies anticipate visible crossings and blend learned motor edits over time. Control remains joint-driven. The office kit uses procedural replacements for unavailable external assets.
+- The new `logistics-hall` preset is a pre-shift inspection. It has 24 live workers, six unloaded lift trucks and 64 dynamic totes. Drivers start on the slab behind the parked trucks. There is no driving, boarding, picking or handover claim. The operating hall and task schedules remain in CommandAGI. The two workers pointing at labels use measured arm geometry and hand contact feedback. The yard lies 1.2 m below the slab.
+- The final aisle frame contains 1,107,602 triangles. At control tick 92 all 64 bins had upward contact impulses on their assigned shelves. Two hand centers were 122 and 119 mm from the labels. Both ten-second trials had no switches of the pointing hand, no measured hand contact during pointing and no flagged collapse. Twenty more ten-second runs across the seven offices and three industrial presets also passed causality. These are short, seeded evaluations. Longer task completion and natural interaction need more work.
+- The current office film job writes `preview_frames/astra/cinema/seat` using WorldSim `041ba9e` and core `468d346`. It predates the newest controller. At 19:31 UTC 67 of 80 frame files existed. Check for `seat.mp4` and a complete `seat.json` before use. The first 61 timeline entries and the encoded master are separate milestones. A new render must use a fresh folder if this take is interrupted.
+
+### Verification and publication
+
+- All 104 core tests passed on rerun and all 13 live population, WebGL studio and Blender export tests passed. An earlier concurrent run missed the 2 ms tissue budget. The WebGL suite uses a stub renderer. A Blender render, calibrated visual comparison and universal human migration across all legacy factory tasks remain open.
+- See `preview_frames/astra/{core-last,live-reach,pytest-reach}.log`. The full Python rerun passed 114/115. The sole failure was `test_11_performance_fidelity_pareto_integrity`, which measured 86.2 steps/s against 200. Running just that test measured 83.3 steps/s with the CPU renders still active. Recheck after they finish. Preserve the threshold.
+- Push was requested at wrap-up. Local Git cannot resolve github.com. The connector reported a different WorldSim main tip (`b14fe97`) from the locally tracked `edc8aec`. Fetch and inspect the divergence before publishing, without force. Publish shared core first so the gitlink resolves. Local incremental bundles and checksums are under the companion project's `.cache/astra-handoff/`. No deployment was requested.
+
+## Earlier local handoff · superseded
+
 Work paused at Jacob's request. The render batches and parameter searches are stopped. Start in `/Users/jacob/Code/worldsim` on this machine. The local implementation is **worldsim `8b14097`** (base `edc8aec`) with **core `b74f241`** (base `ec5ddc2`). The following docs commit records this handoff. Both branches are `main`. GitHub DNS failed on the core push, so neither revision is published. Neither GB10 host resolved. Remote CI and host sync below apply only to older commits.
 
 - [Rollout notes and restart commands](HANDOFF-ROLLOUTS.md) cover the stopped searches, video and checks. [Contribution log](CONTRIBUTIONS.md) records measurements and limitations.

@@ -1,6 +1,36 @@
 # Engineering handoff for the 13-preset rollout
 
-## Latest local rollout · 2026-12-14
+## Current live rollout · 2026-12-14
+
+Use local WorldSim `fa9dd75` and shared core `cb1331d`. The Python SDK lists 11 flagship presets in addition to the original 13. In the office scenes, the catalog provides positions and appearance. The runtime supplies goal selection, perceptual cues, live bodies, clothing and 74-muscle coordination. See [current handoff](HANDOFF.md) for validation and publication state.
+
+### Repeat the checks
+
+Run from the WorldSim root. The evaluation command creates its output exclusively. Use a fresh directory. For timing checks, wait until the render queues have drained.
+
+```sh
+D=$(mktemp -d preview_frames/inspection.XXXXXX)
+node --test --test-concurrency=1 core/packages/domain/world/__tests__/*.test.mjs
+node --test --test-concurrency=1 tests/{blender-export,webgl_studio,office-population,logistics-population}.mjs
+.venv/bin/pytest -q
+node examples/evaluate_live_motors.mjs "$D/industry.jsonl" 200 office-1970s office-1980s office-1990s office-2000s office-2010s office-2020s office-2026 fulfilment-center warehouse datacenter-hotswap
+node examples/evaluate_live_motors.mjs "$D/logistics.jsonl" 200 logistics-hall
+node ../commandagi/scripts/workbench/cad/logistics-inspection.mjs --check sim_host/logistics-layout.json
+c++ -O3 -std=c++17 -pthread scripts/film/trace.cpp -o "$D/trace"
+c++ -O3 -std=c++17 -pthread tests/film-materials.cpp -o "$D/materials" && "$D/materials"
+node scripts/film/inspection.mjs "$D/aisle" 92
+"$D/trace" "$D/aisle.bin" "$D/aisle.ppm" 1920 1080 80 6 8
+ffmpeg -v error -i "$D/aisle.ppm" "$D/aisle.png"
+node scripts/film/render.mjs "$D/trace" "$D" seat 1280 24 80
+```
+
+The existing local `preview_frames/astra/sweep.jsonl` covers 130 worker rollouts. Cleo loaded the chair for 160/200 ticks in both 2026 trials. The peak loads were about 576 and 579 N. The 1970s filing aisle previously trapped Eli's foot. After reserving a turning step the two trials covered 4.41 and 4.43 m without a fall. Similar average upper-body speeds with and without motor edits do not establish a perceptual improvement.
+
+Use `preview_frames/astra/logistics-final.jsonl` for the final 48 worker rollouts. The earlier `logistics-check.jsonl` recorded a visual/collider mismatch at the north wall. The projecting conduit and brackets now have a separate contact volume. The floor tests include a static integrity assertion and a live multi-axis shoulder check. The earlier `arm.log` captures an unwanted hand switch and shelf contact. `arm3.log` shows the corrected reference, stance and measured endpoint.
+
+The film importer in the sibling repository expects the reviewed files under `preview_frames/astra/`. Never combine old frames with a changed controller. The current inspection capture is a still. The seat capture includes a 24 kHz stereo source. Its web encodes are silent.
+
+## Earlier rollout and API reference
 
 Read [current status and outstanding checks](HANDOFF.md) first. Local worldsim `8b14097` pins core `b74f241`. The 13 original presets are joined by `office-1970s`, `office-2020s`, `office-2026`, `warehouse`, `datacenter-hotswap` and `fulfilment-center`. All six passed the local scene audit. The audit checks scene construction and causality. Full task completion is still open.
 
