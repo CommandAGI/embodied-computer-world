@@ -6,6 +6,12 @@ Offline 3D embodied simulation environments built on [CommandAGI Core](https://g
 
 > **Scope & Honest Status.** All results and benchmarks in this repository are **in simulation** (Rapier3D WASM + CommandAGI `SimEngine` + local Linux/built-in desktop backends) — **no physical robot transfer is claimed here**. Where reduced-order models or approximations are used (e.g., modal acoustics, quasi-static tissue compression, simplified contact proxies), they are documented alongside known limitations in [IMPLEMENTATION.md](IMPLEMENTATION.md) and verified by unit/integration tests.
 
+<p align="center">
+  <img src="docs/worldsim-overview.jpg" width="100%" alt="WorldSim simulation outputs: 3-axis tri-dexel machining, developmental plant & pollinator beam coupling, conserved surface material transfer, and wet-lab plate handling" />
+  <br />
+  <em>Simulated outputs from CommandAGI Core &amp; WorldSim: evolving tri-dexel stock, coupled plant/pollinator beam deflection, conserved graphite/abrasive transfer, and automated wet-lab bench.</em>
+</p>
+
 ---
 
 ## What It Simulates
