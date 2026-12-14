@@ -193,12 +193,16 @@ float finish(int kind,V p,V n,float &rough) {
         return edge*(1+.21f*figure+.14f*grain+.09f*fine+.04f*sinf(w*750+figure*7));
     }
     if(kind==3){
-        float edge=min(abs(remainderf(x,1.5f)),abs(remainderf(y,1.5f)));
+        float edge=min(abs(remainderf(x,3.f)),abs(remainderf(y,3.f)));
         float wear=noise(x*4,y*7)+.3f*noise(x*7,y*63);
         rough=clamp(rough+.18f*wear,.18f,.94f);
-        float tracks=abs(abs(y+.24f*sinf(x*1.9f))-.32f);
-        return (.69f+.31f*sat(edge*170))*(1+.17f*wear+.18f*noise(x*24,y*24)+
-            .17f*noise(x*480,y*480)-.12f*(1-sat(tracks*15)));
+        // Trowel passes, coarse aggregate and pores. Traffic marks belong
+        // to the scene's actual lane/scuff geometry, not an arbitrary sine.
+        float pores=noise(x*480,y*480);
+        float trowel=noise(1.7f*x,1.3f*y)+.35f*noise(9*x,2*y);
+        rough=clamp(rough+.09f*trowel+.06f*pores+.18f*(1-sat(edge*220)),.18f,.97f);
+        return (.53f+.47f*sat(edge*215))*(1+.13f*wear+.13f*noise(x*24,y*24)+
+            .15f*pores+.10f*trowel);
     }
     if(kind==4) return 1+.065f*sinf(5400*x)*sinf(5100*y)+.075f*noise(x*850,y*850);
     if(kind==5) {rough=clamp(rough+.15f*noise(x*20,y*1300),.09f,.95f);return 1+.06f*noise(x*40,y*820);}
@@ -206,6 +210,44 @@ float finish(int kind,V p,V n,float &rough) {
     if(kind==7) return 1+.31f*noise(x*1100,y*45);
     if(kind==8) return 1+.02f*noise(x*5,y*5)+.04f*noise(x*260,y*260);
     return 1;
+}
+// Shading normals only. Keep the original geometric normal for visibility
+// and secondary ray offsets. Attenuate high frequencies under a large pixel.
+V relief(int kind,V p,V n,float footprint=0) {
+    float micro=1/(1+footprint*730);
+    if(kind==3 && abs(n.z)>.9f){
+        auto slope=[](float x){
+            float d=remainderf(x,3.f);
+            return -.36f*clamp(d*850,-1.f,1.f)*sat((.0047f-abs(d))*460);
+        };
+        float joint=1/(1+footprint*130);
+        V bevel{slope(p.x),slope(p.y),0};
+        V grit{noise(410*p.x,395*p.y),noise(390*p.y,427*p.x),0};
+        return (n+bevel*joint+grit*(.13f*micro)).unit();
+    }
+    if(kind!=1 && kind!=2 && kind!=4 && kind!=5 && kind!=8)return n;
+    V u=abs(n.x)<.76f?V{1,0,0}:V{0,1,0};
+    V v=n.cross(u).unit();
+    u=v.cross(n);
+    float x=p.dot(u),y=p.dot(v);
+    V offset{};
+    if(kind==4)offset=(u*sinf(x*5400)+v*sinf(y*5100))*.07f;
+    if(kind==5)offset=v*(.12f*noise(x*13,y*1600))+u*(.014f*noise(x*82,y*53));
+    if(kind==8)offset=(u*noise(x*230,y*270)+v*noise(y*250,x*200))*.035f;
+    if(kind==1||kind==2)offset=v*(.07f*noise(x*34,y*540));
+    return (n+offset*micro).unit();
+}
+
+// Closed glazing with air on either side. Track entry/exit from winding and
+// preserve total internal reflection at grazing exit angles.
+V glassRay(V d,V normal,bool entering,float sample){
+    const float ior=1.50f;
+    float eta=entering?1/ior:ior;
+    float cosine=sat(-d.dot(normal));
+    float q=1-eta*eta*(1-cosine*cosine);
+    float f=.04f+.96f*powf(1-(entering?cosine:sqrtf(max(0.f,q))),5);
+    if(q<=0||sample<f)return d+normal*(2*cosine);
+    return (d*eta+normal*(eta*cosine-sqrtf(q))).unit();
 }
 // Project the ray through the opening onto successive streets. The view
 // shifts with the lens position. Farther blocks fade into aerial haze.
@@ -256,7 +298,7 @@ float browOpacity(V uv) {
     float fibers=.88f+.08f*sinf(2*pi*(38*u-1.6f*offset))+.04f*sinf(2*pi*(67*u+.9f*offset));
     return edge*expf(-.875f*offset*offset)*fibers;
 }
-V radiance(Ray r,Random &rng,int depth){
+V radiance(Ray r,Random &rng,int depth,float pixelAngle){
     V result{},through=one;
     bool specular=true;int passes=0;
     for(int k=0;k<depth;k++){
@@ -268,6 +310,15 @@ V radiance(Ray r,Random &rng,int depth){
         const Tri &t=triangles[h.id];
         V p=r.p+r.d*h.dist;
         float alpha=t.opacity;
+        if(t.kind==13){
+            V face=(t.p[1]-t.p[0]).cross(t.p[2]-t.p[0]).unit();
+            bool entering=face.dot(r.d)<0;
+            V dir=glassRay(r.d,entering?face:face*-1,entering,rng());
+            if(!entering)through=through*V{.973f,.992f,.989f};
+            r=Ray(p+dir*.0001f,dir);
+            if(++passes<=12)k--;
+            continue;
+        }
         if(t.kind==11)alpha*=browOpacity(t.c[0]*(1-h.u-h.v)+t.c[1]*h.u+t.c[2]*h.v);
         if(alpha<1 && rng()>=alpha) {
             // Do not spend two diffuse bounces traversing thin glazing.
@@ -280,6 +331,8 @@ V radiance(Ray r,Random &rng,int depth){
         if(gn.dot(r.d)>0)gn=gn*-1;
         if(n.dot(gn)<0)n=n*-1;
         if(n.dot(r.d)>=0 || n.dot(gn)<.2f)n=gn;
+        V shading=relief(t.kind,p,n,pixelAngle*h.dist);
+        if(shading.dot(gn)>.2f && shading.dot(r.d)<0)n=shading;
         p=p+gn*.00012f;
         float rough=clamp(t.rough,.06f,1.f);
         V base=low(one,mix(t.c)*finish(t.kind,p,n,rough));
@@ -413,9 +466,12 @@ int main(int argc,char** argv) {
                     float phi=2*pi*rng(),rho=settings.y*sqrtf(rng());
                     V offset=(right*cosf(phi)+up*sinf(phi))*rho;
                     Ray ray(eye+offset,((view+right*dx+up*dy)*focus-offset).unit());
-                    sum=sum+radiance(ray,rng,depth);
+                    sum=sum+radiance(ray,rng,depth,scale);
                 }
-                estimate[i]=sum*(settings.z/samples);
+                // Mild off-axis transmission falloff based on field angle.
+                float u=(x+.5f-width*.5f)*scale,v=(y+.5f-height*.5f)*scale;
+                float cos2=1/(1+u*u+v*v);
+                estimate[i]=sum*((.78f+.22f*cos2*cos2)*settings.z/samples);
                 Hit h;
                 if(intersect(Ray(eye,(view+right*((x+.5f-.5f*width)*scale)+up*((.5f*height-y-.5f)*scale)).unit()),h)){
                     auto &t=triangles[h.id];

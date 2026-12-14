@@ -16,7 +16,9 @@ function material(mesh,theme){
   const mat=mesh.material??{};
   if(mesh.monitorUV)return [0,0,0,.19,0,10,1];
   let kind=0,rough=.58,metal=0;
-  if (id==='floor') kind=/warehouse|factory|datacenter|wet_lab/.test(theme)?3:theme==='office_1970s'?4:1;
+  if (mat.surface==='concrete')kind=3;
+  else if (id.startsWith('hall-cell-glass'))kind=13;
+  else if (id==='floor') kind=/warehouse|factory|datacenter|wet_lab/.test(theme)?3:1;
   else if (/wall|baseboard/.test(id)) kind=8;
   else if (mat.surface==='wood' || (/desk|trestle|table/.test(id) && (mat.metalness??0)<.35)) kind=2;
   else if (/^outfit|mousepad|carpet/.test(id)||mat.surface==='cloth') kind=4;

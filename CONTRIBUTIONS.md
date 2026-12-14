@@ -160,3 +160,9 @@ Design references include [task arithmetic](https://arxiv.org/abs/2212.04089) an
 - Scaled floor seams, surface relief and roughness to world dimensions in the WebGL studio. Corrected color overflow in brushed surfaces.
 - Updated the shared core to resolve assets inside a host checkout and retain elapsed time when platform process measurements are unavailable.
 - Verified 99 core world tests, 115 Python tests and both the WebGL studio and film export test suites. The Blender reader decoded the exported geometry and normals offline. Rendering in Blender and visual GPU review remain open.
+
+## 2026-12-14 — Codex
+
+- Enabled archived office layouts from the 1980s through the 2010s. The scene loader finds nearby free floor positions for workers blocked by furniture at spawn. Checked all 59 placements across seven eras in live sessions for tissue deformation state, garments, muscle controllers, autonomous intentions and physical integrity.
+- Matched the offline renderer's three-metre concrete seams to the studio, with bevel normals, rough aggregate, material-specific surface relief, angle-dependent lens falloff and refraction for enclosed glass partitions. Checked the material functions with a compiled regression test. Captured twelve scene previews for review.
+- Improved portability of process measurements for local compilation in the shared core. Both core changes remain local.
