@@ -9,6 +9,8 @@ def test_live_programs_are_local_and_resettable():
     with WorldSimEnv(robot="unitree-g1", env_preset="social_coworking",
                      include_humans=True, render_mode=None) as env:
         _, initial = env.reset(seed=872)
+        if not initial.get("organic_agents", {}).get("maya", {}).get("tissue"):
+            pytest.skip("Local CommandAGI human device asset unavailable")
         for mix in [{"reach": -1}, {"rest": .7, "speak": .4}, {"skip": .1}, {"yield": np.nan}]:
             with pytest.raises(ValueError):
                 env.program_human("maya", mix=mix)

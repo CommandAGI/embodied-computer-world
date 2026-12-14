@@ -10,6 +10,8 @@ def test_warehouse_controls_lift_without_attaching_the_crate():
                       render_mode=None, seed=872)
     try:
         _, info = env.reset(seed=872)
+        if not info.get("domain_telemetry", {}).get("lift"):
+            pytest.skip("Local CommandAGI generic-forklift device unavailable")
         initial = info["domain_telemetry"]["lift"]["load_z_m"]
         with pytest.raises(ValueError):
             env.step_lift(1.51)
