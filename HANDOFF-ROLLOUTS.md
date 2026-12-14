@@ -1,5 +1,56 @@
 # Engineering handoff for the 13-preset rollout
 
+## Latest local rollout · 2026-12-14
+
+Read [current status and outstanding checks](HANDOFF.md) first. Local worldsim `8b14097` pins core `b74f241`. The 13 original presets are joined by `office-1970s`, `office-2020s`, `office-2026`, `warehouse`, `datacenter-hotswap` and `fulfilment-center`. All six passed the local scene audit. The audit checks scene construction and causality. Full task completion is still open.
+
+### Live controls
+
+After reset, use an agent present in the selected scene. For example, in a scene with Maya, set a blend and issue a world-space goal in metres. Advance with normal environment steps.
+
+```python
+env.program_human("maya", strength=0.7, mix={"reach": 0.8, "rest": 0.2})
+env.set_human_task("maya", "reach", position_m=[0.71, 0.90, 1.19])
+```
+
+Omit `mix` for automatic selection. Use `strength=0` for the frozen base. Supported edits are `reach`, `speak`, `yield` and `rest`. Other goals include `approach_station`, `inspect_target`, `use_seat` with a nearby aligned `seat_id`, `stand` and `clear`. Reset clears overrides. In `warehouse`, repeated `env.step_lift(travel_m)` calls advance one control interval each toward the carriage target (0–1.5 m).
+
+### Reproduce from /Users/jacob/Code/worldsim
+
+Run tests before the CPU-heavy jobs. Choose fresh output names on subsequent runs. Each search starts over. The saved local files under `preview_frames/fidelity/` contain `best.params` at generation 8200 for `gait.json`, 2138 for `seating.json` and 782 for `loading.json`. To evaluate the existing candidate immediately, skip the searches and replace `loading-next.json` with `loading.json` in the last command.
+
+```sh
+node --test core/packages/domain/world/__tests__/*.test.mjs
+(cd core && PNPM_CONFIG_VERIFY_DEPS_BEFORE_RUN=false npm_config_manage_package_manager_versions=false pnpm --config.verify-deps-before-run=false --filter @commandagi/world test)
+node --test tests/webgl_studio.mjs
+.venv/bin/pytest -q
+
+D=preview_frames/fidelity
+mkdir -p "$D"
+node examples/evaluate_live_motors.mjs "$D/motors-next.jsonl" 200
+node examples/anatomy_cohort.mjs "$D/cohort-next.jsonl" 256
+node examples/tune_walking.mjs 10000 "$D/gait-next.json"
+node examples/tune_seating.mjs 3600 "$D/seating-next.json"
+node examples/tune_loading.mjs "$D/loading-next.json" 1600
+node examples/force_plate.mjs "$D/plate-next.json" "$D/loading-next.json" 10
+```
+
+### Film review
+
+The local [preview](preview_frames/fidelity/worldsim_preview.mp4) has 168 frames at 20 Hz, 800 × 450, with 24 kHz stereo. It uses conversation (48), aisle (first 40), datacenter (32) and lift (48). Every selected timeline row passed its causality check with zero unattributed events. Stills and extracted keyframes were inspected. The aisle batch stopped early with 41 recorded rows. Exclude the older seat-v1 take because the jacket crossed the face. The drape fix is visible in [hand364.png](preview_frames/fidelity/hand364.png). The replacement seat sequence was interrupted. Render it first in a fresh directory, then inspect the whole transfer.
+
+```sh
+mkdir -p preview_frames
+clang++ -O3 -std=c++17 -pthread scripts/film/trace.cpp -o preview_frames/trace5
+node scripts/film/render.mjs preview_frames/trace5 preview_frames/review seat 800 17
+```
+
+Remaining shots include `piano`, `clinic`, `exam`, `electronics`, `office`, `warehouse` and `fulfilment`. The preview and search checkpoints are local only. Tracked benchmark summaries are in `benchmarks/results/`.
+
+---
+
+## Historical 13-preset rollout
+
 Read this alongside the [measured results and reproduction instructions](IMPLEMENTATION.md) and the shared [multi-agent contribution log](CONTRIBUTIONS.md). The original local `HANDOFF.md` describes the initial pre-rollout state.
 
 ## Repository state

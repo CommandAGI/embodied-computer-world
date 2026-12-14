@@ -1,5 +1,24 @@
 # Engineering Log & Handoff — `CommandAGI/worldsim` & `CommandAGI/commandagi-core-public`
 
+## Current handoff · 2026-12-14 · Codex
+
+Work paused at Jacob's request. The render batches and parameter searches are stopped. Start in `/Users/jacob/Code/worldsim` on this machine. The local implementation is **worldsim `8b14097`** (base `edc8aec`) with **core `b74f241`** (base `ec5ddc2`). The following docs commit records this handoff. Both branches are `main`. GitHub DNS failed on the core push, so neither revision is published. Neither GB10 host resolved. Remote CI and host sync below apply only to older commits.
+
+- [Rollout notes and restart commands](HANDOFF-ROLLOUTS.md) cover the stopped searches, video and checks. [Contribution log](CONTRIBUTIONS.md) records measurements and limitations.
+- Local previews are ignored by Git. Open [the 8.4 s reel](preview_frames/fidelity/worldsim_preview.mp4), [seating detail](preview_frames/fidelity/hand364.png), [hall](preview_frames/fidelity/hall3.png) and [office](preview_frames/fidelity/office3.png). They show intermediate builds. The seating detail predates the final chair spring changes.
+- **Verification** — 85/85 core tests passed via Node and again via standalone pnpm. An earlier full pytest run passed 112 and failed two. The throughput check failed under load and passed unloaded in the final targeted run (8/8). The G1 cabinet regression passed separately after keeping closure panels visual to preserve collider order. A full post-fix pytest run remains due. The WebGL stub test passed. Chromium could not start normally here and the Docker socket was inaccessible. GPU visuals, Docker and hardware runs are unverified.
+
+### Where to continue
+
+1. Run `.venv/bin/pytest -q` from the repo root with no concurrent rendering or tuning. When connected, push core first, confirm the submodule revision is available, then push worldsim including these docs. Check both CI runs and sync both GB10 hosts. Keep reusable changes in `core/packages/domain/world/`. Leave the archive and private commandagi checkout untouched.
+2. Check human contact and movement in `live-body.js`, `anatomical-body.js` and `motor-program.js`. Look at `info["organic_agents"]` for measured joint state, support, movement, tissue and motor program. In `office-2026`, Cleo starts aligned to sit on `chair-hall-chair-7-pan`. Advance the simulation to settle, then issue `env.set_human_task("cleo", "stand")` and check pan recovery, hands and foot slip. Repeat held-out force measurements before adopting experimental gait parameters. Early stance is too abrupt. Eight-person stepping still runs below real time.
+3. Review the final seat motion and regenerate missing shots. Inspect hair, finger motion, chair arm clearance, garment intersections and foot contacts in motion. Check actual WebGL lighting and material response alongside the CPU film renderer. Photorealism remains an open goal.
+4. Exercise the six imported workplaces end to end. `flagship.js` reads literal scene data and overlays live stations. `sim_host/flagship.mjs` supports local credited assets through `WORLDSIM_ASSETS`. External GLBs were unavailable and procedural furnishings remain. Resolve the warehouse AMR bay and implement and validate the remaining handoffs, inventory, datacenter and robot operations in the older plan. The current lift demo tests load contact only.
+
+---
+
+## Historical handoff · Antigravity baseline
+
 **Date:** 2026-12-14  
 **Author:** Antigravity  
 **Recipient:** Codex `astra-6.3`  
