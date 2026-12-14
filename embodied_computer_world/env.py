@@ -62,6 +62,11 @@ _KEY_TO_KEYSYM: dict[str, str] = {
 }
 
 
+FLAGSHIP_PRESETS: tuple[str, ...] = (
+    "office-1970s", "office-2020s", "office-2026",
+    "warehouse", "datacenter-hotswap", "fulfilment-center",
+)
+
 WORKPLACE_PRESETS: tuple[str, ...] = (
     "modern_office",
     "office_1970s",
@@ -470,6 +475,62 @@ class EmbodiedComputerEnv(gym.Env):
             include_depth=bool(self.render_mode),
         )
         return self._finish_step(res)
+
+    def program_human(
+        self, agent_id: str, *, strength: float = 1.0, mix: dict[str, float] | None = None,
+    ) -> dict[str, Any]:
+        """Set a person's motor policy without advancing time. Reset clears overrides.
+
+        Omit mix for automatic task selection. A sparse mix weights the trained
+        reach, speak, yield and rest edits. Strength zero selects the base network.
+        """
+        if not np.isfinite(strength) or not 0 <= strength <= 1:
+            raise ValueError("Motor strength must be in [0, 1]")
+        if mix is not None:
+            if set(mix) - {"reach", "speak", "yield", "rest"}:
+                raise ValueError("Unknown motor task")
+            mix = {k: float(v) for k, v in mix.items()}
+            if any(not np.isfinite(v) or v < 0 for v in mix.values()) or sum(mix.values()) > 1 + 1e-12:
+                raise ValueError("Expected nonnegative weights summing to at most one")
+        return self._sim.call({
+            "cmd": "program_human", "agent_id": agent_id,
+            "program": {"strength": float(strength), "mix": mix},
+        })["program"]
+
+    def set_human_task(
+        self, agent_id: str, kind: str, *, position_m: list[float] | np.ndarray | None = None,
+        seat_id: str | None = None,
+    ) -> dict[str, Any] | None:
+        """Replace an external goal without moving the person or advancing the clock.
+
+        Point goals use world coordinates in metres. Reach and inspection persist
+        until cleared or replaced. Seating requires a nearby, aligned seat pan.
+        """
+        point = None
+        if kind in ("approach_station", "inspect_target", "reach"):
+            xyz = np.asarray(position_m, dtype=float)
+            if xyz.shape != (3,) or not np.isfinite(xyz).all() or seat_id is not None:
+                raise ValueError("Expected three finite coordinates")
+            point = xyz.tolist()
+        elif kind == "use_seat":
+            if not seat_id or position_m is not None:
+                raise ValueError("Expected a seat id")
+        elif kind not in ("clear", "stand") or position_m is not None or seat_id is not None:
+            raise ValueError("Unsupported task or arguments")
+        return self._sim.call({
+            "cmd": "set_human_task", "agent_id": agent_id,
+            "task": {"kind": kind, "targetPos": point, "targetId": seat_id},
+        })["goal"]
+
+    def step_lift(self, travel_m: float):
+        """Advance one control interval toward the warehouse carriage target in metres."""
+        if not np.isfinite(travel_m) or not 0 <= travel_m <= 1.5:
+            raise ValueError("Expected travel in [0, 1.5] metres")
+        return self._finish_step(self._sim.call({
+            "cmd": "step", "action": [], "lift_target_m": float(travel_m),
+            "skip_render": self.render_mode is None, "include_depth": bool(self.render_mode),
+            "render_cameras": [self.camera] if self.render_mode else [],
+        }))
 
     def step_wrist(self, delta_radians: float):
         """Increment the last revolute arm motor target, preserving the grip and other axes."""

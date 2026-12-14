@@ -20,7 +20,6 @@ export {
   WORKPLACE_PRESETS,
   WORKPLACE_METADATA,
   HUMAN_LOOKS,
-  buildWorkplaceEnvironment,
 } from '../core/packages/domain/world/workplace-suite.js';
 
 export {
@@ -30,3 +29,4 @@ export {
 export {
   CausalityAuditor,
 } from '../core/packages/domain/world/physical-mechanics.js';
+export { buildWorkplaceEnvironment, mechanismPreset } from './flagship.mjs';

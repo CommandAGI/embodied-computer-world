@@ -1,0 +1,87 @@
+{
+  "generator": "examples/anatomy_cohort.mjs",
+  "population": "Synthetic independent adult parameters, uniform draws, seed 4527",
+  "protocol": "6 s apiece at 240 Hz. Last 90 control intervals at 20 Hz for walking metrics.",
+  "subjects": 256,
+  "groundReactionSamplesMatchedAt5Decimals": 23040,
+  "formerPeakIndentMm": {
+    "min": 15.53314,
+    "p05": 17.8725,
+    "median": 23.46574,
+    "p95": 25.76623,
+    "max": 25.98919
+  },
+  "mass": {
+    "min": 51.6158,
+    "p05": 55.02275,
+    "median": 74.88205,
+    "p95": 105.84022,
+    "max": 127.7622
+  },
+  "meanGroundReaction": {
+    "min": 0.99304,
+    "p05": 0.99532,
+    "median": 0.99957,
+    "p95": 1.00308,
+    "max": 1.00487
+  },
+  "peakGroundReaction": {
+    "min": 1.12863,
+    "p05": 1.1843,
+    "median": 1.30293,
+    "p95": 1.51757,
+    "max": 1.63439
+  },
+  "minGroundReaction": {
+    "min": 0.61399,
+    "p05": 0.6443,
+    "median": 0.74108,
+    "p95": 0.8115,
+    "max": 0.85071
+  },
+  "maxIndentMm": {
+    "min": 4.55585,
+    "p05": 5.15791,
+    "median": 7.28976,
+    "p95": 8.98626,
+    "max": 10.31954
+  },
+  "peakContactKPa": {
+    "min": 68.39859,
+    "p05": 80.51908,
+    "median": 108.48632,
+    "p95": 154.98536,
+    "max": 231.14809
+  },
+  "minHeadM": {
+    "min": 1.38278,
+    "p05": 1.41446,
+    "median": 1.56726,
+    "p95": 1.75802,
+    "max": 1.77942
+  },
+  "distanceM": {
+    "min": 2.91239,
+    "p05": 3.07434,
+    "median": 3.44804,
+    "p95": 3.97952,
+    "max": 4.89598
+  },
+  "activePassiveMm": {
+    "min": 1.60889,
+    "p05": 1.83222,
+    "median": 2.46884,
+    "p95": 3.5064,
+    "max": 4.15904
+  },
+  "breathRmsMm": {
+    "min": 0.49741,
+    "p05": 0.50986,
+    "median": 0.56563,
+    "p95": 0.63081,
+    "max": 0.65109
+  },
+  "increasingElbowResponseCount": 256,
+  "opposedGravityResponseCount": 256,
+  "limitations": "Sensitivity tests only. GRF in body weights is averaged per interval. Pressure and indentation are model estimates. No force plate or motion capture reference."
+}

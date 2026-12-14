@@ -28,7 +28,11 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { SimEngine } from '../core/packages/runtime/adapters/sim-engine.js';
 import { policySteps } from '../core/packages/runtime/adapters/sim-policy-step.js';
 import { bodyPose } from '../core/packages/domain/world/sim.js';
-import { OrganicAgentRuntime, ORGANIC_MOTOR_JOINTS } from '../core/packages/domain/world/organic-agent.js';
+import { SparsePoseTracker, computeWholeBodyFK } from '../core/packages/domain/world/sparse-pose-tracker.js';
+import { LiveBody, measuredPlacement, workspaceReference, StationController } from '../core/packages/domain/world/live-body.js';
+import { createHash } from 'node:crypto';
+import { compileMotorProgram } from '../core/packages/domain/world/motor-program.js';
+import { OrganicAgentRuntime } from '../core/packages/domain/world/organic-agent.js';
 import {
   MassMuscleCoordinator,
   OPENSIM_MUSCULOTENDON_ATLAS,
@@ -43,7 +47,7 @@ import { renderWorkstationView, bindRealMeshBundle, boundCadToBodyLooks, resolve
 import {
   DESK, KEYBOARD, MOUSEPAD, MOUSE, mousepadFrictionAt, mulberry32,
   buildWorkplaceEnvironment, auditWorkstationGrounding, HUMAN_LOOKS,
-  createDomainMechanisms, CausalityAuditor,
+  createDomainMechanisms, CausalityAuditor, mechanismPreset,
 } from './keyboard_layout.mjs';
 import { loadLocalCommandAGIDevice } from './device_loader.mjs';
 import { WebGLStudioRenderer, findChromeBinary } from './webgl_renderer.mjs';
@@ -102,108 +106,18 @@ const GLB_SLUG_ALIASES = Object.freeze({
 const __HOST_DIR = path.dirname(fileURLToPath(import.meta.url));
 const _TRAINED_WEIGHTS_CACHE = { loaded: false, motorWeights: null, massWeights: null };
 
-/**
- * Adapt GB10-trained `organic_human_motor.json` (`W`/`b`, 28->64->64->14) cleanly into
- * `OrganicMotorController.loadMotorPolicyWeights(...)` (`weight`/`bias`, 56-dim obsVec),
- * mapping shared features into exact slots and folding unmapped neutral features into layer-0 bias.
- */
-function adaptOrganicMotorWeights(raw) {
-  if (!raw || !Array.isArray(raw.layers) || raw.layers.length === 0) return null;
-  if (raw.layers[0].weight && raw.layers[0].bias) return raw;
-
-  const obsIdxByJoint = Object.fromEntries(ORGANIC_MOTOR_JOINTS.map((j, i) => [j, 10 + i]));
-  const inNameToObs56 = {
-    torso_pitch: 0,
-    torso_pitch_vel: 1,
-    torso_roll: 2,
-    torso_roll_vel: 3,
-    gaze_rel_yaw: 4,
-    gaze_rel_pitch: 5,
-    desired_weight_shift: 6,
-    fatigue_level: 7,
-    speech_rms_env: 9,
-    neck_yaw: obsIdxByJoint.neck_turn,
-    neck_pitch: obsIdxByJoint.neck_nod,
-    spine_yaw: obsIdxByJoint.spine_upper_twist,
-    spine_pitch: obsIdxByJoint.spine_upper,
-    r_shoulder_pitch: obsIdxByJoint.shoulder_r,
-    r_elbow_flex: obsIdxByJoint.elbow_r,
-    l_shoulder_pitch: obsIdxByJoint.shoulder_l,
-    l_elbow_flex: obsIdxByJoint.elbow_l,
-  };
-  const outNameToJoint = {
-    l_ankle_pitch: 'ankle_l',
-    r_ankle_pitch: 'ankle_r',
-    l_ankle_roll: null,
-    r_ankle_roll: null,
-    l_hip_pitch: 'hip_l',
-    r_hip_pitch: 'hip_r',
-    neck_yaw_cmd: 'neck_turn',
-    neck_pitch_cmd: 'neck_nod',
-    spine_yaw_cmd: 'spine_upper_twist',
-    spine_pitch_cmd: 'spine_upper',
-    r_shoulder_pitch_cmd: 'shoulder_r',
-    r_elbow_flex_cmd: 'elbow_r',
-    l_shoulder_pitch_cmd: 'shoulder_l',
-    l_elbow_flex_cmd: 'elbow_l',
-  };
-
-  const obsDim = 10 + 2 * ORGANIC_MOTOR_JOINTS.length;
-  const obsMean = new Array(obsDim).fill(0);
-  const obsStd = new Array(obsDim).fill(1);
-  const inNames = raw.input_names ?? [];
-  const inMean = raw.input_mean ?? [];
-  const inStd = raw.input_std ?? [];
-
-  const l0 = raw.layers[0];
-  const W0 = l0.W;
-  const b0 = [...l0.b];
-  const W0Lifted = W0.map(() => new Array(obsDim).fill(0));
-  for (let k = 0; k < inNames.length; k++) {
-    const slot = inNameToObs56[inNames[k]];
-    const mu = Number.isFinite(inMean[k]) ? inMean[k] : 0;
-    const sd = Number.isFinite(inStd[k]) && inStd[k] > 1e-8 ? inStd[k] : 1;
-    if (slot !== undefined) {
-      obsMean[slot] = mu;
-      obsStd[slot] = sd;
-      for (let o = 0; o < W0.length; o++) W0Lifted[o][slot] = W0[o][k];
-    } else {
-      const z0 = -mu / sd;
-      for (let o = 0; o < W0.length; o++) b0[o] += W0[o][k] * z0;
-    }
-  }
-
-  const layers = raw.layers.map((l, idx) => ({
-    weight: idx === 0 ? W0Lifted : l.W,
-    bias: idx === 0 ? b0 : l.b,
-    activation: idx < raw.layers.length - 1 ? 'elu' : 'linear',
-  }));
-  const jointOrder = (raw.output_names ?? []).map(n => outNameToJoint[n] ?? null);
-
-  return {
-    schema: raw.schema,
-    obsMean,
-    obsStd,
-    layers,
-    jointOrder,
-    actionScale: 0.12,
-    metadata: raw.metadata ?? {},
-  };
-}
-
 /** Lazily load trained organic motor & 74-muscle MASS weights once (cwd-independent). */
 function loadTrainedOrganicWeights() {
   if (_TRAINED_WEIGHTS_CACHE.loaded) return _TRAINED_WEIGHTS_CACHE;
   _TRAINED_WEIGHTS_CACHE.loaded = true;
   const motorPath = path.resolve(__HOST_DIR, '../benchmarks/results/organic_human_motor.json');
   const massPath = path.resolve(__HOST_DIR, '../benchmarks/results/mass_muscle_coordinator.json');
-  try {
-    if (fs.existsSync(motorPath)) {
-      const rawMotor = JSON.parse(fs.readFileSync(motorPath, 'utf-8'));
-      _TRAINED_WEIGHTS_CACHE.motorWeights = adaptOrganicMotorWeights(rawMotor);
-    }
-  } catch {
-    _TRAINED_WEIGHTS_CACHE.motorWeights = null;
+  if (fs.existsSync(motorPath)) {
+    const data=fs.readFileSync(motorPath);
+    const editPath=path.join(path.dirname(motorPath),'motor_edits.json');
+    const edits=fs.existsSync(editPath) ? JSON.parse(fs.readFileSync(editPath,'utf8')) : null;
+    const matched=edits?.base_sha256===createHash('sha256').update(data).digest('hex');
+    _TRAINED_WEIGHTS_CACHE.motorWeights=compileMotorProgram(JSON.parse(data),matched ? edits : null);
   }
   try {
     if (fs.existsSync(massPath)) {
@@ -212,10 +126,12 @@ function loadTrainedOrganicWeights() {
   } catch {
     _TRAINED_WEIGHTS_CACHE.massWeights = null;
   }
+  const trackerPath = path.resolve(__HOST_DIR, '../benchmarks/results/sparse_pose_tracker.json');
+  if (fs.existsSync(trackerPath)) _TRAINED_WEIGHTS_CACHE.tracker = JSON.parse(fs.readFileSync(trackerPath, 'utf-8'));
   return _TRAINED_WEIGHTS_CACHE;
 }
 
-class CommandAGISimSession {
+export class CommandAGISimSession {
   constructor() {
     this.engine = null;
     this.built = null;
@@ -441,7 +357,7 @@ class CommandAGISimSession {
         id: h.id,
         device: this.humanDev.definition.id,
         at: h.at,
-        yaw: h.yaw,
+        yaw: h.yaw, look: h.look,
       }));
       return { humanRobots, humanPolicies: ws.humanPolicies ?? [], humanList: ws.humans };
     };
@@ -458,6 +374,7 @@ class CommandAGISimSession {
         const person = fl
           ? { ...fl, look: h.look }
           : { id: h.id, definition: this.humanDev.definition, at: h.at, yaw: h.yaw, look: h.look, carried: new Map() };
+        person.look = { ...person.look, liveSoftTissue: true };
         const sk = skinnedLook(person, this.humanDev.glbMeshes, this.engine.scene.bodies);
         if (sk) out.push(sk);
       }
@@ -517,7 +434,7 @@ class CommandAGISimSession {
         constraints: ws.constraints,
         contacts: ws.contacts,
         particles: ws.particles,
-        robots: allHumans.map(h => ({ id: h.id, device: this.humanDev.definition.id, at: h.at, yaw: h.yaw })),
+        robots: allHumans.map(h => ({ id: h.id, device: this.humanDev.definition.id, at: h.at, yaw: h.yaw, look: h.look })),
         policies: [opPolicy, ...extraPolicies],
         ...(this.config.multiphysicsConfig ? { multiphysics: this.config.multiphysicsConfig } : {}),
       };
@@ -941,6 +858,7 @@ class CommandAGISimSession {
       );
     }
 
+    this.liftTarget=0;
     this.cache = new Map();
     this.stepCount = 0;
     this.pressedKeys = new Set();
@@ -1103,9 +1021,15 @@ class CommandAGISimSession {
     this._lastVibration = this.audio.endEffectorPerturbation('robot-forearm');
     this._proxyActuatorAccounting = null;
 
+    this.liveBodies = new Map();
+    for (const skin of this.skinnedLooks ?? []) {
+      if (skin.softTissueSolver && this.engine.bodies.has(skin.unit+'-pelvis')) {
+        this.liveBodies.set(skin.unit, new LiveBody(skin, this.engine));
+      }
+    }
     // Initialize live bottom-up OrganicAgentRuntime + 74-muscle MassMuscleCoordinator when humans are enabled
     if (this.config.includeHumans && wsHumanAgents.length > 0) {
-      const { motorWeights, massWeights } = loadTrainedOrganicWeights();
+      const { motorWeights, massWeights, tracker } = loadTrainedOrganicWeights();
       this.organicRuntime = new OrganicAgentRuntime({
         sampleRate: this.config.audioRate,
         seed: this.config.seed,
@@ -1124,11 +1048,16 @@ class CommandAGISimSession {
           coord.loadWeights(massWeights);
         }
         this.massCoordinators.set(agent.id, coord);
+        const live = this.liveBodies.get(agent.id);
+        if (live && tracker) {
+          live.tracker = new SparsePoseTracker({weights:tracker, morphology:{height_m:agent.look?.height_m},
+            smoothingAlpha:.62, maxJointVelRadS:3.8});
+        }
       }
       // Register static architectural walls/partitions for visual & acoustic line-of-sight occlusion
       for (const b of wsStaticBodies) {
         if (!b?.id || b.id === 'arch-room' || b.shape?.type !== 'box') continue;
-        if (/^(wall-|rack-|partition-|pillar-|arch-)/.test(b.id)) {
+        if (/^(?:hall-)?(?:wall-|rack-|partition-|pillar-|arch-|side-wall|front-wall|back-wall)/.test(b.id)) {
           this.organicRuntime.addWall(b);
         }
       }
@@ -1149,7 +1078,7 @@ class CommandAGISimSession {
       lab:{...this.interactiveSpec?.lab,gravity:Math.abs(this.engine.scene.gravity?.[2] ?? -9.81)},
       exam: this.interactiveSpec?.exam ?? (this.interactiveSpec?.paperSheet ? { rect: this.interactiveSpec.paperSheet } : {}),
     };
-    this.mechanisms = createDomainMechanisms(this.config.envPreset, mechSpec);
+    this.mechanisms = createDomainMechanisms(mechanismPreset(this.config.envPreset), mechSpec);
     if (this.mechanisms.piano) {
       this.mechanisms.piano._ensureAudioRegistered(this.audio.engine);
     }
@@ -2041,6 +1970,11 @@ class CommandAGISimSession {
         cameraPresets: this.cameraPresets,
       });
       const hideIds = isEgocentric && excludeBodyId ? [excludeBodyId] : [];
+      for (const [id, live] of this.liveBodies) {
+        if (!live.dirty || !live.visual) continue;
+        if (!await this.webgl.updateHumanTissuePose(id,live.visual)) throw Error('Missing skin for '+id);
+        live.dirty = false;
+      }
       const jpegBuf = await this.webgl.render({
         engine: this.engine,
         frame,
@@ -2183,6 +2117,15 @@ class CommandAGISimSession {
       : null;
 
     const organicAgents = this._getOrganicAgentsTelemetry();
+    const carriage=this.engine.bodies.get('forklift-parked-carriage');
+    const load=this.engine.bodies.get('staged-load');
+    const lift=carriage && load ? {
+      target_m:this.liftTarget,
+      carriage_z_m:carriage.rb.translation().z,
+      load_z_m:load.rb.translation().z,
+      load_mass_kg:load.rb.mass(),
+      load_velocity_m_s:load.rb.linvel().z,
+    } : null;
     const multiphysics = this._getMultiphysicsTelemetry();
 
     if (stateOnly) {
@@ -2210,7 +2153,7 @@ class CommandAGISimSession {
       };
       if (this.hardware?.length && this.hardwareState) resp.hardware = this.hardwareState;
       const telemetry = this.mechanisms?.getTelemetry?.() ?? null;
-      if (telemetry !== null) resp.domain_telemetry = telemetry;
+      if (telemetry !== null || lift) resp.domain_telemetry = lift ? {...telemetry,lift} : telemetry;
       if (organicAgents !== null) resp.organic_agents = organicAgents;
       if (multiphysics !== null) resp.multiphysics = multiphysics;
       return resp;
@@ -2230,7 +2173,7 @@ class CommandAGISimSession {
       acoustic_profile: this.acousticProfile,
       has_computer: this.hasComputer,
       furniture_spec: this.furnitureSpec ?? null,
-      domain_telemetry: this.mechanisms?.getTelemetry?.() ?? null,
+      domain_telemetry: lift ? {...this.mechanisms?.getTelemetry?.(),lift} : this.mechanisms?.getTelemetry?.() ?? null,
       causality_report: causalityReport,
       physical_integrity: this.physicalIntegrity,
       embodiment_capabilities: this.embodimentCapabilities,
@@ -2372,7 +2315,10 @@ class CommandAGISimSession {
     const worldBodies = this._buildOrganicWorldBodies(frame);
     const organicAcousticEvents = this._buildOrganicAcousticEvents(acousticEvents, externalSound, this.engine.t);
 
+    const physicalAgents = new Map();
+    for (const [id,live] of this.liveBodies) physicalAgents.set(id,measuredPlacement(live));
     this._lastOrganicStep = this.organicRuntime.step({
+      physicalAgents,
       dt: dtControl,
       simTime: this.engine.t,
       worldBodies,
@@ -2383,19 +2329,44 @@ class CommandAGISimSession {
     const motorSet = {};
     for (const [agentId, agent] of this.organicRuntime.agents.entries()) {
       const coord = this.massCoordinators?.get(agentId);
+      let commands=agent.motor.joints;
+      let walking=false;
       if (coord) {
-        const q = {};
-        const qd = {};
-        const qDes = {};
-        for (const dof of MASS_SKELETAL_DOFS) {
-          const val = agent.motor.joints[dof];
-          const vel = agent.motor.jointVel[dof];
-          const act = agent.motor.activations[dof];
-          q[dof] = Number.isFinite(val) ? val : 0.0;
-          qd[dof] = Number.isFinite(vel) ? vel : 0.0;
-          qDes[dof] = q[dof] + (Number.isFinite(act) ? act : 0.0);
+        const live = this.liveBodies.get(agentId);
+        const { q, qd } = live?.measure(frame) ?? { q: agent.motor.joints, qd: agent.motor.jointVel };
+        if (live) {
+          const placement=physicalAgents.get(agentId);
+          const ref=workspaceReference(agent,{...placement,q},live.reference,dtControl);
+          commands={...ref.q};
+          live.reference=ref.q;
+          let residual=null;
+          if (live.tracker) {
+            const targets=computeWholeBodyFK(ref.q,live.tracker.morphology).keypoints;
+            const tracked=live.tracker.track({targets,qCurr:q,dt:dtControl,computeFk:true});
+            residual=tracked.trackingError.posRmseMm;
+            const blend=.65*Math.exp(-Math.pow(residual/65,2));
+            for (const name of Object.keys(commands)) {
+              if (!/^(shoulder|elbow|wrist|spine_upper|neck)/.test(name)) continue;
+              commands[name]+=blend*Math.max(-.23,Math.min(.23,tracked.qTargetMap[name]-commands[name]));
+            }
+          }
+          const motion=this._lastOrganicStep.locomotion[agentId];
+          live.station??=new StationController();
+          live.station.step({engine:this.engine,agent,measured:placement,peers:physicalAgents,motion,commands,dt:dtControl});
+          const {heading,vx,vy,turn}=motion;
+          walking=turn || Math.hypot(vx,vy)>.02;
+          if (walking || live.walking) {
+            this.engine.apply({verb:'assist',body:agentId+'-pelvis',heading,vx,vy,gait:walking?1:0,free_arms:!ref.gesture});
+          }
+          live.walking=walking;
+          live.control={...motion,walking,gesture:ref.gesture,trackerResidualMm:residual,
+            motorGates:agent.motor.activeMotorGates??null};
         }
-        const mOut = coord.step({ q, qd, qDes, dt: dtControl });
+        const qDes = {};
+        for (const dof of MASS_SKELETAL_DOFS)
+          qDes[dof] = commands[dof] ?? q[dof] ?? 0;
+        const mOut = coord.step({ q, qd, qDes, dt: live?.elapsed || dtControl });
+        live?.solve(mOut, agent.bio.physiology);
         const acts = mOut.activations;
         const fats = mOut.fatigue;
         const nM = acts.length;
@@ -2442,7 +2413,8 @@ class CommandAGISimSession {
       }
 
       // Apply live joint targets via SimEngine's physical joint motors (NEVER teleporting bodies!)
-      for (const [jKey, val] of Object.entries(agent.motor.joints)) {
+      for (const [jKey, val] of Object.entries(commands)) {
+        if (walking && /^(hip|knee|ankle|spine_lower$)/.test(jKey)) continue;
         if (!Number.isFinite(val)) continue;
         const cid = `${agentId}-${jKey.replace(/_/g, '-')}`;
         const m = this.engine.motorOf?.(cid);
@@ -2519,6 +2491,10 @@ class CommandAGISimSession {
     for (const [id, t] of Object.entries(base)) {
       out[id] = {
         ...t,
+        movement: this.liveBodies.get(id)?.control ?? null,
+        measuredJoints: this.liveBodies.get(id)?.q ?? null,
+        measuredJointSpeeds: this.liveBodies.get(id)?.qd ?? null,
+        tissue: this.liveBodies.get(id)?.telemetry ?? null,
         mass_muscles: this._massMuscleTelemetry?.get(id) ?? null,
         active_utterances: activeUtts.filter(u => u.speakerId === id),
       };
@@ -2548,7 +2524,38 @@ class CommandAGISimSession {
     };
   }
 
+  controlHuman(req) {
+    const agent=this.organicRuntime?.agents.get(req.agent_id);
+    if(!agent || !this.liveBodies.has(req.agent_id))throw Error('Unknown live human '+req.agent_id);
+    if(req.cmd==='program_human')return {ok:true,program:agent.motor.programMotor(req.program)};
+    const {kind,targetPos,targetId}=req.task;
+    if(kind==='use_seat'){
+      const seat=this.engine.bodies.get(targetId)?.spec;
+      if(!seat || (seat.type!=='fixed' && !/^chair-hall-chair-\d+-pan$/.test(targetId)) || !/chair|bench|seat|stool/.test(targetId) ||
+          !(seat.at[2]+seat.shape.hz>=.42 && seat.at[2]+seat.shape.hz<=.50))
+        throw Error('Expected a supported seat pan');
+    }
+    if(kind==='approach_station'){
+      const floor=this.engine.bodies.get('floor')?.spec;
+      if(!floor || !Array.isArray(targetPos) || Math.abs(targetPos[0]-floor.at[0])>floor.shape.hx-.2 ||
+          Math.abs(targetPos[1]-floor.at[1])>floor.shape.hy-.2)throw Error('Destination outside the floor');
+    }
+    const goal=this.organicRuntime.setTask(agent.id,req.task);
+    return {ok:true,goal};
+  }
+
   async step(req) {
+    if(req.lift_target_m!=null){
+      const lift=this.engine.motorOf('forklift-parked-lift');
+      const goal=req.lift_target_m;
+      if(!lift?.drive)throw Error('This scene has no lift carriage');
+      const [lo,hi]=lift.spec.limits;
+      if(!Number.isFinite(goal)||goal<lo||goal>hi)throw Error('Invalid lift travel');
+      // Slew-limit the prismatic drive. The command never moves the load.
+      const travel=.36/this.config.controlHz;
+      this.liftTarget+=Math.max(-travel,Math.min(travel,goal-this.liftTarget));
+      this.engine.apply({verb:'motors',set:{'forklift-parked-lift':{target:this.liftTarget}}});
+    }
     if (req.wrist_delta != null && !this.nativeRobot) throw Error("Wrist roll requires a native arm");
     // Update live OS framebuffer if provided
     if (req.screen_rgb_b64 && req.screen_w && req.screen_h) {
@@ -2641,6 +2648,7 @@ class CommandAGISimSession {
         if (this.policies) this.policies.tick();
         this._applyMouseRealism(dtPhys);
         this.engine.step();
+        for (const live of this.liveBodies.values()) live.sample();
         if ((s + 1) % 3 === 0 || s === substeps - 1) {
           lastFrame = this.engine.frame(this.engine.tmpFrame);
           mouseState = this._processContactsAndPeripherals(lastFrame, peripheralEvents, acousticEvents, dtPhys * 3);
@@ -2690,6 +2698,7 @@ class CommandAGISimSession {
         this.policies.tick();
         this._applyMouseRealism(dtPhys);
         this.engine.step();
+        for (const live of this.liveBodies.values()) live.sample();
         if ((s + 1) % 6 === 0 || s === substeps - 1) {
           lastFrame = this.engine.frame(this.engine.tmpFrame);
           mouseState = this._processContactsAndPeripherals(lastFrame, peripheralEvents, acousticEvents, dtPhys * 6);
@@ -2734,6 +2743,7 @@ class CommandAGISimSession {
         if (this.policies) this.policies.tick();
         this._applyMouseRealism(dtPhys);
         this.engine.step();
+        for (const live of this.liveBodies.values()) live.sample();
         if ((s + 1) % 3 === 0 || s === substeps - 1) {
           lastFrame = this.engine.frame(this.engine.tmpFrame);
           mouseState = this._processContactsAndPeripherals(lastFrame, peripheralEvents, acousticEvents, dtPhys * 3);
@@ -2784,6 +2794,7 @@ class CommandAGISimSession {
         if (this.policies) this.policies.tick();
         this._applyMouseRealism(dtPhys);
         this.engine.step();
+        for (const live of this.liveBodies.values()) live.sample();
         if ((s + 1) % 3 === 0 || s === substeps - 1) {
           lastFrame = this.engine.frame(this.engine.tmpFrame);
           mouseState = this._processContactsAndPeripherals(lastFrame, peripheralEvents, acousticEvents, dtPhys * 3);
@@ -2799,6 +2810,13 @@ class CommandAGISimSession {
     if (!this.hardware.length) this.mechanisms.step({}, dtControl, false);
     if (this.organicRuntime) {
       this._stepOrganicRuntime(frameAfter, dtControl, acousticEvents, req.external_sound ?? null, wantAudio, samples);
+    }
+    for (const live of this.liveBodies.values()) {
+      if (live.elapsed) { // user-controlled operator
+        live.measure(frameAfter);
+        live.solve(null, null);
+      }
+      live.dirty = true;
     }
     this._auditDynamicBodies(frameAfter, dtControl);
     await this._syncDynamicVisualsToWebgl();
@@ -2909,6 +2927,7 @@ async function main() {
       if (req.cmd === 'init') res = await session.init(req);
       else if (req.cmd === 'reset') res = await session.reset(req);
       else if (req.cmd === 'step') res = await session.step(req);
+      else if (req.cmd === 'program_human' || req.cmd === 'set_human_task') res = session.controlHuman(req);
       else if (req.cmd === 'get_keys') res = session.getKeyPositions();
       else if (req.cmd === 'get_paper_rgb') res = session.getPaperRgb(req);
       else if (req.cmd === 'render') res = await session.renderExtra(req);
@@ -2926,7 +2945,7 @@ async function main() {
   }
 }
 
-main().catch(err => {
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main().catch(err => {
   process.stderr.write(String(err?.stack || err) + '\n');
   process.exit(1);
 });

@@ -1,0 +1,38 @@
+{
+  "target": "BiomechanicalMotorTeacher upper-body commands, RMSE in radians",
+  "training_samples": 480000,
+  "validation_samples": 64000,
+  "scales": [
+    0.9139363098808307,
+    1.0,
+    1.0,
+    0.8988232332482297
+  ],
+  "held_out": {
+    "all": {
+      "samples": 96000,
+      "baseline": 0.018732868975182036,
+      "edited": 0.01840769296778413
+    },
+    "reach": {
+      "samples": 23224,
+      "baseline": 0.03139025941085982,
+      "edited": 0.030945140075505854
+    },
+    "speech": {
+      "samples": 21140,
+      "baseline": 0.012475567149689544,
+      "edited": 0.012035227030101417
+    },
+    "yield": {
+      "samples": 17764,
+      "baseline": 0.010828248527674916,
+      "edited": 0.010592874820464084
+    },
+    "rest": {
+      "samples": 9709,
+      "baseline": 0.007067166064659132,
+      "edited": 0.006910193879070321
+    }
+  }
+}

@@ -13,7 +13,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { shapeMesh } from '../core/packages/domain/world/sim-mesh.js';
+import { shapeMesh, framePoser } from '../core/packages/domain/world/sim-mesh.js';
 import { forward, quatOf } from '../core/packages/domain/world/sim-robots.js';
 import { bodyPose } from '../core/packages/domain/world/sim.js';
 import { OFFICE_MONITOR, OFFICE_MOUSE } from '../core/packages/domain/world/office-workstation.js';
@@ -66,7 +66,8 @@ export class WebGLStudioRenderer {
       const rel = cleanUrl === '/' ? 'sim_host/webgl_studio.html' : cleanUrl.replace(/^\/+/, '');
       const filePath = path.resolve(REPO_ROOT, rel);
       if (!(filePath.startsWith(path.join(REPO_ROOT,'node_modules/three/')) ||
-            filePath===path.join(HERE,'webgl_studio.html')) || !fs.existsSync(filePath) || !fs.statSync(filePath).isFile()) {
+            filePath===path.join(HERE,'webgl_studio.html') ||
+            filePath===path.join(REPO_ROOT,'core/packages/domain/world/garment-drape.js')) || !fs.existsSync(filePath) || !fs.statSync(filePath).isFile()) {
         res.writeHead(404);
         res.end('not found');
         return;
@@ -201,8 +202,15 @@ export class WebGLStudioRenderer {
     const skip = new Set(skipBodyIds || []);
     if (bodyLooks?.has?.('mon-base')) skip.add('mon-neck');
     const skinned = [];
+    this._garmentSets = new Map();
     if (skinnedLooks?.length) {
       const toB64 = ta => Buffer.from(ta.buffer, ta.byteOffset, ta.byteLength).toString('base64');
+      const drape = spec => {
+        if (!spec) return null;
+        this._garmentSets.set(spec.id,spec.count);
+        return Object.fromEntries(Object.entries(spec).map(([key,value])=>
+          [key,ArrayBuffer.isView(value)?toB64(value):value]));
+      };
       const imgToDataUrl = im => (im?.bytes ? `data:${im.mimeType || 'image/jpeg'};base64,${Buffer.from(im.bytes).toString('base64')}` : null);
       for (const sk of skinnedLooks) {
         for (const sid of sk.slots) skip.add(sid);
@@ -244,6 +252,10 @@ export class WebGLStudioRenderer {
             }
             return {
               name: m.name,
+              face: m.face?.map(f => ({name:f.name,idx:toB64(f.idx),d:toB64(f.d)})),
+              follow: drape(m.follow),
+              strands: drape(m.strands),
+              binding: m.tissueBinding ? {ids:toB64(m.tissueBinding.ids), weights:toB64(m.tissueBinding.weights)} : null,
               restB64: toB64(m.rest),
               restNormalsB64: toB64(m.restNormals),
               indexB64: toB64(m.index),
@@ -328,6 +340,7 @@ export class WebGLStudioRenderer {
       : null;
 
     const payload = {
+      rightX: (scene.bodies.find(b=>b.id==='side-wall-r')?.at[0] ?? 2.24)-.05,
       assets: await roomAssets(envTheme,this.download),
       items,
       skinned,
@@ -419,8 +432,16 @@ export class WebGLStudioRenderer {
     }
     const pset = engine.particles?.[0]?.set;
     const dust = pset && pset.count ? Array.from(pset.x.slice(0, pset.count * 3), v => Math.round(v * 10000) / 10000) : [];
+    const {faceOf,clothAt} = framePoser(engine.layout,frame);
+    // Send only the simulated nodes. Rest offsets and interpolation weights
+    // stay resident with the mesh over the lifetime of the scene.
+    const particles = {};
+    for (const [id,count] of this._garmentSets ?? []) {
+      if (clothAt(id,0)) particles[id]=Array.from({length:count},(_,i)=>clothAt(id,i));
+    }
+    const faces = Object.fromEntries((engine.layout.faces ?? []).map(f=>[f.unit,faceOf(f.unit)]));
     const jpegB64 = await this._eval(
-      `window.renderFrame(${JSON.stringify({ poses, dust, cameraSpec, width, height, hideIds })})`
+      `window.renderFrame(${JSON.stringify({ poses, particles, faces, dust, cameraSpec, width, height, hideIds })})`
     );
     return Buffer.from(jpegB64, 'base64');
   }

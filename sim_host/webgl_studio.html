@@ -10,6 +10,8 @@
 <body>
 <script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
 <script type="module">
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { SSAOPass } from 'three/addons/postprocessing/SSAOPass.js';
@@ -17,6 +19,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { drapeGarments } from '/core/packages/domain/world/garment-drape.js';
 import * as THREE from '/node_modules/three/build/three.module.js';
 
 // Z-up coordinate system matching CommandAGI SimEngine (metres, Z up, +Y forward toward monitor!)
@@ -64,7 +67,18 @@ const rimLight = new THREE.DirectionalLight(0xffe7c8, 0.42);
 rimLight.position.set(0.2, 1.8, 1.8);
 scene.add(rimLight);
 
-const camera = new THREE.PerspectiveCamera(46, 960 / 540, 0.02, 20);
+// Broad highlights follow the dimensions of the glazing and ceiling diffuser.
+// The smaller directional component supplies the shadow map.
+RectAreaLightUniformsLib.init();
+const windowLight = new THREE.RectAreaLight(0xd5e6ff, 0, 2.04, 1.70);
+const pendant = new THREE.RectAreaLight(0xffecd7, 0, 1.38, .072);
+pendant.position.set(0,.45,2.407);
+const bounce = new THREE.RectAreaLight(0xffdbc1,0,3.6,3.2);
+bounce.position.set(0,0,.015);
+bounce.rotation.x=Math.PI;
+scene.add(windowLight,pendant,bounce);
+
+const camera = new THREE.PerspectiveCamera(46, 960 / 540, 0.02, 150);
 
 const room = new RoomEnvironment();
 const generator = new THREE.PMREMGenerator(renderer);
@@ -91,47 +105,69 @@ composer.addPass(new OutputPass());
 // Height and roughness share the same seeded surface field. CAD triangle
 // soups have no UVs, so project each face along its dominant normal.
 const grain = new Map();
-function finish(geometry, material, id, maps) {
+function finish(geometry, material, id, maps, surface) {
   if (Array.isArray(material) || material.transparent) return;
-  const kind = material.metalness>.55 ? 'brush' : /desk|table|cabinet|piano/.test(id) ? 'wood' :
+  const kind = surface==='wood'?'wood':surface==='cloth'?'weave':material.metalness>.55 ? 'brush' : /desk|table|cabinet|piano/.test(id) ? 'wood' :
     /mousepad|carpet/.test(id) ? 'weave' : /paper|notebook/.test(id) ? 'paper' :
     /screen|monitor/.test(id) ? 'glass' : /floor|wall/.test(id) ? 'stone' : null;
   if (!kind) return;
-  if (!geometry.attributes.uv) {
+  if (!geometry.attributes.uv || (!material.map && !geometry.index && !id.startsWith('key-'))) {
     const p=geometry.attributes.position, n=geometry.attributes.normal;
     const uv=new Float32Array(p.count*2);
     for (let i=0;i<p.count;i+=3) {
       const a=Math.abs(n.getX(i)), b=Math.abs(n.getY(i)), c=Math.abs(n.getZ(i));
+      const rate=kind==='wood'?1.2:kind==='weave'?7:kind==='brush'?5:2;
       for (let j=i;j<i+3;j++) {
-        uv[2*j]=3*(a>b && a>c?p.getY(j):p.getX(j));
-        uv[2*j+1]=3*(c>a && c>b?p.getY(j):p.getZ(j));
+        const u=a>b && a>c?p.getY(j):p.getX(j);
+        const v=c>a && c>b?p.getY(j):p.getZ(j);
+        uv[2*j]=rate*(surface==='wood'?v:u);
+        uv[2*j+1]=rate*(surface==='wood'?u:v);
       }
     }
     geometry.setAttribute('uv',new THREE.BufferAttribute(uv,2));
   }
   if (!grain.has(kind)) {
-    const size=256, values=new Uint8Array(size*size*4);
+    const size=512, values=new Uint8Array(size*size*4), albedo=new Uint8Array(values.length);
+    const tau=2*Math.PI/size;
     let seed=4523;
     for (let y=0;y<size;y++) for (let x=0;x<size;x++) {
       seed=(Math.imul(1664525,seed)+1013904223)>>>0;
       const noise=seed/4294967296-.5;
-      const rings=Math.sin(.43*y+4*Math.sin(.02454*x)+.6*Math.sin(.15*y));
-      const v=kind==='brush'?Math.sin(2.44*y)+noise*.3:
-        kind==='weave'?Math.cos(x*Math.PI/2)*Math.cos(y*Math.PI/2):
-        kind==='wood'?rings*.6+noise*.5:kind==='stone'?Math.sin(x*.05+y*.12)*.35+noise:
-        kind==='glass'?Math.sin(Math.hypot(x-96,y-198)*1.42)*Math.exp(-((x-96)**2+(y-198)**2)/1800):noise;
-      values.set([128+v*65,207+v*32,128,255],4*(x+y*size));
+      const u=x*tau,w=y*tau;
+      const cross=Math.sin(3*u+2*Math.sin(2*w))+.5*Math.sin(7*u-5*w);
+      const rings=35*w+2.6*cross+.85*Math.sin(11*w+Math.sin(u));
+      const fiber=Math.sin(127*w+3*Math.sin(5*w-u)+cross);
+      const v=kind==='brush'?Math.sin(178*w+Math.sin(u))*.68+noise*.4:
+        kind==='weave'?Math.cos(x*Math.PI/2)*Math.cos(y*Math.PI/2)+noise*.22:
+        kind==='wood'?Math.sin(rings)*.35+fiber*.24+noise*.55:
+        kind==='stone'?cross*.17+noise:
+        kind==='glass'?Math.sin(Math.hypot(x-196,y-398)*1.42)*Math.exp(-((x-196)**2+(y-398)**2)/3800):noise;
+      const i=4*(x+y*size);
+      values.set([128+v*65,224+v*24,128,255],i);
+      const luma=kind==='wood'?226+13*v+10*Math.cos(w*7+cross)+5*cross:241+11*v;
+      albedo.set([luma,luma,luma,255],i);
     }
+    const diffuse=new THREE.DataTexture(albedo,size,size);
+    diffuse.wrapS=diffuse.wrapT=THREE.RepeatWrapping;
+    diffuse.generateMipmaps=true;
+    diffuse.minFilter=THREE.LinearMipmapLinearFilter;
+    diffuse.magFilter=THREE.LinearFilter;
+    diffuse.anisotropy=8;
+    diffuse.needsUpdate=true;
+    sharedTextures.add(diffuse);
     const tex=new THREE.DataTexture(values,size,size);
     tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
     tex.generateMipmaps=true;
     tex.minFilter=THREE.LinearMipmapLinearFilter;
     tex.magFilter=THREE.LinearFilter;
     tex.needsUpdate=true;
-    grain.set(kind,tex);
+    tex.anisotropy=8;
+    grain.set(kind,{tex,diffuse});
     sharedTextures.add(tex);
   }
-  material.bumpMap=material.roughnessMap=grain.get(kind);
+  const {tex,diffuse}=grain.get(kind);
+  material.bumpMap=material.roughnessMap=tex;
+  if (!material.map && kind!=='glass') material.map=diffuse;
   material.bumpScale=kind==='glass'?.000015:kind==='stone'?.001:.00024;
   if (id==='floor' && maps.diff) {
     material.map=maps.diff;
@@ -1190,7 +1226,10 @@ const luminaires = new Map();
 window.setRoomLightIntensity = (level) => {
   const lv = Math.max(0, Math.min(1.5, Number(level)));
   const scale = 0.16 + 0.84 * lv;
-  scene.environmentIntensity=.42*scale;
+  scene.environmentIntensity=.34*scale;
+  pendant.intensity=13*lv;
+  bounce.intensity=.26*scale;
+  windowLight.intensity=baseLighting.window??0;
   for (const [material, power] of luminaires) material.emissiveIntensity = power * lv;
   keyLight.intensity = baseLighting.key * scale;
   hemi.intensity = baseLighting.hemi * (0.28 + 0.72 * lv);
@@ -1371,6 +1410,16 @@ window.initScene = async (payload) => {
     rimLight.position.set(0.2, 1.8, 1.8);
   }
 
+  const hasDaylight=!['datacenter','trading','creative_studio'].includes(window.__envTheme);
+  const rightX=payload.rightX??2.19;
+  windowLight.position.set(rightX-.11,.35,1.50);
+  windowLight.lookAt(0,.35,1.50);
+  baseLighting.window=hasDaylight?2.6:0;
+  baseLighting.key*=.77;
+  baseLighting.fill*=.68;
+  baseLighting.rim*=.74;
+  if (hasDaylight) keyLight.position.set(rightX-.2,-.40,2.28);
+  window.setRoomLightIntensity(1);
   cableAnchor = hasComputerScene ? (payload.cableAnchor || [0.25, 0.70, 0.746]) : null;
   const keyMeta = payload.keyMeta || {};
 
@@ -1398,7 +1447,11 @@ window.initScene = async (payload) => {
     for (const part of item.parts) {
       let geom;
       if (part.box) {
-        geom = new THREE.BoxGeometry(part.box[0] * 2, part.box[1] * 2, part.box[2] * 2);
+        const [w,d,h]=part.box.map(v=>v*2);
+        const radius=Math.min(.003,Math.min(w,d,h)*.12);
+        geom = /wall|floor|baseboard|glass/.test(item.id) || radius<.0002
+          ? new THREE.BoxGeometry(w,d,h)
+          : new RoundedBoxGeometry(w,d,h,2,radius);
       } else if (part.cyl) {
         geom = new THREE.CylinderGeometry(part.cyl[0], part.cyl[0], part.cyl[1] * 2, 24);
         geom.rotateX(Math.PI / 2); // align Three cylinder Y-axis -> SimEngine Z-axis
@@ -1437,14 +1490,14 @@ window.initScene = async (payload) => {
         mat = makeMaterialForBody({ id: item.id, color: part.color || item.color, material: part.material });
       }
 
-      finish(geom,mat,item.id,maps);
+      finish(geom,mat,item.id,maps,part.material?.surface);
       if (item.id === 'arch-room' && part.material?.emissive) {
         // Exclude daylight glazing from the switched lighting circuit.
         geom.computeBoundingBox();
         if (geom.boundingBox.min.z > 2.4) luminaires.set(mat, mat.emissiveIntensity);
       }
       const mesh = new THREE.Mesh(geom, mat);
-      mesh.castShadow = !['floor', 'back-wall', 'side-wall-r', 'mousepad'].includes(item.id);
+      mesh.castShadow = !['floor','back-wall','side-wall-r','front-wall','side-wall-l','mousepad'].includes(item.id) && !part.material?.emissive && !part.material?.perimeter;
       mesh.receiveShadow = true;
       group.add(mesh);
     }
@@ -1456,7 +1509,7 @@ window.initScene = async (payload) => {
       printed(group,item.id==='tr-mon-l'?'chart':'book',0,-.013,0,.435,.262);
     if (item.id==='exam-whiteboard') printed(group,'board',0,-.019,0,1.83,.88);
     if (item.id==='arch-room' && window.__envTheme!=='datacenter')
-      printed(group,'sky',2.153,.35,1.495,2.08,1.70);
+      printed(group,'sky',rightX-.045,.35,1.495,2.08,1.70);
     if (payload.assets?.prop && typeof Image !== 'undefined' && item.id.startsWith('plant-')) {
       try {
         const manager=new THREE.LoadingManager();
@@ -1740,6 +1793,10 @@ window.initScene = async (payload) => {
           ior: 1.38,
         });
         applyEyeOpticalShader(mat);
+      } else if (ms.name.startsWith('outfit:')) {
+        mat = new THREE.MeshPhysicalMaterial({vertexColors:true,roughness:.86,metalness:0,
+          sheen:.31,sheenRoughness:.82,sheenColor:0xbeb9b0});
+        finish(geom,mat,ms.name,{},'cloth');
       } else {
         mat = new THREE.MeshStandardMaterial({
           vertexColors: true,
@@ -1760,6 +1817,16 @@ window.initScene = async (payload) => {
         name: ms.name,
         anatomy: ms.anatomy || skSpec.anatomy || null,
         jointTopo,
+        face: ms.face?.map(f=>({name:f.name,idx:b64ToUint32(f.idx),d:b64ToFloat32(f.d)})),
+        follow: ms.follow ? {...ms.follow,
+          corners:new Int32Array(b64ToUint32(ms.follow.corners).buffer),
+          offsets:b64ToFloat32(ms.follow.offsets), weights:b64ToFloat32(ms.follow.weights),
+          freedom:b64ToFloat32(ms.follow.freedom)} : null,
+        strands: ms.strands ? {...ms.strands,
+          nodes:new Int32Array(b64ToUint32(ms.strands.nodes).buffer),
+          offsets:b64ToFloat32(ms.strands.offsets), t:b64ToFloat32(ms.strands.t),
+          w:b64ToFloat32(ms.strands.w)} : null,
+        binding: ms.binding ? {ids:b64ToUint32(ms.binding.ids), weights:b64ToFloat32(ms.binding.weights)} : null,
         mesh, geom, posAttr, nrmAttr, rest, restNormals, index, weight,
         skinOpticsAttr,
         tissueStateAttr,
@@ -1874,7 +1941,7 @@ window.updateHumanTissuePose = (unitId, payload = {}) => {
   if (!sm) return false;
 
   if (payload.reset) {
-    sm.hasLiveDeform = false;
+    for (const mesh of sk.meshes) mesh.hasLiveDeform = false;
     sm.hasDirectWorldPose = false;
     return true;
   }
@@ -1922,6 +1989,23 @@ window.updateHumanTissuePose = (unitId, payload = {}) => {
       const wi3 = 3 * v2w[i];
       const o3 = 3 * i;
       dn[o3] = acc[wi3]; dn[o3 + 1] = acc[wi3 + 1]; dn[o3 + 2] = acc[wi3 + 2];
+    }
+    for (const garment of sk.meshes) {
+      if (!garment.binding) continue;
+      const {ids, weights} = garment.binding;
+      const src = garment.rest;
+      const out = garment.deformedRest ??= new Float32Array(src.length);
+      for (let i=0;i<src.length;i+=3) {
+        let x=0,y=0,z=0;
+        for (let j=i;j<i+3;j++) {
+          const k=3*ids[j], w=weights[j];
+          x+=w*disp[k]; y+=w*disp[k+1]; z+=w*disp[k+2];
+        }
+        out[i]=src[i]+cs*x-sn*y;
+        out[i+1]=src[i+1]+sn*x+cs*y;
+        out[i+2]=src[i+2]+z;
+      }
+      garment.hasLiveDeform=true;
     }
     sm.hasLiveDeform = true;
     sm.hasDirectWorldPose = false;
@@ -1981,7 +2065,7 @@ window.updateHumanTissuePose = (unitId, payload = {}) => {
   return true;
 };
 
-window.renderFrame = ({ poses, dust, cameraSpec, width, height, hideIds = [] }) => {
+window.renderFrame = ({ poses, particles = {}, faces = {}, dust, cameraSpec, width, height, hideIds = [] }) => {
   if (renderer.domElement.width !== width || renderer.domElement.height !== height) {
     renderer.setSize(width, height);
     composer.setSize(width,height);
@@ -2105,7 +2189,22 @@ window.renderFrame = ({ poses, dust, cameraSpec, width, height, hideIds = [] }) 
       sm.mesh.visible = !hidden.has(sk.unit);
       if (!sm.mesh.visible) continue;
       if (sm.hasDirectWorldPose) continue;
-      const rest = (sm.hasLiveDeform && sm.deformedRest) ? sm.deformedRest : sm.rest;
+      let rest = (sm.hasLiveDeform && sm.deformedRest) ? sm.deformedRest : sm.rest;
+      if (sm.face && faces[sk.unit]) {
+        const posed = sm.expressive ??= new Float32Array(rest.length);
+        posed.set(rest);
+        for (const {name,idx,d} of sm.face) {
+          const w=faces[sk.unit][name];
+          if (!w) continue;
+          for (let i=0;i<idx.length;i++) {
+            const j=3*idx[i];
+            posed[j]+=w*d[3*i];
+            posed[j+1]+=w*d[3*i+1];
+            posed[j+2]+=w*d[3*i+2];
+          }
+        }
+        rest=posed;
+      }
       const rn = (sm.hasLiveDeform && sm.deformedRestNormals) ? sm.deformedRestNormals : sm.restNormals;
       const idx = sm.index, wt = sm.weight;
       const dstP = sm.posAttr.array, dstN = sm.nrmAttr.array;
@@ -2374,6 +2473,28 @@ window.renderFrame = ({ poses, dust, cameraSpec, width, height, hideIds = [] }) 
 
       sm.posAttr.needsUpdate = true;
       sm.nrmAttr.needsUpdate = true;
+    }
+    if (!hidden.has(sk.unit) && sk.meshes.some(m=>particles[m.follow?.id] || particles[m.strands?.id])) {
+      const M = new Float64Array(12*n);
+      for (let j=0;j<n;j++) {
+        const [x,y,z,w]=relQ[j];
+        M.set([1-2*(y*y+z*z),2*(x*y-z*w),2*(x*z+y*w),
+               2*(x*y+z*w),1-2*(x*x+z*z),2*(y*z-x*w),
+               2*(x*z-y*w),2*(y*z+x*w),1-2*(x*x+y*y)],j*12);
+      }
+      for (const m of sk.meshes) {
+        if (!m.follow && !m.strands && m.name!=='skin') continue;
+        const src=m.posAttr.array;
+        m.positions??=new Float32Array(src.length);
+        for(let i=0;i<src.length;i++)m.positions[i]=src[i]*1000;
+      }
+      drapeGarments(sk,M,(id,i)=>particles[id]?.[i]);
+      for (const m of sk.meshes) {
+        if (!m.follow && !m.strands) continue;
+        const dst=m.posAttr.array;
+        for(let i=0;i<dst.length;i++)dst[i]=m.positions[i]*.001;
+        m.posAttr.needsUpdate=true;
+      }
     }
     if (sk.footShadows) {
       for (const fs of sk.footShadows) {

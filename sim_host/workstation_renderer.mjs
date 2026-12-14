@@ -14,7 +14,7 @@
  *  - Camera optics realism: subtle vignetting and CMOS sensor noise on egocentric head_cam
  */
 
-import { poseSkinned } from '../core/packages/domain/world/sim-mesh.js';
+import { poseSkinned, framePoser } from '../core/packages/domain/world/sim-mesh.js';
 import { sceneMeshes, renderScene, cameraOf } from '../core/packages/domain/world/scene-render.js';
 import { bodyPose } from '../core/packages/domain/world/sim.js';
 import { eyePose } from '../core/packages/domain/world/g1-camera.js';
@@ -656,7 +656,8 @@ export function renderWorkstationView({
   for (const skin of skinnedLooks ?? []) {
     const slots = new Set(skin.slots.map(id=>'sim:'+id));
     meshes = meshes.filter(m=>!slots.has(m.id));
-    meshes.push(...poseSkinned(skin,id=>bodyPose(engine.layout,frame,id)));
+    const { poseOf, clothAt, faceOf } = framePoser(engine.layout,frame);
+    meshes.push(...poseSkinned(skin,poseOf,clothAt,faceOf));
   }
   const rendered = renderScene(meshes, camera, {
     width,

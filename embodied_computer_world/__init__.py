@@ -37,7 +37,7 @@ from .computer_backend import (
     PeripheralEvent,
 )
 from .demo_policy import ControllerStepTrace, HumanoidCoordinateFrameController, WorkplaceController
-from .env import WORKPLACE_PRESETS, EmbodiedComputerEnv, RealismConfig
+from .env import FLAGSHIP_PRESETS, WORKPLACE_PRESETS, EmbodiedComputerEnv, RealismConfig
 from .extension_policies import (
     pipette_and_focus,
     run_robot_drum_rollout,
@@ -150,6 +150,7 @@ __all__ = [
     "TypeTextTask",
     "UnifiedEmbodiedBenchmarkSuite",
     "WORKPLACE_PRESETS",
+    "FLAGSHIP_PRESETS",
     "WarehouseInventoryLedger",
     "WarehouseLogisticsEvaluator",
     "WrittenExamEvaluator",
