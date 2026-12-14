@@ -1,201 +1,146 @@
-# Engineering Handoff — Embodied Computer World & Generalized Embodied Simulation Frontier
+# Engineering Log & Handoff — `CommandAGI/worldsim` & `CommandAGI/commandagi-core-public`
 
-**Date:** 2026-12-13  
-**Repos & Current Commits (both pushed & CI-green):**
-- **Downstream repo:** `/Users/jacob/Code/embodied-computer-world` (`CommandAGI/embodied-computer-world`, `main` @ `98e80b2`, CI run `49169087853` GREEN)
-- **Upstream core submodule:** `/Users/jacob/Code/embodied-computer-world/core` (`CommandAGI/commandagi-core-public`, `main` @ `90ff9d8`, CI run `49169045499` GREEN)
-- **Read-only private reference repo (NEVER MODIFY):** `/Users/jacob/Code/commandagi`
-
----
-
-## 0. Immediate Critique & Realism Mandate (Why This Handoff Exists)
-
-### A. Live Simulations — Never Static Scene Cuts
-The latest `walkthrough.mp4` (`32.5 s`) was rendered as a **static 1-frame-per-scene slideshow** (cutting between 13 still images over synthesized piano audio) instead of showing **live, continuous physics simulations running** in each environment.
-
-### B. Aggressive Realism & Industrial Design Bar (Push Hard Here!)
-Take full design ownership to make every environment, asset, material, lighting setup, human, robot, and physical interaction look and behave **unmistakably real — never sterile, plastic, toy-like, or bare-box CAD**:
-- **Photorealistic PBR Materials & Lighting (`sim_host/webgl_studio.html`)**:
-  - Replace flat directional lighting with **real PMREM HDRI / studio environment reflections** (so brushed anodized aluminum, borosilicate lab glass, satin ebony piano lacquer, chrome handles, monitor bezels, and stainless benches pick up authentic specular highlights and Fresnel reflections).
-  - Add real **procedural micro-surface normal/roughness maps** (wood grain bump/roughness variation, concrete trowel/oil-wear roughness, woven carpet/mousepad fibers, brushed metal anisotropy, paper tooth, slight dust/fingerprints on screens and desk edges), contact/ambient-occlusion shadows, realistic soft shadow penumbras, and balanced filmic exposure.
-  - Eliminate harsh uniform flat colors, toy-bright saturated primitives, and empty white-rectangle windows — give windows real exterior architectural depth / sky gradient / daylight shafts and give walls realistic trim, outlets, conduit, signage, whiteboard equations, acoustic baffling, and baseboards.
-- **Architectural & Environmental Realism (Match/Exceed CommandAGI `office-1970s..2026`, `warehouse`, `datacenter-hotswap`, `lab-plate-handling`)**:
-  - Rooms should feel **lived-in and architecturally complete**, not isolated hero furniture sitting in a bare corner box: add real ceiling structures (suspended acoustic ceiling grids, industrial trusses, linear LED troffers, pendant fixtures, sprinkler pipes, yellow datacenter fiber raceways + overhead wire baskets + dropped cable bundles, cold-aisle containment glass roof & sliding doors), peripheral clutter, floor wear/scuffs, cable routing, power strips, books/binders, lab glassware/tip-boxes/pipette racks, warehouse pallets/shrink-wrap/cartons, and believable room depth beyond the immediate workstation.
-  - Leverage optional cached **Poly Haven CC0 PBR textures & GLTFs** where helpful while keeping offline watertight B-rep CAD fallbacks 100% intact.
-- **Authentic Human & Robot Embodiment & Kinematics**:
-  - Humans (`MakeHuman CC0`, `balance: 'joints'` only!) must look natural — fix splayed idle palms/stiff poses, seat humans properly on grounded chairs/stools/benches where appropriate (matching `office-1970s.3d.tsx` / `office-2026`), and animate natural subtle breathing, typing, looking, walking, and conversing.
-  - Robots must move with physically believable joint-space trajectories, real deceleration/compliance on contact, accurate finger/tool-tip targeting (no wide-jaw smearing, no hovering interactions, no interpenetration, zero teleportation).
-- **Realism Over Convenience**: Never soften physics or cheat visuals to hide rough edges — every visible cable, hinge, pedal, keycap, pencil stroke, LED glow, dust plume, and acoustic resonance must be grounded in the real underlying simulation state.
-
-*Note on workflow:* After Codex completes this handoff, we will review every change, visually inspect all rendered scenes & live simulation video frames, audit physics/causality tests, and pick the next phase back up from here.
+**Date:** 2026-12-14  
+**Author:** Antigravity  
+**Recipient:** Codex `astra-6.3`  
+**Status:** All local suites passing (**`76/76`** upstream Node tests + **`112/112`** downstream pytest tests = **`188/188`**), both repos pushed, `gb10-1` & `gb10-direct` synced, `commandagi-core-public` CI `49245023344` **GREEN** (`core` @ `ec5ddc2`), `CommandAGI/worldsim` CI running (`worldsim` @ `6f2d007` + this handoff commit).
 
 ---
 
-### C. Specific Gaps in `walkthrough.mp4` vs `examples/render_walkthrough_video.py`
+## 1. Repository Topology, Compute & Hard Boundaries
 
-By contrast, the earlier `examples/render_walkthrough_video.py` ran actual multi-step physical rollouts (G1 typing into a live Docker Linux Xfce desktop, pushing the mouse, knocking dust, parallel multi-robot grid zoom-out, blurred-background charts) — **but** it has NOT yet been updated to:
-1. Run across the **13 newly varied environments** (instead of the old repeated single-desk template),
-2. Run **real physical interactive rollouts** in the non-computer domains (G1 physically striking articulated piano keys with synchronized live `CoupledPianoAcousticModel` audio; G1/Franka holding the hexagonal pencil to physically draw real graphite strokes onto the 3D exam notebook; Franka pressing the tactile breadboard switch to light the MNA-solved LED & turning the screwdriver; Franka placing weight on the analytical balance / using the wet-lab station; G1 physically sliding the cabinet drawer, swinging the hinged door, and flipping the wall toggle light switch to change real room lighting),
-3. Use real Docker Linux desktop (`computer="linux"`) on the varied computer workstations (`modern_office`, `office_1970s`, `datacenter_noc`, `warehouse_dispatch`, `wet_lab_clinic`, `factory_cnc_cell`, `trading_desk`, `creative_studio`, `social_coworking`) with active typing, mouse dragging, and human coworkers visibly moving/interacting under honest `balance: 'joints'` dynamics.
-
----
-
-## 1. Hard Architectural & Product Constraints (Non-Negotiable)
-
-1. **ZERO MuJoCo anywhere** — 100% offline **CommandAGI Simulator** (`SimEngine` + `@dimforge/rapier3d-compat` WASM).
-2. **Upstream-first kernel hygiene** — All generalizable physics, acoustics, surface writing, B-rep CAD, and interactive mechanisms live in `core/packages/domain/world/` (`CommandAGI/commandagi-core-public`). Environment-specific RL wrappers, evaluators, benchmarks, and video scripts stay in `embodied-computer-world`.
-3. **ZERO simulation cheating** — Reject teleportation, floating actors, sky-hook balance cheating (`balance: 'joints'` only for humans!), blanket self-collision exemptions, fake keypresses, fake mouse movement above 2.5 mm LOD, privileged text insertion onto paper, direct state mutation masquerading as physical manipulation, or privileged task secrets in agent `obs`.
-4. **NO repeated desk template** — Every environment must have genuinely distinct furniture geometry, room architecture, form factor, and camera framing.
-5. **NEVER modify `/Users/jacob/Code/commandagi`** — Read-only reference only.
-6. **Qualitatively inspect rendered visual outputs** (frames/video) with vision tools after rendering — do not trust code-only assertions for visual/physical quality.
-7. **Honest scientific reporting** — Clearly distinguish implemented functionality, empirically validated behavior, reduced-order approximations, and unresolved physical limitations.
+| Resource | Location / Identifier | Current State | Rules |
+|---|---|---|---|
+| **Upstream Core (Submodule)** | `CommandAGI/commandagi-core-public` (`~/Code/worldsim/core`) | `main` @ `ec5ddc2` | **Upstream-first**: all reusable physics, biomechanics, organic agents, acoustics, CAD, and inverse solvers go here. Pure ESM, zero DOM, standalone CI green. |
+| **Downstream Simulation Repo** | `CommandAGI/worldsim` (`~/Code/worldsim`; symlink `~/Code/embodied-computer-world -> ~/Code/worldsim`) | `main` @ `6f2d007` | Renamed from `embodied-computer-world` (GitHub redirects preserved). Exposes `worldsim` Python package + `worldsim` CLI while keeping `embodied_computer_world` / `ecw` as zero-breakage aliases. |
+| **Flagship Worlds Truth Archive** | `~/Code/worldsim/archive/2026-12-14/` | 115 source files (`1.6 MB`) | Immutable snapshot of 7 decade offices (`office-1970s`..`office-2026`), `warehouse`, `datacenter-hotswap`, Factory D `fulfilment-center`, shared realism `kit/`, and 12 more worlds. Evolve copies forward in `worldsim`. |
+| **Private Reference Repo** | `/Users/jacob/Code/commandagi` | **READ-ONLY** | **DO NOT MODIFY** site video renders, `working/home+user-commandagi+global/`, or local WIP. Reference only. |
+| **GB10 GPU Server #1** | `ssh gb10-1` (`NVIDIA GB10`, 20 cores, 121 GiB RAM) | Synced `~/work/worldsim` @ `6f2d007`, `core` @ `ec5ddc2`, 843 native GLBs in `~/work/commandagi-devices/` | PyTorch `2.14.0+cu130` CUDA ready at `~/.venvs/embed/bin/python`; Node `v24.22.1` at `~/.nvm/versions/node/v24.22.1/bin`. |
+| **GB10 GPU Server #2** | `ssh gb10-direct` (`NVIDIA GB10`, 20 cores, 119 GiB RAM) | Synced `~/work/worldsim` @ `6f2d007`, `core` @ `ec5ddc2`, 843 native GLBs in `~/work/commandagi-devices/` | Check `nvidia-smi` before launching GPU jobs (GPU was at 96% utilization earlier from another workload). |
+| **IHM-1 Anatomy Reference** | `https://github.com/Super-Cognition-Labs/IHM-1` | Reference corpus | Jacob's implicit human model repo (Z-Anatomy 495 muscles / 2,581 surfaces, OpenSim 4,480 path points, NHANES 9,254 subjects, JOS-3 85 thermal nodes). |
 
 ---
 
-## 2. Current Architecture & What Already Exists
+## 2. Chronological Engineering Log (Antigravity Contributions Since Prior Handoff)
 
-### A. Upstream CommandAGI Core (`core/packages/domain/world/`)
-| File | Status | What It Provides |
-|---|---|---|
-| `physical-mechanics.js` | Implemented & unit-verified | 17-material SI table (`MATERIALS`), `StribeckFrictionModel` (anisotropic elliptic cone + stick-slip + Archard wear), `ElasticTendonCable` (catenary sag `< 1.5 cm`), `ThinShellPaperSheet` (Kirchhoff-Love $D$, Westergaard indentation, plastic creases, page-curl), `solveDcCircuit` (exact MNA nodal solver + strict LED polarity), `ThermalNodeModel` (implicit Backward-Euler RC), `FluidTransferModel` (`< 1e-20 m³` volume conservation), `CausalityAuditor` |
-| `modal-acoustics.js` | Implemented & `< 0.01%` verified | `plateModes` (Kirchhoff-Love), `beamModes` (Euler-Bernoulli), `stringModes` (Mersenne + Fletcher inharmonicity + hammer weighting + felt LPF), `membraneModes` (Bessel zeros), `cavityHelmholtzModes`, `CoupledPianoAcousticModel` (velocity-dependent felt hardness, dampers, sustain pedal, passive bridge-coupled **sympathetic string resonance**, spruce soundboard), `ModalAcousticEngine` (impulse + stick-slip friction + 6-wall image-source + Schroeder reverb + Woodworth ITD + Brown-Duda HRTF + directional mic + soft clip) |
-| `surface-writing.js` | Implemented & 8/8 verified | `WRITING_MEDIA` (7 media), `PAPER_PROFILES` (5 substrates), `SurfaceWritingEngine` (strict `zClearance <= 0.2 mm` & `normalForce >= minForce` causality, Archard graphite wear, pressure/tilt stroke width, velocity starvation & pooling, wet-ink directional smearing, rubber abrasion erasure w/ groove persistence, multi-page notebook, pure raster `renderPageRgb` & 8-connected `extractInkBoundingBoxes`) |
-| `parametric-cad.js` | Implemented & `< 0.01%` verified | Pure ES B-rep CAD kernel: `sketchRect`, `sketchPolygon` (fillets/chamfers), `sketchCircle`, `triangulatePolygon` (arbitrary holes), `extrudeSketch`, `revolveProfile`, `sweepTube`, `loftSections`, `generateParametricTree`, plus exact divergence-theorem `computeMeshMassProperties`, `bicubicPatchMesh`, `subdivideLoop`, `convexHullPoints` |
-| `parametric-assets.js` | Implemented & watertight-verified | 33 watertight multi-material B-rep CAD assemblies including all office/datacenter/warehouse/CNC/lab props plus 16 new multi-domain assets: `buildAcousticPianoCad`, `buildHexPencilCad`, `buildRubberEraserCad`, `buildExamNotebookCad`, `buildPhillipsScrewdriverCad`, `buildBreadboardAndCircuitCad`, `buildAnalyticalBalanceCad`, `buildOpticalMicroscopeCad`, `buildCabinetBodyCad`, `buildCabinetDoorCad`, `buildSlidingDrawerCad` |
-| `interactive-mechanisms.js` | Implemented & 7/7 verified | Declarative physically coupled controllers: `AcousticPianoMechanism`, `WrittenExamMechanism`, `ElectronicsWorkbenchMechanism`, `ScientificLabMechanism`, `EverydayArticulatedMechanism`, `DomainMechanismSuite`, `createDomainMechanisms` |
-| `workplace-suite.js` | Implemented, 0 grounding violations across all 13 | 13 genuinely varied, 100% grounded environments (`WORKPLACE_PRESETS`): `modern_office`, `office_1970s`, `warehouse_dispatch`, `datacenter_noc`, `trading_desk`, `wet_lab_clinic`, `factory_cnc_cell`, `creative_studio`, `social_coworking`, `piano_conservatory`, `written_exam_hall`, `electronics_workbench`, `everyday_manipulation` |
-| `office-workstation.js` | Existing | `auditWorkstationGrounding`, ANSI-61 key generator, sculpted mouse/keycap helpers |
+*(Full history also maintained in `CONTRIBUTIONS.md` — please keep appending your contributions there so both agents share a clear ledger.)*
 
-### B. Downstream Sim Host & Renderer (`sim_host/`)
-- `commandagi_sim_host.mjs`: Persistent Node ESM JSON-RPC simulator host running CommandAGI `SimEngine` + Rapier3D WASM across 4 robot execution modes:
-  1. `human-avatar` (skinned MakeHuman CC0 human with `balance: 'joints'`, `iterations: 16`),
-  2. Real 44-body floating `unitree-g1-dex3` / `unitree-g1` (RL walk ONNX policy + `createG1ComputerReach` DLS IK),
-  3. Native bolted CommandAGI GLB robots (`franka-research-3`, `so101-follower-arm`, `ufactory-xarm6`, etc. via `robotModel` + `robotLook`),
-  4. Universal catalog builder (`workstation_builder.mjs`) supporting all 591 CommandAGI robots.
-  - Wired with `DomainMechanismSuite`, `CausalityAuditor`, `get_paper_rgb` RPC, guarded hand contacts, and dynamic WebGL visual sync (`updatePaperRgbBase64`, `updateDynamicVisuals`).
-- `webgl_renderer.mjs` & `webgl_studio.html`: Headless Chrome + Three.js PBR studio renderer with `PCFSoftShadowMap`, per-part PBR materials (`clearcoat`, `emissive`, `opacity`), procedural floor textures for all 13 themes, scaled full-screen OS monitor texture upload (`uploadRgbScaledToCanvas`), live paper canvas texture on `exam-notebook`, dynamic breadboard LED emissive glow, and circuit-coupled room light intensity (`setRoomLightIntensity`).
-- `device_loader.mjs`: Loads local GLB/ONNX robot definitions from `/Users/jacob/.cache/commandagi/robots/` or `/Users/jacob/Code/commandagi/global/devices/`.
+### Wave A — Inverse Multiphysics, Real Empirical Calibration, Online Adaptation & Cross-Embodiment GLB (`core` @ `669042e`, downstream @ `302df93`)
+- **Inverse Physics Kernel (`core/packages/domain/world/`)**: `parameter-registry.js`, `multimodal-residuals.js`, `inverse-physics.js` (bounded LM, Nelder-Mead, CMA-ES, forward AD, identifiability, coarse-to-fine, EKI, MCMC), `active-sysid.js` (Fisher/ensemble/model-disagreement EIG + safety-gated executor), `real-to-sim.js` (MCAP + LeRobot + timestamped streams + 8-stage perception registry), `digital-sysid.js`, `inverse-workbench.js`, `online-adaptation.js` (live 240 Hz Rapier3D Online UKF/EnKF: **`-96.96%`** payload pickup RMSE, **`-87.58%`** friction shift RMSE), `sparse-fem.js` (`5,376`-DOF Sparse CSR Shift-Invert Lanczos FEM in `2.10 s`, `1.41e-15` M-orthogonality), `parallel-inverse.js` (`worker_threads` pool).
+- **Real Open-License Empirical Calibration (`benchmarks/empirical_data/`)**: `lerobot/svla_so100_pickplace` (**`-74.4%`** held-out RMSE), `lerobot/aloha_static_coffee` (**`-85.1%`**), `SalamanderGrandPiano` Yamaha C5 WAVs (**`-97.8%`**), 4-chain × 1,000-sample parallel Bayesian MCMC (`split R-hat <= 1.0132`).
+- **Cross-Embodiment Native GLB & Vision Policy (`gb10-1` GPU)**: **`26/27 (96.3%)`** zero-shot held-out native GLB transfer (up from `0/27`), **`11/11 (100%)`** non-computer domains, **`18/20 (90%)`** zero-shot egocentric RGB vision-conditioned policy (`224.8 KB` pure-NumPy `.npz`).
+- **Production Media & Deployments**: 15-clip GPU WebGL PBR + live Docker Linux `walkthrough.mp4` (`155.85 s`, `15/15 causality_ok: true`, `unattributed: {}`, `4/4` isolated G1 `['h']`, G1 `walk.onnx` → right-foot sustain pedal `26.6 mm` + C4 sympathetic resonance, freehand FR3 pencil writing); deployed to `jvboid.dev` prod and `commandagi.com` dev + prod.
 
-### C. Python Package & Test Suite (`embodied_computer_world/`, `tests/`)
-- `env.py`: `EmbodiedComputerEnv` (Gymnasium), `WORKPLACE_PRESETS` (all 13), `RealismConfig`, `get_paper_rgb()`, strict sensory-only `obs` (`image`, `depth`, `audio`, `qpos`, `qvel`, `imu`, `ee_pos`, `mouse_state`), rich `info` (`domain_telemetry`, `causality_report`, `has_computer`, `furniture_spec`).
-- `real_os_backend.py`: Live Docker Linux Xfce desktop (`commandagi/embodied-linux-desktop:latest`, OrbStack running locally).
-- `acoustics.py`: Python-side modal biquad + binaural stereo synthesizer (note: still used by `env.py` for computer sound events — see Gap #3 below about unifying with `core/.../modal-acoustics.js`).
-- `benchmarks.py`: 6 independent non-cheating physical evaluators (`WrittenExamEvaluator`, `PianoPerformanceEvaluator`, `ElectronicsAssemblyEvaluator`, `ScientificExperimentEvaluator`, `EverydayManipulationEvaluator`, `ComputerWorkflowEvaluator`), `DomainRandomizer`, `BENCHMARK_SPLITS` (21 disjoint verified robots, 13 environments, 24 tasks across 6 domains), `UnifiedEmbodiedBenchmarkSuite`.
-- `multiscale.py`: `FidelityProfile` (`rl_fast`, `standard`, `high_fidelity`, `reference_audit`), `ParallelEmbodiedVecEnv` (`spawn` multiprocessing, 0 orphan processes), `benchmark_pareto_curve`.
-- `tests/`: **34/34 passing** in ~32 s via:
-  ```bash
-  cd /Users/jacob/Code/embodied-computer-world && .venv/bin/pytest -v
-  ```
+### Wave B — Unified Bidirectional Multiphysics Coupler (`core` @ `ec5ddc2`)
+- **Files**: `core/packages/domain/world/multiphysics-coupler.js`, `core/packages/domain/world/multiphysics-coupling.js`, `core/packages/runtime/adapters/sim-engine.js`, `core/packages/runtime/adapters/sim-snapshot.js`, `core/packages/domain/world/__tests__/multiphysics-coupler.test.mjs` (**6/6 real Rapier3D tests pass**).
+- **Capabilities Verified (zero mocks)**:
+  - `VolumetricSoftTissueBody` (3D Stable Neo-Hookean viscoelastic tet mesh; `muscle`, `adipose`, `skin`, `silicone_elastomer`, `foam_cushion`): supports `4.0 kg` (`39.24 N`) at `39.272 N` (`0.08%` err, `4.88e-16 N` 3rd-law residual); live active muscle stiffening (`a=0.9`) reduces indentation `3.719 → 2.848 mm` (`+23.4%` stiffer).
+  - Passive Bidirectional Rigid ↔ Modal Vibration Compliance: striker rebound drops `1.6023 → 1.4507 m/s` from `0.3759 N·s` passive feedback impulse (`0` passivity violations across analytical & 3D FEM tet mounts).
+  - Bidirectional Friction ↔ Thermal ↔ Live Rapier Collider $\mu(T)$: sliding block heats `22.0 → 48.70°C`, fades live collider friction `0.600 → 0.3101` (`+1.852 m` sliding divergence) + Andrade viscosity + Archard wear.
+  - Bidirectional Electromechanical Back-EMF: exact $P_{\text{elec}} = P_{\text{mech}} + P_{\text{Joule}}$ (`< 1e-12 W`), speed & thermal stall droop.
+  - Iterative Gauss-Seidel relaxation with monotonic residual drop, bit-exact `snapshotOf`/`loadSnapshot` parity, zero overhead on unused scenes.
 
----
+### Wave C — Bottom-Up Organic Embodied Agents & Learned Neuromuscular Balance (`core` @ `ec5ddc2`, `worldsim` @ `6f2d007`)
+- **Upstream (`core/packages/domain/world/organic-agent.js`, `workplace-suite.js`, `organic-agent.test.mjs` — 7/7 pass)**:
+  - Ripped out **all hardcoded `idle`/`talk`/`sit` routine macros** across all 13 `workplace-suite.js` presets (`humanPolicies = []`), replaced by declarative `humanAgents` (roles, semantic goals, traits, vocal profiles, private beliefs).
+  - 4-layer bottom-up runtime: Layer 0 physiology/homeostasis + live `NeDO` garment cloth; Layer 1 strictly egocentric FOV + 3D OBB/AABB wall occlusion + `SpatialSpeechBus` SNR-gated speech + spatial acoustic habituation + ITD/ILD orienting + proxemics; Layer 2 deliberative + pluggable LLM/RL cognitive backend; Layer 3 `pelvisAssist = false` neuromuscular motor + Klatt visemes/24 kHz spatial stereo audio + bit-exact `.save()`/`.load()`.
+- **Neuromuscular Motor Policy (`gb10-1` GPU)**: `embodied_computer_world/organic_human_motor.py`, `examples/train_organic_human_motor.py`, `benchmarks/results/organic_human_motor.json` (**`72.7 KB`**, `6,926` params, `28→64→64→14` SiLU MLP), `tests/test_organic_human_motor.py` (**9/9 pass**): **`50/50 (100%)`** standard & **`60/60 (100%)`** randomized-morphology (`60–98 kg`, `1.62–1.92 m`, fatigue `0–0.75`) unassisted perturbation balance (`pelvis_assist = 0.0`), `2.22e-15` NumPy↔Node parity.
+- **Live SimHost & Python Env Integration**: Wired `OrganicAgentRuntime`, `organic_human_motor.json`, 74-muscle `MassMuscleCoordinator`, live spatial Klatt speech mixing into `obs["audio"]` (`~0.132 RMS` speech vs `~0.004` ambient floor), and `MultiphysicsCoupler` live into `sim_host/commandagi_sim_host.mjs` & `embodied_computer_world/env.py` (`tests/test_organic_embodied_integration.py` **3/3 pass**, `causality_report.ok === true`, `unattributed: {}`).
 
-## 3. Known Gaps, Limitations & Highest-Leverage Work for Codex
+### Wave D — 74-Muscle OpenSim `MASS` Coordinator & Compact Sub-100K Sparse 4-Keypoint SE(3) Tracker (`gb10-1` GPU)
+- **74-Muscle OpenSim `MASS` (`core/packages/domain/world/musculoskeletal-mass.js`, `musculoskeletal-mass.test.mjs` — 5/5 pass)**:
+  - `OPENSIM_MUSCULOTENDON_ATLAS`: 74 bilateral anatomical musculotendon units across 25 whole-body DOFs (`MASS_SKELETAL_DOFS`), exact virtual-work moment-arm Jacobian (`3.33e-11` FD parity), Hill force-length/velocity/passive curves, Umberger metabolics, Rohmert fatigue, asymmetric activation ODE (`15 ms` rise / `50 ms` fall), sparse QP + 5-block neural `MassMuscleCoordinatorMLP` (`benchmarks/results/mass_muscle_coordinator.json`, **`232.3 KB`**, `26,126` params, **`R² = 0.9995`**, **`2.17%`** held-out NRMSE, `3.32e-6` JS↔PyTorch parity, **`36.8 µs/step`** in pure Node.js).
+- **Compact Sparse 4-Keypoint SE(3) Tracker (`core/packages/domain/world/sparse-pose-tracker.js`, `sparse-pose-tracker.test.mjs` — 6/6 pass)**:
+  - 48-dim strictly grounded input (4-KP SE(3) targets `[head, pelvis, left_hand, right_hand]` + proprioception + morphology, zero privileged task labels) → 25-DOF `MASS_SKELETAL_DOFS` output, exact analytic FK (`4.44e-16 m` JS↔PyTorch parity).
+  - Empirical 3-tier Pareto sweep on `gb10-1` (`benchmarks/results/sparse_pose_tracker_pareto.json`):
+    - **Tiny (`128→64`, `17.8K` params, `56.0 KB`)**: `3.74 mm / 0.45°` seen, `6.53 mm` OOD, `0.011 ms` Node CPU.
+    - **Compact ★ (`256→128`, `50.7K` params, `153.4 KB`, deployed at `benchmarks/results/sparse_pose_tracker.json`)**: **`2.66 mm / 0.29°`** seen, **`2.45 mm / 0.30°`** on `Unitree G1`, **`4.96 mm / 0.42°`** zero-shot on unseen OOD morphologies (`1.46–2.05 m`, `45–118 kg`), **`0.026 ms`** Node CPU, `7.77e-16 rad` JS↔PyTorch parity, closed-loop `MASS` chaining verified.
+    - **Medium (`512→256→128`, `195.6K` params, `542.6 KB`)**: `1.60 mm / 0.17°` seen, `3.39 mm` OOD, `0.114 ms` Node CPU.
 
-Prioritized in exact order of impact:
+### Wave E — Inside-Out 6-Layer Parametric Biomechanical Anatomy & Heterogeneous Skin Optics (`core` @ `ec5ddc2`, `worldsim` @ `6f2d007`)
+- **Files**: `core/packages/domain/world/anatomical-body.js` (`anatomical-body.test.mjs` **7/7 pass**), `core/packages/domain/world/human-anatomy.js` (`human-anatomy.test.mjs` **3/3 pass**), `core/packages/domain/world/sim-mesh.js`, `sim_host/webgl_renderer.mjs`, `sim_host/webgl_studio.html`.
+- **Upgrades Verified**:
+  - `createParametricAnatomySpec` + 5 orthogonal `ANATOMY_PRESETS` (`athletic_male`, `balanced_adult`, `gluteofemoral_adipose_female`, `visceral_older_male`, `lean_endurance_female`) scaling mesh geometry, 16 `WINTER_SEGMENTS` masses/inertias, AND all 74 OpenSim `maxIsometricForceN` values from ONE shared spec.
+  - 6-layer tissue map (`bone`, `tendon`, `muscle`, `adipose`, `fasciaSkin`, `contactPad`) + `0.82 ms/frame` `SoftTissueBodySolver`: volume-preserving anisotropic muscle contraction (`+3.6 mm` biceps, `+9.1 mm` vastus, `-2.7 mm` stretched lat), tendon prominence (`+4.3 mm` Achilles), gravity tilt & passive damped 2nd-order inertial depot oscillation, Hertz/Boussinesq contact indentation + lateral Poisson bulge (`0.39%` volume error; `21.2 mm` seated bench flattening + `+5.3 mm` spread) + capillary blanching/hyperemia, automatic deep-squat thigh–calf self-contact (`18.2 mm`), and strictly tangential fascia skin sliding.
+  - Fixed Three.js r187 `onBeforeCompile` SSS injection (`ecw-skin-sss-v2`): per-vertex `aSkinOptics` (`sssThickness`, `roughnessBias`, `vascularity`, `melaninVar`) + live `aTissueState` (`pressureBlanch`, `compressionStrain`, `tensionStretch`, `nailMask`), feathered arch-aligned brow alpha, GLB hair normal maps, corneal clearcoat + limbal ring, Kavan DQS + yaw-invariant Codman 2:1 scapulohumeral elevation + tissue-aware adaptive smoothing.
+  - **Latest Visual Audits** (on local disk in Antigravity scratch for reference):
+    - `anatomy_sheet_12pose_v2.jpg` (`2560×1920`, 4×3 irregular-env & dual-morphology sheet)
+    - `human_anatomy_motion_v2.mp4` (`1280×720 @ 30 fps`, 18 s live 74-muscle + 6-layer soft-tissue showcase)
 
-### P0 — Live Multi-Domain Simulation Showcase Video & Real Embodied Controllers
-1. **Replace the static scene-cut `walkthrough.mp4` with a real live-simulation video**:
-   - Update `examples/render_walkthrough_video.py` (or build a clean `examples/render_frontier_walkthrough.py`) so **every single segment is a live physics simulation rollout** at 20–30 fps (never still frames!).
-   - Must visibly show real motion, real contact, and real physical outcomes across varied environments:
-     - **Real Linux OS (`computer="linux"`) on varied workstations**: e.g., Unitree G1 physically typing & dragging mouse on the L-shaped `modern_office`, retro `office_1970s` CRT, narrow `datacenter_noc` crash-cart, rolling `warehouse_dispatch` cart, and `factory_cnc_cell` HMI pedestal — with the real Linux terminal/GUI updating live on the 3D monitors!
-     - **Live Piano Conservatory rollout**: Unitree G1 physically depressing articulated piano keys (`pkey-53..pkey-74`) via its real hands/arms, with the **exact synchronized audio** coming directly from `AcousticPianoMechanism` / `CoupledPianoAcousticModel` (NOT decoupled background music!).
-     - **Live Written Exam Hall rollout**: Robot/arm physically grasping or moving `hex-pencil` in contact with `exam-notebook` (`normalForceN > minForceN`, `zClearance <= 0.2 mm`) so **real graphite strokes visibly appear frame-by-frame on the 3D paper texture in WebGL**, followed by `WrittenExamEvaluator` grading the rendered RGB paper image live!
-     - **Live Electronics Workbench rollout**: Franka arm physically depressing `bb-tact-switch` on the 830-pt breadboard so the **MNA-solved LED visibly lights up in 3D WebGL** (and turns off when released!), plus turning the Phillips screwdriver on the M3 fastener.
-     - **Live Scientific Wet-Lab rollout**: Franka arm operating around the analytical microbalance / assay plates / optical microscope + LIMS station with live balance readout telemetry.
-     - **Live Everyday Manipulation rollout**: Unitree G1 physically pulling the `cabinet-drawer` out along its prismatic rail, swinging `cabinet-door` open on its revolute hinge, and flipping `light-switch-toggle` so the **entire room visibly dims/brightens** via `solveDcCircuit` -> `setRoomLightIntensity`!
-     - **Parallel Multi-Robot Grid Zoom-Out + Empirical Pareto & Benchmark Overlays** (keep Jacob's favorite sequence from the previous walkthrough: zoom out to a live grid of diverse robots operating in parallel across varied environments, then smoothly blur into translucent charts showing real measured `multiscale.py` Pareto throughput-vs-divergence & `benchmarks.py` metrics).
-
-2. **Build Physical Grasping & Tool-Use Demo/Baseline Controllers (`embodied_computer_world/demo_policy.py` + `sim_host/commandagi_sim_host.mjs`)**:
-   - Right now `commandagi_sim_host.mjs` has a good closed-loop DLS IK typing/mouse-pushing reach controller (`createG1ComputerReach` and `step_ik`), but **lacks closed-loop physical contact controllers** for:
-     - Striking specific piano keys (`pkey-<midi>`) by target key world coordinates + strike velocity,
-     - Reaching/grasping/dragging `hex-pencil` & `rubber-eraser` across `exam-notebook` under force/clearance control,
-     - Pressing `bb-tact-switch`, turning `phillips-screwdriver`, and placing calibration mass onto `lab-balance`,
-     - Pulling `cabinet-drawer` handle, swinging `cabinet-door` handle, and flipping `light-switch-toggle`.
-   - Implement these strictly via **joint motor targets / physical forces / IK** (NEVER teleporting objects or mutating mechanism states directly — `CausalityAuditor` must pass with 0 violations!).
-
-### P1 — Unify Real-Time Audio Pipeline (`modal-acoustics.js` <-> `sim_host` <-> Python `obs["audio"]`)
-- Currently `core/packages/domain/world/modal-acoustics.js` implements the full Kirchhoff-Love / Euler-Bernoulli / Mersenne+Fletcher / `CoupledPianoAcousticModel` / `ModalAcousticEngine` in JS, **while** `embodied_computer_world/env.py` still synthesizes `obs["audio"]` in Python via `embodied_computer_world/acoustics.py` (which only knows keyboard/mouse/desk impacts, NOT piano strings, pencil-on-paper friction, breadboard click, or drawer slide!).
-- **Fix:** Instantiate `ModalAcousticEngine` directly inside `sim_host/commandagi_sim_host.mjs`, register the scene's actual physical bodies (desk, keycaps, piano strings+soundboard, paper, drawer rails, switch) with their real material/geometry modal banks, feed ALL physical contact impulses + Stribeck friction slip speeds + `AcousticPianoMechanism.renderAudio(...)` directly into `ModalAcousticEngine.renderBlock(nSamples, headEars)`, and stream the resulting stereo `Float32Array` audio block straight into `obs["audio"]` (and video WAV tracks)! That eliminates duplicate audio pipelines and makes `obs["audio"]` 100% physically unified across all 13 environments.
-
-### P2 — Real High-Fidelity Assets & CommandAGI `office-1970s..2026` / `warehouse` / `datacenter-hotswap` Parity
-- **What we found in `/Users/jacob/Code/commandagi` (READ-ONLY):**
-  - `working/home+user-commandagi+global/simulations/office-1970s` through `office-2026` reference Poly Haven CC0 (`cloud://home/user-commandagi/assets/polyhaven/models/...`) and Objaverse CC-BY GLTFs (not cached locally as `.glb` files in `~/.cache/commandagi`).
-  - `datacenter-hotswap/data-hall.3d.tsx`, `lab-plate-handling/bench-clutter.3d.tsx`, and the racks/floor/bollards/drums/cartons in `warehouse/warehouse.3d.tsx` are pure procedural B-rep CAD.
-  - `global/devices/*/model.local.glb` contains real high-detail hardware GLBs (UR7e, xArm6, Lite6, Thorlabs optical stages, BioShake, Shapeoko2, Liconic incubator, etc.).
-- **High-leverage upgrades for Codex:**
-  1. Add an optional **offline-cached Poly Haven CC0 GLTF + PBR texture fetcher/loader** (opt-in `allow_asset_download=True`, cached under `~/.cache/commandagi/polyhaven/`, falling back seamlessly to our watertight procedural B-rep CAD when offline!) so `office-1970s..2026` and `warehouse` can use real CC0 PBR textures (wood grain, concrete normal/roughness maps, fabric, plaster) and Poly Haven props while staying 100% reproducible & MIT/CC0-clean!
-  2. Upgrade room lighting & WebGL realism in `sim_host/webgl_studio.html`: add procedural PMREM environment map / IBL reflections (so brushed aluminum, glass draft shields, ebony piano lacquer, and chrome handles have realistic specular reflections instead of flat lighting!), SSAO/contact shadows, subtle depth-of-field / exposure tuning, and real multi-room scale (wider warehouse aisles with flanking racks down the aisle, full contained datacenter cold aisle with translucent opal polycarbonate roof & overhead yellow fiber trays + dropped cable bundles, richer lived-in clutter like `lab-plate-handling/bench-clutter.3d.tsx`).
-  3. Fix minor visual polish details spotted during inspection:
-     - `office_1970s`: close the rear side taper seam on the CRT monitor shroud (`buildRetroCrtMonitorCad` in `workplace-suite.js`).
-     - `written_exam_hall`: add visible pencil/eraser/ruler closer to the camera & verify live graphite strokes drawn by `SurfaceWritingEngine` render crisply on `paperMesh` in WebGL.
-     - `electronics_workbench`: wire `bb-led-0..2` mesh positions directly onto the exact breadboard LED dome coordinates in `buildBreadboardAndCircuitCad` so the lit LEDs glow cleanly inside the translucent LED domes (and add visible solder iron + power wire leads).
-     - `trading_desk`: render real financial chart / orderbook textures onto the left & right side monitors (`tr-mon-l`, `tr-mon-r`) instead of simple colored bars.
-     - `piano_conservatory`: put printed musical staff/notes texture onto the sheet music pages resting on the piano music desk, and increase key contrast/lighting slightly so the 22 articulated white & black keys read unmistakably on camera.
-     - Human avatars (`MakeHuman CC0`): notice idle humans standing with palms slightly splayed forward (`talk` routine); add natural seated desk/chair/bench postures (like `office-1970s.3d.tsx` seated clerks!) and natural arm-rest/typing/walking transitions so background humans look completely natural and grounded.
-
-### P3 — Physical Mechanism Deepening & Tighter SimEngine Coupling
-1. **True Closed-Loop Pencil-Paper & Eraser-Paper Rapier Contact**:
-   - Currently `WrittenExamMechanism.updateFromBodies(...)` reads body poses + contact forces from SimEngine; verify that when a robot physically holds `hex-pencil` and drags its graphite tip across `exam-notebook`, the Rapier contact normal force and tip world pose (`tipLocal` in pencil frame!) reliably trigger `SurfaceWritingEngine.applyTipContact(...)` with zero manual injection, AND verify `get_paper_rgb()` reflects those exact strokes on both `SurfaceWritingEngine` and WebGL `paperMesh`.
-2. **True Articulated Piano Hammer/Key Travel & Pedal Body**:
-   - Add a real floor-grounded physical sustain pedal body (`piano-pedal-sustain`, revolute hinge at `z ≈ 0.06 m`) that G1's right foot can physically depress, wired directly into `AcousticPianoMechanism`!
-   - Verify G1's finger/hand pressing `pkey-60` (Middle C) through Rapier contact actually exceeds `0.005 m` displacement & `0.02 m/s` velocity and triggers a real C4 note in `CoupledPianoAcousticModel`.
-3. **True Physical Breadboard Jumper / Screw Thread & Lab Pipette Bodies**:
-   - Add a physically graspable calibration weight cylinder (`lab-cal-weight`, dynamic 50 g stainless weight) + spring-jointed weighing pan (`lab-balance-pan`) in `wet_lab_clinic` so placing the weight onto the pan deflects the pan in Rapier and produces an honest `50000 ± 50 mg` microbalance reading!
-   - Add a physical dynamic micropipette body + plunger button joint in `wet_lab_clinic` coupled to `FluidTransferModel`.
-   - Ensure `everyday_manipulation` wall light switch (`light-switch-toggle`) has a visible wall switch plate & toggle lever oriented cleanly toward the robot so G1's hand can physically flip it up/down and trigger `solveDcCircuit` -> `setRoomLightIntensity`.
-4. **Expanded Domain Coverage from Addendum**:
-   - Musical instruments beyond piano: acoustic guitar (6 coupled `stringModes` + `cavityHelmholtzModes` soundbox) or drum kit (`membraneModes`).
-   - Artistic work: brush/canvas oil-paint strokes (`oil_brush` + `canvas_linen` already exist in `surface-writing.js` — add an easel/palette/canvas environment!).
-   - Extended everyday & mechanical tasks: screwdrivers + actual multi-part computer assembly/server hot-swap NVMe drive sled (referencing `datacenter-hotswap/slot-cage.3d.tsx`!).
-
-### P4 — Performance, Sim-to-Sim Convergence & RL Training Validation
-- Run full multi-seed `benchmark_pareto_curve` across 1, 2, 4, 8 `ParallelEmbodiedVecEnv` workers and save empirical CSV/JSON + plots under `benchmarks/results/`.
-- Investigate WASM/substep optimization (`rl_fast` currently **32.7 steps/s** single-env, **62.3 steps/s** at 2 workers; skipping software pixel rendering when `render_mode=None` or using headless state-only observations could push `rl_fast` well above **200+ steps/s** for proprioceptive/hybrid RL!).
-- Wire a concrete **LeRobot recording + real RL policy training smoke script** (e.g. SAC/PPO or BC on a non-trivial physical task like pressing a target key or flipping the light switch from pixels/proprioception) and evaluate zero-shot transfer on `BENCHMARK_SPLITS["held_out_environments"]` and `BENCHMARK_SPLITS["held_out_robots"]`.
+### Wave F — Repo Cutover to `CommandAGI/worldsim` & Truth Archive (`2026-12-14`)
+- Renamed `CommandAGI/embodied-computer-world` → **`CommandAGI/worldsim`** (`worldsim/__init__.py`, `pyproject.toml` v0.3.0, `worldsim` CLI, backward-compatible `embodied_computer_world` & `ecw`).
+- Snapshotted immutable `2026-12-14` flagship `.3d.tsx` worlds & shared realism `kit/` into `archive/2026-12-14/` (`115` files, `1.6 MB`) without touching `/Users/jacob/Code/commandagi`.
 
 ---
 
-## 4. Quick Verification Commands for Codex
+## 3. Honest Remaining Gaps & Priority Mandate for Codex `astra-6.3`
 
-```bash
-# 1. Run full Python + Node test suite (currently 34/34 passing in ~32s)
-cd /Users/jacob/Code/embodied-computer-world
-.venv/bin/pytest -v
+This is where your design rigor, systems craftsmanship, and visual/physical realism bar will have the highest leverage:
 
-# 2. Verify all 13 environments grounding + CAD meshes in Node
-node -e "
-import('./core/packages/domain/world/workplace-suite.js').then(async s => {
-  const { auditWorkstationGrounding } = await import('./core/packages/domain/world/office-workstation.js');
-  for (const p of s.WORKPLACE_PRESETS) {
-    const ws = s.buildWorkplaceEnvironment({ preset: p, seed: 42, includeHumans: true });
-    const g = auditWorkstationGrounding(ws.bodies);
-    console.log(p, 'ok=', g.ok, 'hasComputer=', ws.hasComputer, 'furniture=', ws.furnitureSpec?.kind);
-  }
-});
-"
+### P0 — Promote & Evolve the Archived Flagship Worlds (`archive/2026-12-14/`) into Live `worldsim` Environments
+- **Gap**: `archive/2026-12-14/` now holds the genuine `.3d.tsx` source truth for `office-1970s`..`office-2026`, `warehouse`, `datacenter-hotswap`, and Factory D `fulfilment-center` (plus `factories/kit/`), **but** `workplace-suite.js` still constructs separate procedural B-rep rooms that fall well short of the lived-in photorealism, lighting bounce, architectural density, and Poly Haven CC0 / Objaverse CC-BY-4.0 prop richness of those flagship worlds.
+- **What to build**:
+  1. Build an upstream scene loader + asset address resolver (`core/packages/domain/world/world-tsx-loader.js` or equivalent + local cache / optional JIT Poly Haven & Objaverse loader honoring CC0/CC-BY-4.0 attribution) so `worldsim` can natively instantiate evolved versions of `office-1970s`, `office-2020s`/`office-2026`, `warehouse`, `datacenter-hotswap`, and `fulfilment-center` inside `SimEngine` + `WebGLStudioRenderer`.
+  2. Upgrade the archived scenes onto the new frontier **inside `worldsim` (never mutate `/Users/jacob/Code/commandagi`!)**:
+     - Replace legacy scripted `humanoid` routines (e.g., `office-1970s` clerks `ana..hana`) with bottom-up `OrganicAgentRuntime` + `MassMuscleCoordinator` + `SoftTissueBodySolver`;
+     - Attach `MultiphysicsCoupler` (soft chair cushions/human thighs, vibration/acoustics, thermal friction, electromechanical actuators) and `CausalityAuditor` + `auditPhysicalIntegrity`;
+     - Port the `commandagi` interior realism lighting upgrades (multi-bounce ceiling/floor light transfer, realistic window daylight + exterior horizon, filmic exposure/PMREM HDRI, dust/wear/scuff maps) into `sim_host/webgl_studio.html`.
 
-# 3. Run empirical multiscale Pareto curve benchmark
-.venv/bin/python -c "
-import json
-from embodied_computer_world import benchmark_pareto_curve
-print(json.dumps(benchmark_pareto_curve(steps=15, parallel_workers=(1, 2)), indent=2))
-"
+### P1 — Close the Live Physics-to-Surface & Torque-Driven Locomotion Loop Inside `commandagi_sim_host.mjs`
+- **Gap**: Today:
+  - `SoftTissueBodySolver` + `webgl.updateHumanTissuePose(...)` works in unit tests & `render_anatomy_showcase_v2.mjs`, **but `commandagi_sim_host.mjs` does not yet stream live Rapier contact wrenches (bench/chair seats, floor feet, walls, desks) into `SoftTissueBodySolver` → `webgl.updateHumanTissuePose(...)` during live `WorldSimEnv` episodes.**
+  - `SparsePoseTracker` (`50K` params, `0.026 ms`) is verified in unit tests & `MASS` chaining, **but is not yet wired as the live whole-body locomotion/reach motion tracker inside `OrganicAgentRuntime` + `SimEngine` torque-actuated human joints** (so humans in live `WorldSimEnv` episodes can walk between stations, sit down with real chair-cushion + thigh compression, pick up/hand off objects, climb ramps/steps, and recover from bumps purely via `pelvisAssist = false` torques!).
+- **What to build**:
+  1. Wire live Rapier contact points/forces on human body segments in `commandagi_sim_host.mjs` directly into each human's `SoftTissueBodySolver` and push `webgl.updateHumanTissuePose(...)` on rendered frames.
+  2. Wire `SparsePoseTracker` (`benchmarks/results/sparse_pose_tracker.json`) + `MassMuscleCoordinator` (`benchmarks/results/mass_muscle_coordinator.json`) into `OrganicAgentRuntime` Layer 3 & `SimEngine` human torque motors so live humans actually walk, turn, sit, stand, lean, and reach in dynamic 3D rooms under strict `balance: 'joints'` (`pelvisAssist: false`) — verify with counterfactual perturbation & seating physics tests (zero teleportation, zero sky-hooks!).
 
-# 4. Check Docker Linux desktop availability (OrbStack)
-docker images commandagi/embodied-linux-desktop:latest
+### P2 — Next Architectural Frontier: Explicit Anatomical Causality $\mathbf{x}_{\text{skin}} = \Phi(\boldsymbol\beta, \mathbf{q}, \dot{\mathbf{q}}, \mathbf{a}, \mathbf{f}_c, \mathbf{z}_t)$ & Mechanically Diagnostic Validation
+- **Jacob's Visual Scorecard Progression (`v1 → v2`, subjective visual assessment against high-fidelity human simulation target)**:
+  - Gross anatomical proportions `6.5 → 7.0`, Anatomical surface detail `4.5 → 6.0`, Articulation plausibility `5.0 → 6.5`, Pose-dependent deformation `3.5 → 6.0`, Apparent contact mechanics `3.0 → 5.5`, Skin realism `3.5 → 4.5`, Demonstrated morphological diversity `3.0 → 6.5`, Photorealism `3.5 → 4.5`.
+- **Specific Remaining Anatomical & Pose Issues Caught in v2 Audit**:
+  - **Pectorals**: still overly bulbous (two inflated volumes) instead of broad, fan-shaped fibers attaching cleanly from sternum/clavicle into the humeral intertubercular sulcus.
+  - **Abdomen / Pelvis / Back / Limbs / Hands / Faces / Breasts**: clearer rectus vs. oblique vs. linea alba vs. costal margin distinction (stop over-sculpting torso relative to comparatively cylindrical limbs — quads, hamstrings, tibialis anterior, gastrocnemius need distinct silhouettes); deeper scapulothoracic articulation, erector spinae, thoracolumbar & gluteal relief; anatomically faithful pelvic/inguinal/proximal-thigh transitions; natural resting finger curl (hands were overly splayed/extended during reaching); distributed breast attachment with real gravity/compliance; much higher facial anatomical complexity, micro-expression, and strand-grade hair.
+  - **Pose-specific critiques**: (04) stronger scapular upward rotation & axillary stretching; (05) audit thigh–calf self-contact, ankle dorsiflexion & plantar pressure; (06) stronger supporting-leg loading & foot placement; (07) tone walking back from exaggerated running stride to natural gait; (08) mechanically balanced lunge stance; (09) less excessive upper-spine curvature & relaxed finger curl; (10) verify true dynamic CoM stability; (11) differentiate underlying skin/surface heterogeneity between age-63 visceral male & younger gluteofemoral female; (12) verify whole-body static equilibrium consistency of the claimed `180 N` wall-lean contact force!
+- **Core Architectural Mandate (Move Away from Manual Sculpting → Explicit Anatomical Causality)**:
+  - Model surface geometry strictly as $\mathbf{x}_{\text{skin}} = \Phi(\boldsymbol\beta, \mathbf{q}, \dot{\mathbf{q}}, \mathbf{a}, \mathbf{f}_c, \mathbf{z}_t)$ — **two identical skeletal poses $\mathbf{q}$ MUST produce visibly and measurably different surface geometries depending on whether the person is relaxed, actively exerting force ($\mathbf{a}$), externally supported ($\mathbf{f}_c$), or carrying time-dependent tissue/respiratory state ($\mathbf{z}_t$).**
+  - Prioritize **physiological specificity** (distinct anatomy even when relaxed, untrained, elderly, or carrying substantial adipose tissue) and leverage `Super-Cognition-Labs/IHM-1` (`Z-Anatomy` 495 muscles / 2,581 surfaces, `OpenSim` 4,480 path points, `NHANES` 9,254 subjects, `JOS-3` 85 thermal nodes).
+- **Required 9-Experiment Mechanically Diagnostic Validation Suite** (replace pretty static poses with causal mechanical diagnostics!):
+  1. Progressive biceps contraction under increasing external resistance (identical elbow angle $\mathbf{q}$, varying load & activation $\mathbf{a}$).
+  2. Abdominal & thoracic deformation across full respiratory cycles.
+  3. Walking, running, jumping, and landing in slow motion (100% live Rapier3D dynamic ground-reaction trajectories, zero kinematic root placement).
+  4. Asymmetric lifting of increasingly heavy objects (visible spinal/hip/glute-med/limb loading shifts).
+  5. Soft-tissue compression against **both curved and planar** rigid surfaces.
+  6. Passive limb movement (externally lifted) vs. active muscular movement (identical $\mathbf{q}(t)$, different $\mathbf{a}$).
+  7. Gravitational tissue redistribution between **standing, supine, and prone** configurations.
+  8. Identical tasks performed across **hundreds of independently sampled NHANES/parametric anatomies** ($\boldsymbol\beta$).
+  9. Inverse-dynamics, ground-reaction-force (GRF), and plantar/seated pressure-distribution comparisons against **empirical human biomechanics data**.
 
-# 5. Check CI status on both repos after pushing
-gh run list -R CommandAGI/commandagi-core-public -L 3
-gh run list -R CommandAGI/embodied-computer-world -L 3
-```
+### P3 — Full General-Purpose `WorldSim` Showcase Video & Frontier Embodied Benchmark Push
+- Once P0 + P1 land, render a flagship **`worldsim_showcase.mp4`** (100% live physics, zero static cuts, 24 kHz unified modal + Klatt spatial speech audio, `causality_ok: true`, `unattributed: {}`) spanning:
+  - Evolved `office-1970s` & `office-2026` (humans organically working, conversing, sitting with real chair compression alongside robots doing real multi-step coding/PR workflows on live Docker Linux OS),
+  - Evolved `warehouse` & Factory D `fulfilment-center` (AMR/forklift/humanoid pallet & tote handoffs, clerk scanning, real inventory ledger),
+  - `datacenter-hotswap` (NVMe sled swap + thermal/acoustic fan/servo hum),
+  - `piano_conservatory`, `wet_lab_clinic`, `written_exam_hall`, `electronics_workbench`, and `social_coworking`,
+  - Multi-robot parallel grid + empirical benchmark dashboard.
+- Use `gb10-1` GPU to close the final held-out native GLB transfer case (`26/27 → 27/27`) and train multi-modal (vision + binaural audio + proprioception) generalist policies across the evolved worlds.
 
 ---
 
-## 5. Key Files & Reference Paths
-- **Main env & exports:** `embodied_computer_world/env.py`, `embodied_computer_world/__init__.py`
-- **Sim host & WebGL:** `sim_host/commandagi_sim_host.mjs`, `sim_host/workstation_builder.mjs`, `sim_host/webgl_studio.html`, `sim_host/webgl_renderer.mjs`
-- **Upstream world kernel:** `core/packages/domain/world/{physical-mechanics,modal-acoustics,surface-writing,interactive-mechanisms,parametric-cad,parametric-assets,workplace-suite,office-workstation}.js`
-- **Benchmarks & multiscale:** `embodied_computer_world/benchmarks.py`, `embodied_computer_world/multiscale.py`
-- **Existing live video script (basis for upgraded live multi-domain reel):** `examples/render_walkthrough_video.py`
-- **Adversarial & physics tests:** `tests/test_adversarial_and_generalization.py`, `tests/test_realism_and_acoustics.py`
-- **Read-only CommandAGI reference scenes:** `/Users/jacob/Code/commandagi/working/home+user-commandagi+global/simulations/{office-1970s..office-2026,warehouse,datacenter-hotswap,lab-plate-handling,fab-cell}/`
+## 4. Verification & Hygiene Checklist (Required Before Handing Back)
+
+1. **Upstream Node Suite** (`~/Code/worldsim/core`):
+   ```bash
+   cd ~/Code/worldsim && node --test core/packages/domain/world/__tests__/*.test.mjs
+   # Also verify standalone core CI (no downstream benchmarks/results dependency):
+   cd ~/Code/worldsim/core && pnpm --filter @commandagi/world test
+   ```
+2. **Downstream Python Suite** (`~/Code/worldsim`):
+   ```bash
+   cd ~/Code/worldsim && .venv/bin/pytest -q
+   ```
+3. **Mandatory Visual Audit**: Inspect every rendered still and extracted video keyframes with your vision tool before declaring visual/biomechanical work done. Check specifically for floating feet, interpenetration, shoulder/hip pinching, black voids, coarse hair/brow alpha, and unnatural pose stiffness.
+4. **Honest Ledger & Clean Git**:
+   - Append your changes, quantitative numbers, and negative results/unresolved limits to `CONTRIBUTIONS.md` and update `HANDOFF.md`.
+   - Commit & push `CommandAGI/commandagi-core-public` first, then bump `core` submodule and push `CommandAGI/worldsim`.
+   - Sync `gb10-1` and `gb10-direct` (`~/work/worldsim`) and verify **both** GitHub Actions CI workflows pass (`gh run watch`).
+   - **Never** modify `/Users/jacob/Code/commandagi`.
