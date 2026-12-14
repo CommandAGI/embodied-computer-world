@@ -206,8 +206,8 @@
       "preset": "wet_lab_clinic",
       "method": "weigh",
       "robot": "franka-research-3",
-      "frames": 288,
-      "audio_peak": 0.9220477938652039,
+      "frames": 297,
+      "audio_peak": 0.9799976944923401,
       "keys": [],
       "drag_events": 0,
       "strikes": [],
@@ -215,22 +215,22 @@
       "ranges": {
         "mg": [
           0,
-          55456.24107227469
+          92284.628952954
         ]
       },
       "final": {
-        "time": 14.549999999999999,
-        "phase": "Release",
+        "time": 15.0,
+        "phase": "Retract",
         "robot": "franka-research-3",
         "events": [],
         "ee": [
-          -0.558216365824151,
-          0.5888495830689396,
-          0.9290635441919686
+          -0.5590418877348807,
+          0.5913463833153131,
+          1.184861465003278
         ],
         "linked": {},
         "unattributed": {},
-        "mg": 50000.05023165216,
+        "mg": 49999.97817820233,
         "settled": true
       }
     },
