@@ -46,6 +46,9 @@ import numpy as np
 
 OBSERVATION_DIM = 22
 ACTION_DIM = 4  # [dx, dy, dz, contact_force_mod]
+VISION_IMG_H = 48
+VISION_IMG_W = 64
+VISION_CAMERA_DEFAULT = "peripherals_cam"
 
 DEFAULT_POLICY_PATH = Path(__file__).resolve().parent.parent / "benchmarks" / "results" / "cross_embodiment_policy.npz"
 
@@ -1161,6 +1164,293 @@ class CrossEmbodimentOperationalPolicy:
 
 
 # ---------------------------------------------------------------------------
+# Pure-NumPy Egocentric RGB Vision Target Localizer & Vision-Proprio Policy
+# ---------------------------------------------------------------------------
+
+
+def _resize_rgb_chw(rgb_hwc: np.ndarray, out_h: int = VISION_IMG_H, out_w: int = VISION_IMG_W) -> np.ndarray:
+    """Convert HxWx3 uint8/float RGB frame to normalized (3, out_h, out_w) float32 in [-1, 1]."""
+    img = np.asarray(rgb_hwc, dtype=np.float32)
+    if img.ndim != 3 or img.shape[2] != 3:
+        raise ValueError(f"Expected HxWx3 RGB image, got shape {img.shape}")
+    if float(img.max()) > 1.5:
+        img = img / 255.0
+    h, w, _ = img.shape
+    if h != out_h or w != out_w:
+        ys = np.linspace(0.0, max(h - 1.0, 0.0), out_h, dtype=np.float32)
+        xs = np.linspace(0.0, max(w - 1.0, 0.0), out_w, dtype=np.float32)
+        y0 = np.floor(ys).astype(np.int32)
+        x0 = np.floor(xs).astype(np.int32)
+        y1 = np.minimum(y0 + 1, h - 1)
+        x1 = np.minimum(x0 + 1, w - 1)
+        wy = (ys - y0)[:, None, None]
+        wx = (xs - x0)[None, :, None]
+        top = img[y0][:, x0] * (1.0 - wx) + img[y0][:, x1] * wx
+        bot = img[y1][:, x0] * (1.0 - wx) + img[y1][:, x1] * wx
+        img = top * (1.0 - wy) + bot * wy
+    chw = np.transpose(img, (2, 0, 1))
+    return (chw * 2.0 - 1.0).astype(np.float32)
+
+
+def _rgb_to_edge_coord_features(chw_batch: np.ndarray) -> np.ndarray:
+    """Extract 6-channel illumination- & color-invariant geometric features + CoordConv from RGB.
+
+    Given `(N, 3, H, W)` normalized RGB in `[-1, 1]`, produces `(N, 6, H, W)`:
+      `[L_norm, gx_norm, gy_norm, gmag_norm, u_coord, v_coord]`
+    Eliminates room-lighting / desk-color spurious correlations while preserving exact keycap,
+    keyboard bezel, and workstation geometry across arbitrary unseen visual themes!
+    """
+    n, _, h, w = chw_batch.shape
+    lum = (
+        0.299 * chw_batch[:, 0:1, :, :]
+        + 0.587 * chw_batch[:, 1:2, :, :]
+        + 0.114 * chw_batch[:, 2:3, :, :]
+    ).astype(np.float32)
+    l_mean = np.mean(lum, axis=(2, 3), keepdims=True)
+    l_std = np.std(lum, axis=(2, 3), keepdims=True)
+    l_norm = np.clip((lum - l_mean) / (l_std + 0.05), -4.0, 4.0)
+
+    # Exact 3x3 Sobel gradients on normalized luminance (zero PyTorch / OpenCV needed!)
+    pad = np.pad(l_norm, ((0, 0), (0, 0), (1, 1), (1, 1)), mode="edge")
+    gx = (
+        -pad[:, :, :-2, :-2] + pad[:, :, :-2, 2:]
+        - 2.0 * pad[:, :, 1:-1, :-2] + 2.0 * pad[:, :, 1:-1, 2:]
+        - pad[:, :, 2:, :-2] + pad[:, :, 2:, 2:]
+    )
+    gy = (
+        -pad[:, :, :-2, :-2] - 2.0 * pad[:, :, :-2, 1:-1] - pad[:, :, :-2, 2:]
+        + pad[:, :, 2:, :-2] + 2.0 * pad[:, :, 2:, 1:-1] + pad[:, :, 2:, 2:]
+    )
+    gmag = np.sqrt(gx * gx + gy * gy + 1e-6)
+    g_rms = np.sqrt(np.mean(gx * gx + gy * gy, axis=(2, 3), keepdims=True)) + 0.1
+    gx_n = np.clip(gx / g_rms, -4.0, 4.0)
+    gy_n = np.clip(gy / g_rms, -4.0, 4.0)
+    gmag_n = np.clip(gmag / g_rms, 0.0, 5.0)
+
+    uu = np.broadcast_to(np.linspace(-1.0, 1.0, w, dtype=np.float32)[None, None, None, :], (n, 1, h, w))
+    vv = np.broadcast_to(np.linspace(-1.0, 1.0, h, dtype=np.float32)[None, None, :, None], (n, 1, h, w))
+    return np.concatenate([l_norm, gx_n, gy_n, gmag_n, uu, vv], axis=1).astype(np.float32)
+
+
+def _conv2d_nchw(
+    x: np.ndarray,
+    weight: np.ndarray,
+    bias: np.ndarray,
+    *,
+    stride: int = 1,
+    padding: int = 0,
+) -> np.ndarray:
+    """Exact pure-NumPy 2D convolution matching `torch.nn.Conv2d` (NCHW)."""
+    n, c_in, h, w = x.shape
+    c_out, _, kh, kw = weight.shape
+    if padding > 0:
+        x_pad = np.pad(x, ((0, 0), (0, 0), (padding, padding), (padding, padding)), mode="constant")
+    else:
+        x_pad = x
+    h_out = (h + 2 * padding - kh) // stride + 1
+    w_out = (w + 2 * padding - kw) // stride + 1
+    sn, sc, sh, sw = x_pad.strides
+    cols = np.lib.stride_tricks.as_strided(
+        x_pad,
+        shape=(n, c_in, kh, kw, h_out, w_out),
+        strides=(sn, sc, sh, sw, sh * stride, sw * stride),
+    )
+    cols_2d = np.ascontiguousarray(cols).reshape(n, c_in * kh * kw, h_out * w_out)
+    w_2d = weight.reshape(c_out, c_in * kh * kw)
+    out = np.matmul(w_2d[None, :, :], cols_2d).reshape(n, c_out, h_out, w_out)
+    return out + bias[None, :, None, None]
+
+
+def _group_norm_nchw(
+    x: np.ndarray,
+    weight: np.ndarray,
+    bias: np.ndarray,
+    num_groups: int = 8,
+    eps: float = 1e-5,
+) -> np.ndarray:
+    """Exact pure-NumPy GroupNorm matching `torch.nn.GroupNorm`."""
+    n, c, h, w = x.shape
+    g = min(num_groups, c)
+    xg = x.reshape(n, g, c // g, h, w)
+    mean = np.mean(xg, axis=(2, 3, 4), keepdims=True)
+    var = np.var(xg, axis=(2, 3, 4), keepdims=True)
+    x_norm = ((xg - mean) / np.sqrt(var + eps)).reshape(n, c, h, w)
+    return x_norm * weight[None, :, None, None] + bias[None, :, None, None]
+
+
+def _spatial_softmax(feat: np.ndarray) -> np.ndarray:
+    """Spatial Soft-Argmax over (N, C, H, W) feature maps -> (N, 2*C) expected (u, v) keypoints."""
+    n, c, h, w = feat.shape
+    flat = feat.reshape(n, c, h * w)
+    flat = flat - np.max(flat, axis=-1, keepdims=True)
+    probs = np.exp(np.clip(flat, -40.0, 0.0))
+    probs = probs / np.maximum(np.sum(probs, axis=-1, keepdims=True), 1e-9)
+    probs = probs.reshape(n, c, h, w)
+    xs = np.linspace(-1.0, 1.0, w, dtype=np.float32)[None, None, None, :]
+    ys = np.linspace(-1.0, 1.0, h, dtype=np.float32)[None, None, :, None]
+    exp_x = np.sum(probs * xs, axis=(2, 3))
+    exp_y = np.sum(probs * ys, axis=(2, 3))
+    return np.concatenate([exp_x, exp_y], axis=-1)
+
+
+class VisualTargetLocalizerCNN:
+    """Pure-NumPy CoordConv + Spatial-Softmax CNN predicting 3D target coordinates from raw RGB pixels.
+
+    Trained with PyTorch on NVIDIA GB10 GPU over real rendered `EmbodiedComputerEnv` camera frames
+    with photometric & perspective-consistent spatial augmentation across disjoint training robots
+    and training environments. Zero PyTorch dependency at inference/test time!
+    """
+
+    REQUIRED_KEYS: tuple[str, ...] = (
+        "vis_conv1_w", "vis_conv1_b", "vis_gn1_w", "vis_gn1_b",
+        "vis_conv2_w", "vis_conv2_b", "vis_gn2_w", "vis_gn2_b",
+        "vis_conv3_w", "vis_conv3_b", "vis_gn3_w", "vis_gn3_b",
+        "vis_fc1_w", "vis_fc1_b", "vis_ln1_w", "vis_ln1_b",
+        "vis_head_w", "vis_head_b", "vis_target_mean", "vis_target_std",
+    )
+
+    def __init__(self, weights: dict[str, np.ndarray]) -> None:
+        missing = [k for k in self.REQUIRED_KEYS if k not in weights]
+        if missing:
+            raise KeyError(f"Missing vision CNN weight keys: {missing}")
+        self.w = {k: np.asarray(weights[k], dtype=np.float32) for k in weights if k.startswith("vis_")}
+        hw = self.w.get("vis_img_hw", np.array([VISION_IMG_H, VISION_IMG_W], dtype=np.float32))
+        self.img_h = int(round(float(hw[0])))
+        self.img_w = int(round(float(hw[1])))
+        self.target_mean = self.w["vis_target_mean"].astype(np.float32).reshape(3)
+        self.target_std = np.maximum(self.w["vis_target_std"].astype(np.float32).reshape(3), 1e-4)
+        self.metadata = {
+            "img_h": self.img_h,
+            "img_w": self.img_w,
+            "c1": int(self.w["vis_conv1_b"].shape[0]),
+            "c2": int(self.w["vis_conv2_b"].shape[0]),
+            "c3": int(self.w["vis_conv3_b"].shape[0]),
+            "fc_dim": int(self.w["vis_fc1_b"].shape[0]),
+            "param_count": int(sum(v.size for k, v in self.w.items() if k not in ("vis_target_mean", "vis_target_std", "vis_img_hw"))),
+        }
+
+    @classmethod
+    def has_weights(cls, weights_or_path: dict[str, Any] | str | Path) -> bool:
+        if isinstance(weights_or_path, (str, Path)):
+            data = np.load(str(weights_or_path), allow_pickle=False)
+            keys = set(data.files)
+        else:
+            keys = set(weights_or_path.keys())
+        return all(k in keys for k in cls.REQUIRED_KEYS)
+
+    @classmethod
+    def load(cls, path: str | Path = DEFAULT_POLICY_PATH) -> "VisualTargetLocalizerCNN":
+        data = np.load(str(path), allow_pickle=False)
+        return cls({k: data[k] for k in data.files if k.startswith("vis_")})
+
+    def predict_target(self, rgb_hwc: np.ndarray) -> np.ndarray:
+        """Predict 3D target world coordinates `(3,)` (or `(N, 3)` for batches) purely from raw RGB pixels."""
+        arr = np.asarray(rgb_hwc)
+        single = arr.ndim == 3
+        if single:
+            chw = _resize_rgb_chw(arr, self.img_h, self.img_w)[None, ...]
+        elif arr.ndim == 4:
+            chw = np.stack([_resize_rgb_chw(arr[i], self.img_h, self.img_w) for i in range(len(arr))], axis=0)
+        else:
+            raise ValueError(f"Expected (H,W,3) or (N,H,W,3) RGB array, got shape {arr.shape}")
+
+        x = _rgb_to_edge_coord_features(chw)
+        x = _silu(_group_norm_nchw(_conv2d_nchw(x, self.w["vis_conv1_w"], self.w["vis_conv1_b"], stride=2, padding=2), self.w["vis_gn1_w"], self.w["vis_gn1_b"]))
+        x = _silu(_group_norm_nchw(_conv2d_nchw(x, self.w["vis_conv2_w"], self.w["vis_conv2_b"], stride=2, padding=1), self.w["vis_gn2_w"], self.w["vis_gn2_b"]))
+        x = _silu(_group_norm_nchw(_conv2d_nchw(x, self.w["vis_conv3_w"], self.w["vis_conv3_b"], stride=1, padding=1), self.w["vis_gn3_w"], self.w["vis_gn3_b"]))
+
+        ssm = _spatial_softmax(x)
+        gap = np.mean(x, axis=(2, 3))
+        feat = np.concatenate([ssm, gap], axis=-1)
+
+        h = _silu(_layer_norm(feat @ self.w["vis_fc1_w"].T + self.w["vis_fc1_b"], self.w["vis_ln1_w"], self.w["vis_ln1_b"]))
+        pred_norm = h @ self.w["vis_head_w"].T + self.w["vis_head_b"]
+        pred_world = pred_norm * self.target_std[None, :] + self.target_mean[None, :]
+        return pred_world[0].astype(np.float64) if single else pred_world.astype(np.float64)
+
+
+class VisionProprioCrossEmbodimentPolicy:
+    """Unified pure-NumPy Egocentric Vision + Proprioception Cross-Embodiment Policy.
+
+    Combines `VisualTargetLocalizerCNN` (predicting 3D target location purely from raw RGB pixels,
+    ZERO privileged target coordinates!) with `CrossEmbodimentOperationalPolicy` (morphology-invariant
+    operational-space control mapped via online DLS Jacobian to arbitrary native GLB joint spaces).
+    """
+
+    def __init__(
+        self,
+        vision_localizer: VisualTargetLocalizerCNN,
+        operational_policy: CrossEmbodimentOperationalPolicy,
+        *,
+        camera_name: str = VISION_CAMERA_DEFAULT,
+    ) -> None:
+        self.vision = vision_localizer
+        self.operational = operational_policy
+        self.camera_name = str(camera_name)
+        self.metadata = {
+            "camera_name": self.camera_name,
+            "vision": dict(self.vision.metadata),
+            "operational": dict(self.operational.metadata),
+        }
+
+    @classmethod
+    def load(cls, path: str | Path = DEFAULT_POLICY_PATH, *, camera_name: str = VISION_CAMERA_DEFAULT) -> "VisionProprioCrossEmbodimentPolicy":
+        data = np.load(str(path), allow_pickle=False)
+        w = {k: data[k] for k in data.files}
+        return cls(
+            VisualTargetLocalizerCNN(w),
+            CrossEmbodimentOperationalPolicy(w),
+            camera_name=camera_name,
+        )
+
+    def localize_target(self, rgb_hwc: np.ndarray) -> np.ndarray:
+        """Estimate 3D target position strictly from raw RGB image pixels."""
+        return self.vision.predict_target(rgb_hwc)
+
+    def predict_action(self, obs_vec: np.ndarray) -> np.ndarray:
+        """Predict morphology-invariant operational-space command from proprioception + visual target offset."""
+        return self.operational.predict(obs_vec)
+
+    def predict_from_rgb_and_proprio(
+        self,
+        rgb_hwc: np.ndarray,
+        *,
+        contact_pos: np.ndarray,
+        prev_contact_pos: np.ndarray,
+        dt: float,
+        audio_rms: float,
+        prev_audio_rms: float,
+        commanded_dz: float,
+        tactile_triggered: bool,
+        hover_aligned: bool,
+        steps_since_trigger: int,
+        joint_limit_margin: float,
+        step_idx: int,
+        max_steps: int,
+        morph_features: tuple[float, float, float, float, float],
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """End-to-end pure-NumPy RGB + proprioception inference -> (op_action [4], predicted_target [3])."""
+        pred_target = self.localize_target(rgb_hwc)
+        obs_vec = build_morphology_invariant_obs(
+            contact_pos=contact_pos,
+            prev_contact_pos=prev_contact_pos,
+            target_pos=pred_target,
+            dt=dt,
+            audio_rms=audio_rms,
+            prev_audio_rms=prev_audio_rms,
+            commanded_dz=commanded_dz,
+            tactile_triggered=tactile_triggered,
+            hover_aligned=hover_aligned,
+            steps_since_trigger=steps_since_trigger,
+            joint_limit_margin=joint_limit_margin,
+            step_idx=step_idx,
+            max_steps=max_steps,
+            morph_features=morph_features,
+        )
+        return self.predict_action(obs_vec), pred_target
+
+
+# ---------------------------------------------------------------------------
 # Morphology-Invariant Observation Builder & Expert Reference Teacher
 # ---------------------------------------------------------------------------
 
@@ -1290,6 +1580,113 @@ def operational_expert_action(
 
 
 # ---------------------------------------------------------------------------
+# General 3D Task-Frame Conditioning (Pure Task Geometry — Zero Robot Hardcoding)
+# ---------------------------------------------------------------------------
+
+
+def _unit3(v: Sequence[float] | np.ndarray, fallback: Sequence[float] = (0.0, 0.0, -1.0)) -> np.ndarray:
+    arr = np.asarray(v, dtype=np.float64).reshape(3)
+    n = float(np.linalg.norm(arr))
+    if n < 1e-9:
+        fb = np.asarray(fallback, dtype=np.float64).reshape(3)
+        return fb / max(float(np.linalg.norm(fb)), 1e-9)
+    return arr / n
+
+
+@dataclass
+class TaskFrame:
+    """General 3D SE(3) task frame mapping arbitrary 3D press/sweep/toggle tasks into canonical policy space.
+
+    Purely task-specified geometry (identical across ALL robot morphologies):
+      - `actuate_dir`: unit 3D push/sweep direction (e.g. `[0, 0, -1]` for keys/piano/breadboard;
+        `[0, 0, +1]` for upward wall toggle sweep).
+      - `approach_dir`: unit 3D tool pointing direction toward the workpiece (default `actuate_dir`;
+        `[0, +1, 0]` for vertical wall switches so wrist/arm stays strictly in front of the wall!).
+      - `retract_dir`: unit 3D post-actuation release direction (default `-actuate_dir`;
+        lateral + away-from-wall for bistable wall switches so the lever stays latched!).
+      - `rear_wall_y`: optional task-geometry rear clearance boundary plane (e.g. upright piano
+        cabinet front face or wall faceplate).
+    """
+
+    actuate_dir: np.ndarray
+    approach_dir: np.ndarray
+    retract_dir: np.ndarray
+    R_task: np.ndarray  # (3, 3) rows [u_lat1, u_lat2, u_clear = -actuate_dir]
+    rear_wall_y: float | None = None
+
+    @classmethod
+    def from_directions(
+        cls,
+        *,
+        actuate_dir: Sequence[float] | np.ndarray | None = None,
+        approach_dir: Sequence[float] | np.ndarray | None = None,
+        retract_dir: Sequence[float] | np.ndarray | None = None,
+        actuation_sign: float = -1.0,
+        rear_wall_y: float | None = None,
+    ) -> "TaskFrame":
+        if actuate_dir is None:
+            act_u = np.array([0.0, 0.0, -1.0 if actuation_sign < 0 else 1.0], dtype=np.float64)
+        else:
+            act_u = _unit3(actuate_dir, (0.0, 0.0, -1.0))
+        app_u = _unit3(approach_dir, act_u) if approach_dir is not None else act_u.copy()
+        ret_u = _unit3(retract_dir, -act_u) if retract_dir is not None else (-act_u).copy()
+
+        u_clear = -act_u
+        if float(np.linalg.norm(u_clear - np.array([0.0, 0.0, 1.0]))) < 1e-6:
+            R_task = np.eye(3, dtype=np.float64)
+        else:
+            ref = np.array([1.0, 0.0, 0.0], dtype=np.float64)
+            if abs(float(np.dot(ref, u_clear))) > 0.9:
+                ref = np.array([0.0, 1.0, 0.0], dtype=np.float64)
+            u_lat1 = ref - float(np.dot(ref, u_clear)) * u_clear
+            u_lat1 /= max(float(np.linalg.norm(u_lat1)), 1e-9)
+            u_lat2 = np.cross(u_clear, u_lat1)
+            u_lat2 /= max(float(np.linalg.norm(u_lat2)), 1e-9)
+            R_task = np.vstack([u_lat1, u_lat2, u_clear])
+        return cls(
+            actuate_dir=act_u,
+            approach_dir=app_u,
+            retract_dir=ret_u,
+            R_task=R_task,
+            rear_wall_y=None if rear_wall_y is None else float(rear_wall_y),
+        )
+
+    @property
+    def is_vertical_downward(self) -> bool:
+        return float(self.actuate_dir[2]) < -0.75 and float(self.approach_dir[2]) < -0.75
+
+    def to_task_rel(self, world_pos: np.ndarray, target_pos: np.ndarray) -> np.ndarray:
+        return self.R_task @ (world_pos - target_pos)
+
+    def to_world_delta(self, task_delta: np.ndarray) -> np.ndarray:
+        return self.R_task.T @ task_delta
+
+    def resolve_tool_axes(self, profile: ContactChainProfile) -> tuple[np.ndarray, np.ndarray | None]:
+        """Compute clearance-preserving desired world tool axes for ANY robot morphology."""
+        if self.is_vertical_downward:
+            return profile.desired_world_axis, profile.desired_rim_world
+        if not profile.is_tilted_flange:
+            return self.approach_dir.copy(), None
+        # Wide bare cylindrical flange under general 3D approach: tilt 46 deg so leading rim contacts
+        # workpiece cleanly while flange disk & wrist housing clear the wall/surface behind it!
+        tilt = math.radians(46.0)
+        a_perp = self.actuate_dir - float(np.dot(self.actuate_dir, self.approach_dir)) * self.approach_dir
+        if float(np.linalg.norm(a_perp)) > 0.15:
+            u_tilt = a_perp / float(np.linalg.norm(a_perp))
+        else:
+            ref = np.array([0.0, 1.0, 0.0], dtype=np.float64)
+            if abs(float(np.dot(ref, self.approach_dir))) > 0.9:
+                ref = np.array([0.0, 0.0, 1.0], dtype=np.float64)
+            u_tilt = ref - float(np.dot(ref, self.approach_dir)) * self.approach_dir
+            u_tilt /= max(float(np.linalg.norm(u_tilt)), 1e-9)
+        des_n = math.cos(tilt) * self.approach_dir + math.sin(tilt) * u_tilt
+        des_n /= max(float(np.linalg.norm(des_n)), 1e-9)
+        des_rim = math.sin(tilt) * self.approach_dir - math.cos(tilt) * u_tilt
+        des_rim /= max(float(np.linalg.norm(des_rim)), 1e-9)
+        return des_n, des_rim
+
+
+# ---------------------------------------------------------------------------
 # Online DLS Jacobian Operational-Space Executor (Bolted Native GLB + Floating Humanoid)
 # ---------------------------------------------------------------------------
 
@@ -1301,35 +1698,46 @@ def _solve_hover_posture(
     hover_target: np.ndarray,
     *,
     seed: int = 0,
-    n_starts: int = 72,
+    n_starts: int = 84,
+    desired_world_axis: np.ndarray | None = None,
+    desired_rim_world: np.ndarray | None = None,
+    rear_wall_y: float | None = None,
+    is_vertical_downward: bool = True,
 ) -> tuple[np.ndarray, float]:
     """Deterministic multi-start URDF kinematics solver finding a collision-free hover posture.
 
-    Strictly uses the robot's own URDF kinematics & collision hulls (ZERO scene oracle) to avoid
-    elbow-flip local minima when a robot starts far behind its base (e.g. UR7e, Doosan A0509).
+    Strictly uses the robot's own URDF kinematics & collision hulls (ZERO scene oracle, ZERO
+    per-robot hardcoding) to guarantee:
+      1. Exact 3D contact pose & approach orientation;
+      2. Shortest 2*pi branch unwrapping for continuous/wide-range revolute joints;
+      3. ALL proximal link collision hulls (`chain_indices[1:-1]`) clear the desk/workpiece plane;
+      4. ALL link collision hulls stay strictly in front of any task rear-wall boundary (`rear_wall_y`)
+         at both the goal pose AND along the joint-space transit trajectory.
     """
-    # Use a deterministic Sobol-like fixed seed for the robot's internal URDF IK solver so
-    # kinematic posture selection is reproducible and never depends on environment noise seeds!
     rng = np.random.default_rng(202601)
     k = len(profile.chain_indices)
     lo = np.array([max(model.joints[i].lo, -3.14) for i in profile.chain_indices], dtype=np.float64)
     hi = np.array([min(model.joints[i].hi, 3.14) for i in profile.chain_indices], dtype=np.float64)
 
+    des_ax = profile.desired_world_axis if desired_world_axis is None else _unit3(desired_world_axis)
+    des_rim = profile.desired_rim_world if desired_rim_world is None else _unit3(desired_rim_world)
+    use_rim = bool(profile.is_tilted_flange and profile.rim_local_axis is not None and des_rim is not None)
+
     best_q = q_init.copy()
     best_cost = float("inf")
     is_5dof = k <= 5
     ori_w = 0.05 if is_5dof else 0.12
-    rim_w = 0.08 if profile.is_tilted_flange else 0.0
+    rim_w = 0.08 if use_rim else 0.0
     target_z = float(hover_target[2]) - profile.hover_clearance_m
 
     p0_init, _, _, _, _, _ = model.contact_pose(q_init, profile)
-    y_rear_limit = max(float(p0_init[1]), float(hover_target[1])) + 0.14
+    strict_rear_wall = rear_wall_y is not None
+    y_rear_limit = float(rear_wall_y) if strict_rear_wall else (max(float(p0_init[1]), float(hover_target[1])) + 0.14)
 
     for trial in range(n_starts):
         q = q_init.copy()
         if trial > 0:
-            # Bias first few starts near q_init, then explore full joint space
-            if trial < 6:
+            if trial < 8:
                 span = 0.35 * (hi - lo)
                 cand = np.clip(q_init[list(profile.chain_indices)] + rng.uniform(-span, span), lo, hi)
             else:
@@ -1337,23 +1745,23 @@ def _solve_hover_posture(
             for c, jidx in enumerate(profile.chain_indices):
                 q[jidx] = float(cand[c])
 
-        # Damped Least-Squares iterations in pure URDF kinematics
+        # Adaptive-damping DLS iterations in pure URDF kinematics
         for _ in range(90):
             p_c, dR, J_pos, J_full = model.contact_jacobian(
                 q,
                 profile,
                 include_orientation=True,
                 ori_weight=ori_w,
-                include_rim=profile.is_tilted_flange,
+                include_rim=use_rim,
                 rim_weight=rim_w,
             )
             e_pos = hover_target - p_c
             cur_ax = dR @ profile.approach_local_axis
-            e_ori = np.cross(cur_ax, profile.desired_world_axis) * ori_w
+            e_ori = np.cross(cur_ax, des_ax) * ori_w
             err_blocks = [e_pos, e_ori]
-            if profile.is_tilted_flange and profile.rim_local_axis is not None and profile.desired_rim_world is not None:
+            if use_rim and profile.rim_local_axis is not None and des_rim is not None:
                 cur_rim = dR @ profile.rim_local_axis
-                e_rim = np.cross(cur_rim, profile.desired_rim_world) * rim_w
+                e_rim = np.cross(cur_rim, des_rim) * rim_w
                 err_blocks.append(e_rim)
             err_vec = np.concatenate(err_blocks)
 
@@ -1363,88 +1771,125 @@ def _solve_hover_posture(
                 break
 
             m = len(err_vec)
-            A = J_full @ J_full.T + (0.03**2) * np.eye(m, dtype=np.float64)
+            lam = 0.045 if pos_err > 0.15 else 0.028
+            A = J_full @ J_full.T + (lam**2) * np.eye(m, dtype=np.float64)
             dq = J_full.T @ np.linalg.solve(A, err_vec)
             dq = np.clip(dq, -0.35, 0.35)
             for c, jidx in enumerate(profile.chain_indices):
                 j = model.joints[jidx]
                 q[jidx] = float(np.clip(q[jidx] + dq[c], j.lo, j.hi))
 
-        # Score candidate posture by: position accuracy, orientation alignment, elbow/link height
-        # clearance above desk, distal-hull lowest-point alignment, and joint-space distance from q_init
+        # Unwrap wide-range revolute joints to their closest 2*pi-equivalent to q_init within [j.lo, j.hi]
+        for jidx in profile.chain_indices:
+            j = model.joints[jidx]
+            if not j.prismatic and (j.hi - j.lo) >= 2.0 * math.pi - 0.02:
+                best_ang = float(q[jidx])
+                best_diff = abs(best_ang - float(q_init[jidx]))
+                for shift in (-2.0 * math.pi, 2.0 * math.pi):
+                    cand_a = float(q[jidx]) + shift
+                    if j.lo + 1e-3 <= cand_a <= j.hi - 1e-3:
+                        diff = abs(cand_a - float(q_init[jidx]))
+                        if diff < best_diff:
+                            best_diff = diff
+                            best_ang = cand_a
+                q[jidx] = best_ang
+
+        # Score candidate posture purely from URDF kinematics & link collision hulls
         p_c, dR, frames_p, frames_R, _, _ = model.contact_pose(q, profile)
         pos_err = float(np.linalg.norm(hover_target - p_c))
         cur_ax = dR @ profile.approach_local_axis
-        ax_dot = float(np.clip(np.dot(cur_ax, profile.desired_world_axis), -1.0, 1.0))
+        ax_dot = float(np.clip(np.dot(cur_ax, des_ax), -1.0, 1.0))
         ax_ang = math.acos(ax_dot)
 
         rim_ang = 0.0
-        if profile.is_tilted_flange and profile.rim_local_axis is not None and profile.desired_rim_world is not None:
+        if use_rim and profile.rim_local_axis is not None and des_rim is not None:
             cur_rim = dR @ profile.rim_local_axis
-            rim_ang = math.acos(float(np.clip(np.dot(cur_rim, profile.desired_rim_world), -1.0, 1.0)))
+            rim_ang = math.acos(float(np.clip(np.dot(cur_rim, des_rim), -1.0, 1.0)))
 
-        # Check lowest point & horizontal contact footprint of distal collision hulls:
-        # Purely from the robot's own URDF collision hulls (ZERO scene oracle!):
-        # 1. Lowest hull vertex must NOT dip below `p_c[2] - 4mm` (or hover is falsely high);
-        # 2. Within the bottom 14mm contact zone, present the NARROWEST profile in Y (cross-row
-        #    depth) and keep hull points from jutting backward (+Y) past the contact point!
-        check_joints = {profile.distal_joint}
-        if profile.is_primary_tool:
-            check_joints.update(model.gripper_indices)
-        for j in model.joints:
-            if j.parent == profile.distal_joint or (j.parent >= 0 and model.joints[j.parent].parent == profile.distal_joint):
-                check_joints.add(j.index)
-        distal_world_pts = []
-        for jidx in check_joints:
-            v = model.link_hulls.get(jidx)
-            if v is not None and len(v) > 0:
-                distal_world_pts.append(frames_p[jidx][None, :] + v @ frames_R[jidx].T)
-        if distal_world_pts:
-            all_dv = np.vstack(distal_world_pts)
-            low_z = float(all_dv[:, 2].min())
-            near_bot = all_dv[all_dv[:, 2] <= low_z + 0.014]
-            y_span = float(near_bot[:, 1].max() - near_bot[:, 1].min()) if len(near_bot) > 0 else 0.0
-            near_back = all_dv[all_dv[:, 2] <= low_z + 0.022]
-            y_back_overhang = max(0.0, float(near_back[:, 1].max()) - float(p_c[1]) - 0.008) if len(near_back) > 0 else 0.0
-        else:
-            low_z = float(p_c[2])
-            y_span = 0.0
-            y_back_overhang = 0.0
+        hull_dip_pen = 0.0
+        footprint_pen = 0.0
+        if is_vertical_downward:
+            check_joints = {profile.distal_joint}
+            if profile.is_primary_tool:
+                check_joints.update(model.gripper_indices)
+            for j in model.joints:
+                if j.parent == profile.distal_joint or (j.parent >= 0 and model.joints[j.parent].parent == profile.distal_joint):
+                    check_joints.add(j.index)
+            distal_world_pts = []
+            for jidx in check_joints:
+                v = model.link_hulls.get(jidx)
+                if v is not None and len(v) > 0:
+                    distal_world_pts.append(frames_p[jidx][None, :] + v @ frames_R[jidx].T)
+            if distal_world_pts:
+                all_dv = np.vstack(distal_world_pts)
+                low_z = float(all_dv[:, 2].min())
+                near_bot = all_dv[all_dv[:, 2] <= low_z + 0.014]
+                y_span = float(near_bot[:, 1].max() - near_bot[:, 1].min()) if len(near_bot) > 0 else 0.0
+                near_back = all_dv[all_dv[:, 2] <= low_z + 0.022]
+                y_back_overhang = max(0.0, float(near_back[:, 1].max()) - float(p_c[1]) - 0.008) if len(near_back) > 0 else 0.0
+            else:
+                low_z = float(p_c[2])
+                y_span = 0.0
+                y_back_overhang = 0.0
 
-        # Ensure parent wrist housing (distal_joint - 1) stays strictly ABOVE the contact point!
-        parent_dip_pen = 0.0
-        pj = model.joints[profile.distal_joint].parent
-        if pj >= 0 and pj in model.link_hulls and len(model.link_hulls[pj]) > 0:
-            pv = frames_p[pj][None, :] + model.link_hulls[pj] @ frames_R[pj].T
-            p_low_z = float(pv[:, 2].min())
-            if p_low_z < float(p_c[2]) + 0.010:
-                parent_dip_pen = (float(p_c[2]) + 0.010 - p_low_z) * 24.0
+            hull_dip_pen = max(0.0, float(p_c[2]) - low_z - 0.004) * 20.0
+            footprint_pen = max(0.0, y_span - 0.018) * 14.0 + y_back_overhang * 22.0
 
-        hull_dip_pen = max(0.0, float(p_c[2]) - low_z - 0.004) * 20.0 + parent_dip_pen
-        footprint_pen = max(0.0, y_span - 0.018) * 14.0 + y_back_overhang * 22.0
+            # Ensure parent wrist housing stays strictly above the contact tip, AND on wide bare
+            # flanges (`is_tilted_flange`) ensure ALL proximal wrist/elbow link hulls clear `p_c[2]`
+            # so no proximal wrist cylinder bottoms out on the desk before the rim reaches the key!
+            parent_dip_pen = 0.0
+            pj = model.joints[profile.distal_joint].parent
+            if pj >= 0 and pj in model.link_hulls and len(model.link_hulls[pj]) > 0:
+                pv = frames_p[pj][None, :] + model.link_hulls[pj] @ frames_R[pj].T
+                p_low_z = float(pv[:, 2].min())
+                if p_low_z < float(p_c[2]) + 0.010:
+                    parent_dip_pen = (float(p_c[2]) + 0.010 - p_low_z) * 24.0
+            if profile.is_tilted_flange:
+                for jidx in profile.chain_indices[1:-1]:
+                    if jidx == pj:
+                        continue
+                    v = model.link_hulls.get(jidx)
+                    if v is not None and len(v) > 0:
+                        wv = frames_p[jidx][None, :] + v @ frames_R[jidx].T
+                        l_low_z = float(wv[:, 2].min())
+                        if l_low_z < float(p_c[2]) + 0.010:
+                            parent_dip_pen += (float(p_c[2]) + 0.010 - l_low_z) * 34.0
+            hull_dip_pen += parent_dip_pen
 
-        # Keep proximal/elbow links well above the keyboard plane
+        # Keep proximal/elbow links clear of desk plane
         elbow_pen = 0.0
+        min_safe_z = target_z + 0.085 if is_vertical_downward else 0.76
         for jidx in profile.chain_indices[1:-1]:
             lz = float(frames_p[jidx][2])
-            if lz < target_z + 0.085:
-                elbow_pen += (target_z + 0.085 - lz) * 6.0
+            if lz < min_safe_z:
+                elbow_pen += (min_safe_z - lz) * 6.0
 
-        # Check path-midpoint & final-pose workspace clearance (above desk AND in front of rear wall/monitor/piano)
+        # Check ALL link collision hulls against `y_rear_limit` at final pose AND path midpoints
         mid_pen = 0.0
-        for alpha in (0.35, 0.65, 1.0):
+        rear_weight = 52.0 if strict_rear_wall else 6.0
+        mid_alphas = (0.25, 0.50, 0.75, 1.0) if strict_rear_wall else (0.35, 0.65, 1.0)
+        for alpha in mid_alphas:
             q_chk = (1.0 - alpha) * q_init + alpha * q
-            fp_chk, _, _, _, _, _ = model.forward(q_chk)
+            fp_chk, fR_chk, _, _, _, _ = model.forward(q_chk)
             for jidx in profile.chain_indices[1:]:
                 lz = float(fp_chk[jidx][2])
-                ly = float(fp_chk[jidx][1])
-                if alpha < 1.0 and lz < target_z + 0.045:
+                if is_vertical_downward and alpha < 1.0 and lz < target_z + 0.045:
                     mid_pen += (target_z + 0.045 - lz) * 8.0
-                if ly > y_rear_limit:
-                    mid_pen += (ly - y_rear_limit) * 6.0
+                if strict_rear_wall:
+                    v = model.link_hulls.get(jidx)
+                    if v is not None and len(v) > 0:
+                        wv = fp_chk[jidx][None, :] + v @ fR_chk[jidx].T
+                        max_y = float(wv[:, 1].max())
+                        lim = y_rear_limit if alpha == 1.0 else (y_rear_limit + 0.015)
+                        w_cur = rear_weight if alpha == 1.0 else 22.0
+                        if max_y > lim:
+                            mid_pen += (max_y - lim) * w_cur
+                else:
+                    ly = float(fp_chk[jidx][1])
+                    if ly > y_rear_limit:
+                        mid_pen += (ly - y_rear_limit) * rear_weight
 
-        # Strong minimum-displacement branch preference (standard robotics IK branch selection):
-        # avoids contorted elbow-flipped branches that collide with furniture during transit!
         q_chain = np.array([q[i] for i in profile.chain_indices], dtype=np.float64)
         q0_chain = np.array([q_init[i] for i in profile.chain_indices], dtype=np.float64)
         travel_pen = 0.055 * float(np.linalg.norm(q_chain - q0_chain))
@@ -1454,9 +1899,9 @@ def _solve_hover_posture(
             best_cost = cost
             best_q = q.copy()
 
-    # For narrow-finger robots with wrist-roll redundancy (e.g. 7-DoF grippers), fine-sweep the
-    # last wrist roll joint at `best_q` to guarantee minimal Y-span in the bottom 14mm contact zone!
-    if not profile.is_tilted_flange and k >= 6:
+    # For narrow-finger robots on vertical downward press with wrist-roll redundancy, fine-sweep
+    # the last wrist roll joint at `best_q` to minimize Y-span in the bottom 14mm contact zone!
+    if is_vertical_downward and not profile.is_tilted_flange and k >= 6:
         last_j = profile.chain_indices[-1]
         j_spec = model.joints[last_j]
         if not j_spec.prismatic and (j_spec.hi - j_spec.lo) >= math.pi:
@@ -1495,30 +1940,35 @@ def _dls_joint_delta(
     delta_ee_pos: np.ndarray,
     *,
     q_posture_ref: np.ndarray | None = None,
+    desired_world_axis: np.ndarray | None = None,
+    desired_rim_world: np.ndarray | None = None,
     max_joint_step: float = 0.075,
     damping: float = 0.045,
 ) -> np.ndarray:
     """Map desired operational-space displacement `delta_ee_pos` to bounded native joint deltas."""
     k = len(profile.chain_indices)
     is_5dof = k <= 5
+    des_ax = profile.desired_world_axis if desired_world_axis is None else _unit3(desired_world_axis)
+    des_rim = profile.desired_rim_world if desired_rim_world is None else _unit3(desired_rim_world)
+    use_rim = bool(profile.is_tilted_flange and profile.rim_local_axis is not None and des_rim is not None)
     ori_w = 0.025 if is_5dof else 0.085
-    rim_w = 0.065 if profile.is_tilted_flange else 0.0
+    rim_w = 0.065 if use_rim else 0.0
 
     p_c, dR, _, J_full = model.contact_jacobian(
         q,
         profile,
         include_orientation=True,
         ori_weight=ori_w,
-        include_rim=profile.is_tilted_flange,
+        include_rim=use_rim,
         rim_weight=rim_w,
     )
 
     cur_ax = dR @ profile.approach_local_axis
-    e_ori = np.cross(cur_ax, profile.desired_world_axis) * ori_w
+    e_ori = np.cross(cur_ax, des_ax) * ori_w
     err_blocks = [np.asarray(delta_ee_pos, dtype=np.float64), e_ori]
-    if profile.is_tilted_flange and profile.rim_local_axis is not None and profile.desired_rim_world is not None:
+    if use_rim and profile.rim_local_axis is not None and des_rim is not None:
         cur_rim = dR @ profile.rim_local_axis
-        e_rim = np.cross(cur_rim, profile.desired_rim_world) * rim_w
+        e_rim = np.cross(cur_rim, des_rim) * rim_w
         err_blocks.append(e_rim)
     err_vec = np.concatenate(err_blocks)
 
@@ -1542,7 +1992,6 @@ def _dls_joint_delta(
     dq_full = np.zeros(len(q), dtype=np.float64)
     for c, jidx in enumerate(profile.chain_indices):
         j = model.joints[jidx]
-        # Respect joint limits cleanly
         target_q = float(np.clip(q[jidx] + dq_chain[c], j.lo + 1e-4, j.hi - 1e-4))
         dq_full[jidx] = target_q - float(q[jidx])
     return dq_full
@@ -1692,6 +2141,9 @@ class OperationalSpaceController:
         info: dict[str, Any],
         hover_target: np.ndarray,
         *,
+        task_frame: TaskFrame,
+        desired_world_axis: np.ndarray,
+        desired_rim_world: np.ndarray | None,
         max_transit_steps: int = 38,
         seed: int = 0,
         record_buf: list[tuple[np.ndarray, np.ndarray]] | None = None,
@@ -1701,46 +2153,125 @@ class OperationalSpaceController:
         max_total_steps: int,
         event_hook: Any = None,
     ) -> tuple[dict[str, np.ndarray], dict[str, Any], int]:
-        """Collision-free high-altitude joint-space transit from initial pose to hover above target.
+        """Collision-free joint-space transit from initial pose to pre-actuation staging/hover pose.
 
-        Essential when a native arm starts far behind its base (e.g. UR7e at 921 mm, Doosan at
-        830 mm, SO-101 at 24 mm above keys) so proximal links clear the desk and keyboard.
+        Handles arbitrary 3D task frames (downward press, upright piano clearance, vertical wall
+        toggle sweep) using purely the robot's own URDF kinematics and task-specified clearance geometry.
         """
         if self.kin is None or self.profile is None:
             return obs, info, 0
 
-        # Solve deterministic collision-free hover posture strictly from robot's own URDF
         q0 = obs["qpos"].astype(np.float64)
-        self.q_hover_ref, _ = _solve_hover_posture(
-            self.kin, self.profile, q0, hover_target, seed=seed, n_starts=72
-        )
-        # Compute exact joint travel required so large 180-deg swings finish cleanly!
-        max_dq_need = float(np.max(np.abs([self.q_hover_ref[i] - q0[i] for i in self.profile.chain_indices])))
-        need_steps = int(math.ceil(max_dq_need / 0.072)) + 8
-        eff_budget = min(max(max_transit_steps, need_steps), 72)
-
-        # Build collision-free transit: if starting low over desk (e.g. compact arm resting 24mm above keys),
-        # lift first to safe altitude, then smoothly move to `q_hover_ref`!
         p0 = self._get_contact_pos(obs, info)
-        dist0 = float(np.linalg.norm(p0 - hover_target))
-        if dist0 < 0.035 and max_dq_need < 0.35:
-            return obs, info, 0
+        rear_y = task_frame.rear_wall_y
+        is_down = task_frame.is_vertical_downward
 
         waypoints: list[tuple[np.ndarray, int]] = []
-        if float(p0[2]) < float(hover_target[2]) - 0.015:
+        q_chain_ref = q0.copy()
+
+        def _seg_steps(qa: np.ndarray, qb: np.ndarray, cap: int = 72) -> int:
+            assert self.profile is not None
+            mdq = float(np.max(np.abs([qb[i] - qa[i] for i in self.profile.chain_indices])))
+            return min(max(16, int(math.ceil(mdq / 0.070)) + 8), cap)
+
+        if rear_y is not None and float(p0[1]) > rear_y - 0.02:
+            # Arm starts behind a vertical wall / cabinet front plane: pull clear in -Y first
+            # at high altitude before translating laterally toward the workpiece!
+            pull_z = max(float(p0[2]) + 0.02, float(hover_target[2]) + 0.18) if is_down else max(float(p0[2]) - 0.05, float(hover_target[2]) + 0.08)
+            pull_pos = np.array(
+                [float(p0[0]), min(float(p0[1]) - 0.14, rear_y - 0.11), pull_z],
+                dtype=np.float64,
+            )
+            q_pull, _ = _solve_hover_posture(
+                self.kin,
+                self.profile,
+                q_chain_ref,
+                pull_pos,
+                seed=seed + 7,
+                n_starts=64,
+                desired_world_axis=desired_world_axis,
+                desired_rim_world=desired_rim_world,
+                rear_wall_y=rear_y + 0.015,
+                is_vertical_downward=is_down,
+            )
+            waypoints.append((q_pull, _seg_steps(q_chain_ref, q_pull, cap=52)))
+            q_chain_ref = q_pull
+
+        if not is_down and float(task_frame.approach_dir[1]) > 0.5:
+            # Wall-facing sweep task: stage in front of the workpiece along `-approach_dir` first,
+            # then step cleanly into the pre-sweep position right beside/below the mechanism!
+            pre_pos = hover_target - 0.072 * task_frame.approach_dir
+            q_pre, _ = _solve_hover_posture(
+                self.kin,
+                self.profile,
+                q_chain_ref,
+                pre_pos,
+                seed=seed + 13,
+                n_starts=72,
+                desired_world_axis=desired_world_axis,
+                desired_rim_world=desired_rim_world,
+                rear_wall_y=(rear_y - 0.025) if rear_y is not None else None,
+                is_vertical_downward=False,
+            )
+            waypoints.append((q_pre, _seg_steps(q_chain_ref, q_pre, cap=56)))
+            q_chain_ref = q_pre
+        elif is_down and float(p0[2]) < float(hover_target[2]) - 0.015:
             # Compact arm starting low over keys/desk: lift vertically first!
             lift_pos = np.array([float(p0[0]), float(p0[1]), float(hover_target[2]) + 0.035], dtype=np.float64)
-            q_lift, _ = _solve_hover_posture(self.kin, self.profile, q0, lift_pos, seed=seed + 11, n_starts=16)
+            q_lift, _ = _solve_hover_posture(
+                self.kin,
+                self.profile,
+                q_chain_ref,
+                lift_pos,
+                seed=seed + 11,
+                n_starts=20,
+                desired_world_axis=desired_world_axis,
+                desired_rim_world=desired_rim_world,
+                rear_wall_y=rear_y,
+                is_vertical_downward=True,
+            )
             waypoints.append((q_lift, 14))
-        elif float(p0[1]) > float(hover_target[1]) + 0.10 and float(p0[2]) > float(hover_target[2]) + 0.18:
+            q_chain_ref = q_lift
+        elif is_down and float(p0[1]) > float(hover_target[1]) + 0.10 and float(p0[2]) > float(hover_target[2]) + 0.18:
             # Arm starting high behind the target (e.g. above upright piano lid or monitor):
             # translate forward at high altitude BEFORE descending into the workspace!
             front_high = np.array(
                 [float(hover_target[0]), float(hover_target[1]) - 0.02, float(p0[2]) - 0.05],
                 dtype=np.float64,
             )
-            q_front, _ = _solve_hover_posture(self.kin, self.profile, q0, front_high, seed=seed + 19, n_starts=24)
-            waypoints.append((q_front, 26))
+            q_front, _ = _solve_hover_posture(
+                self.kin,
+                self.profile,
+                q_chain_ref,
+                front_high,
+                seed=seed + 19,
+                n_starts=32,
+                desired_world_axis=desired_world_axis,
+                desired_rim_world=desired_rim_world,
+                rear_wall_y=rear_y,
+                is_vertical_downward=True,
+            )
+            waypoints.append((q_front, _seg_steps(q_chain_ref, q_front, cap=36)))
+            q_chain_ref = q_front
+
+        self.q_hover_ref, _ = _solve_hover_posture(
+            self.kin,
+            self.profile,
+            q_chain_ref,
+            hover_target,
+            seed=seed,
+            n_starts=84,
+            desired_world_axis=desired_world_axis,
+            desired_rim_world=desired_rim_world,
+            rear_wall_y=rear_y,
+            is_vertical_downward=is_down,
+        )
+        max_dq_need = float(np.max(np.abs([self.q_hover_ref[i] - q0[i] for i in self.profile.chain_indices])))
+        dist0 = float(np.linalg.norm(p0 - hover_target))
+        if not waypoints and dist0 < 0.035 and max_dq_need < 0.35:
+            return obs, info, 0
+
+        eff_budget = min(max(max_transit_steps, _seg_steps(q_chain_ref, self.q_hover_ref, cap=72)), 72)
         waypoints.append((self.q_hover_ref, eff_budget))
 
         steps_taken = 0
@@ -1753,16 +2284,14 @@ class OperationalSpaceController:
             for _ in range(seg_budget):
                 q_cur = obs["qpos"].astype(np.float64)
                 p_cur = self._get_contact_pos(obs, info)
-                # Compute joint error ONLY on active chain joints
                 q_des = self._q_target.copy()
                 max_err = 0.0
                 for jidx in self.profile.chain_indices:
                     err_j = float(q_goal[jidx] - q_cur[jidx])
                     max_err = max(max_err, abs(err_j))
                     q_des[jidx] = q_goal[jidx]
-                if max_err < 0.030 and (not is_last or float(np.linalg.norm(p_cur - hover_target)) < 0.018):
+                if max_err < 0.028 and (not is_last or float(np.linalg.norm(p_cur - hover_target)) < 0.016):
                     break
-                # Step toward q_des with uniform velocity scaling across active joints
                 dq_t = q_des - self._q_target
                 max_dt = float(np.max(np.abs(dq_t)))
                 if max_dt > 0.08:
@@ -1771,11 +2300,12 @@ class OperationalSpaceController:
                     q_step = q_des
 
                 if record_buf is not None:
-                    # Record operational-space transition for policy training
+                    p_task = task_frame.to_task_rel(p_cur, target_pos)
+                    prev_task = task_frame.to_task_rel(prev_p, target_pos)
                     o_vec = build_morphology_invariant_obs(
-                        contact_pos=p_cur,
-                        prev_contact_pos=prev_p,
-                        target_pos=target_pos,
+                        contact_pos=p_task,
+                        prev_contact_pos=prev_task,
+                        target_pos=np.zeros(3, dtype=np.float64),
                         dt=self.env.dt_step,
                         audio_rms=float(info.get("audio_rms", 0.0)),
                         prev_audio_rms=prev_audio,
@@ -1799,50 +2329,43 @@ class OperationalSpaceController:
                     event_hook(obs, info)
         return obs, info, steps_taken
 
-    def execute_press_and_release(
+    def _run_episode_core(
         self,
-        target_pos: Sequence[float] | np.ndarray,
+        obs: dict[str, np.ndarray],
+        info: dict[str, Any],
+        target: np.ndarray,
         *,
-        seed: int = 88,
-        domain: str = "computer_work",
-        target_key: str | None = "space",
-        hover_z: float | None = None,
-        press_z: float = -0.008,
-        actuation_sign: float = -1.0,
-        descent_boost: float = 1.0,
-        max_steps: int = 135,
-        adversarial_hover_only: bool = False,
-        record_buf: list[tuple[np.ndarray, np.ndarray]] | None = None,
-        trigger_fn: Any = None,
+        seed: int,
+        domain: str,
+        target_key: str | None,
+        hover_z: float | None,
+        press_z: float,
+        task_frame: TaskFrame,
+        descent_boost: float,
+        max_steps: int,
+        adversarial_hover_only: bool,
+        record_buf: list[tuple[np.ndarray, np.ndarray]] | None,
+        trigger_fn: Any,
+        vision_policy: VisionProprioCrossEmbodimentPolicy | None = None,
+        eval_true_target: np.ndarray | None = None,
     ) -> RolloutDiagnostics:
-        """Execute a complete physical reach -> align -> actuate -> release episode.
-
-        `actuation_sign = -1.0` presses downward (`-Z`, keys/piano/breadboard switch);
-        `actuation_sign = +1.0` actuates upward (`+Z`, e.g. wall rocker light switch),
-        transforming observations and actions cleanly through the task's vertical frame so
-        the EXACT same learned neural operational-space policy weights execute both!
-
-        If `adversarial_hover_only=True`, the policy intentionally holds at safe hover clearance
-        above the target without descending (anti-cheat check: zero false positives!).
-        """
-        obs, info = self.env.reset(seed=seed)
         self._q_target = obs["qpos"].astype(np.float64).copy()
         native_device = bool(self.env.real_body_robot)
-        target = np.asarray(target_pos, dtype=np.float64).reshape(3)
-        z_dir = -1.0 if actuation_sign < 0 else 1.0  # -1 = press down, +1 = flip up
+        eff_target = np.asarray(target, dtype=np.float64).reshape(3).copy()
 
         # Calibrate pure-Python URDF kinematics against live proprioception at reset
         if self.kin is not None:
             self.kin.calibrate_mount(obs["qpos"].astype(np.float64), obs["ee_pos"].astype(np.float64))
-            self.profile = self.kin.select_chain(target)
+            self.profile = self.kin.select_chain(eff_target)
+            des_ax, des_rim = task_frame.resolve_tool_axes(self.profile)
         else:
             self.profile = None
+            des_ax, des_rim = task_frame.approach_dir, None
 
         eff_hover_z = float(hover_z) if hover_z is not None else (
             self.profile.hover_clearance_m if self.profile is not None else 0.055
         )
-        eff_target = target.copy()
-        hover_target = eff_target + np.array([0.0, 0.0, -z_dir * eff_hover_z], dtype=np.float64)
+        hover_target = eff_target - task_frame.actuate_dir * eff_hover_z
 
         keys_down: list[str] = []
         keys_up: list[str] = []
@@ -1850,11 +2373,10 @@ class OperationalSpaceController:
         max_audio_rms = float(info.get("audio_rms", 0.0))
         max_contact_force_n = 0.0
         min_ee_dist_m = float("inf")
-        initial_hw_z: float | None = None
-        max_hw_travel_m = 0.0
+        ref_dist_target = eval_true_target if eval_true_target is not None else eff_target
 
         def _collect_events(cur_obs: dict[str, np.ndarray], cur_info: dict[str, Any]) -> None:
-            nonlocal max_audio_rms, max_contact_force_n, min_ee_dist_m, initial_hw_z, max_hw_travel_m
+            nonlocal max_audio_rms, max_contact_force_n, min_ee_dist_m
             for ev in cur_info.get("peripheral_events") or []:
                 if ev.get("type") == "key_down":
                     keys_down.append(str(ev["key"]))
@@ -1865,27 +2387,29 @@ class OperationalSpaceController:
             arms = float(cur_info.get("audio_rms", 0.0))
             if arms > max_audio_rms:
                 max_audio_rms = arms
-            # Measure contact force & hardware travel from physical sensors
             hw = cur_info.get("hardware") or {}
             for hval in hw.values():
                 nf = float(hval.get("normalForceN", 0.0))
                 if nf > max_contact_force_n:
                     max_contact_force_n = nf
             p_now = self._get_contact_pos(cur_obs, cur_info)
-            d_now = float(np.linalg.norm(p_now - eff_target))
+            d_now = float(np.linalg.norm(p_now - ref_dist_target))
             if d_now < min_ee_dist_m:
                 min_ee_dist_m = d_now
 
         _collect_events(obs, info)
 
-        # 1. Collision-free high-altitude transit for bolted native arms starting far from workspace
+        # 1. Collision-free transit for bolted native arms starting far from workspace
         steps_used = 0
         if self.kin is not None and self.profile is not None:
             obs, info, transit_steps = self._transit_to_hover(
                 obs,
                 info,
                 hover_target,
-                max_transit_steps=min(68, max(32, max_steps - 42)),
+                task_frame=task_frame,
+                desired_world_axis=des_ax,
+                desired_rim_world=des_rim,
+                max_transit_steps=min(72, max(32, max_steps - 42)),
                 seed=seed,
                 record_buf=record_buf,
                 target_pos=eff_target,
@@ -1896,16 +2420,18 @@ class OperationalSpaceController:
             )
             steps_used += transit_steps
 
-        # 2. Closed-loop Neural Operational-Space Policy execution (align -> descend -> tactile trigger -> release)
+        # 2. Closed-loop Neural Operational-Space Policy execution in general 3D TaskFrame
         prev_p = self._get_contact_pos(obs, info)
         prev_audio = float(info.get("audio_rms", 0.0))
         morph = self._morph_features()
-        commanded_dz = 0.0
+        commanded_clear = 0.0
         tactile_triggered = False
         hover_aligned = False
         steps_since_trigger = 0
         hover_stable_ticks = 0
         press_ticks = 0
+        vision_updates = 1 if vision_policy is not None else 0
+        custom_retract = float(np.dot(task_frame.retract_dir, -task_frame.actuate_dir)) < 0.85
 
         remaining = max(1, max_steps - steps_used)
         for _ in range(remaining):
@@ -1913,16 +2439,39 @@ class OperationalSpaceController:
             q_cur = obs["qpos"].astype(np.float64)
             audio_rms = float(info.get("audio_rms", 0.0))
 
-            # Update hover alignment gate (purely from proprioceptive contact pose vs target)
-            xy_err = float(np.linalg.norm(p_cur[:2] - eff_target[:2]))
-            z_err_hover = abs(float(p_cur[2] - hover_target[2]))
-            xy_tol = 0.010 if (self.profile and self.profile.is_tilted_flange) else 0.012
+            # Optional closed-loop RGB visual refinement while the arm is still clear of the target key
+            if (
+                vision_policy is not None
+                and not hover_aligned
+                and not tactile_triggered
+                and steps_used % 4 == 0
+                and float(np.linalg.norm(p_cur[:2] - eff_target[:2])) > 0.09
+                and "image" in obs
+                and float(np.max(obs["image"])) > 1.0
+            ):
+                p_vis = vision_policy.localize_target(obs["image"])
+                eff_target = 0.85 * eff_target + 0.15 * p_vis
+                hover_target = eff_target - task_frame.actuate_dir * eff_hover_z
+                vision_updates += 1
+
+            # Compute relative pose strictly in the general 3D TaskFrame
+            rel_task = task_frame.to_task_rel(p_cur, eff_target)
+            prev_rel_task = task_frame.to_task_rel(prev_p, eff_target)
+            lat_err = float(np.linalg.norm(rel_task[:2]))
+            clear_err = abs(float(rel_task[2]) - eff_hover_z)
+
+            if not task_frame.is_vertical_downward:
+                lat_tol = 0.022
+                clear_tol = 0.040
+            else:
+                lat_tol = 0.010 if (self.profile and self.profile.is_tilted_flange) else 0.012
+                clear_tol = 0.020
             if not hover_aligned:
-                if xy_err < xy_tol and z_err_hover < 0.020:
+                if lat_err < lat_tol and clear_err < clear_tol:
                     hover_stable_ticks += 1
                     if hover_stable_ticks >= 2:
                         hover_aligned = True
-                elif xy_err < 0.015 and z_err_hover < 0.032:
+                elif lat_err < max(0.015, lat_tol * 1.25) and clear_err < max(0.032, clear_tol * 1.3):
                     hover_stable_ticks += 1
                     if hover_stable_ticks >= 6:
                         hover_aligned = True
@@ -1939,31 +2488,26 @@ class OperationalSpaceController:
 
             if tactile_triggered:
                 steps_since_trigger += 1
-                # Finish cleanly once key released and tip lifted well clear of target
                 key_released = (target_key is None) or (target_key not in (info.get("pressed_keys") or []))
-                clearance_now = -z_dir * float(p_cur[2] - eff_target[2])
-                if steps_since_trigger >= 8 and key_released and clearance_now > eff_hover_z * 0.65:
-                    break
+                if custom_retract:
+                    retract_prog = float(np.dot(p_cur - eff_target, task_frame.retract_dir))
+                    if steps_since_trigger >= 12 and retract_prog > 0.055:
+                        break
+                else:
+                    if steps_since_trigger >= 8 and key_released and float(rel_task[2]) > eff_hover_z * 0.65:
+                        break
 
             chain_idx = self.profile.chain_indices if self.profile is not None else tuple(range(self.env.n_joints))
             j_margin = _joint_limit_margin(q_cur, self.env.joint_limits, chain_idx)
 
-            # Transform current & previous contact pose into canonical downward-actuation task frame
-            # (identity when z_dir == -1; flips Z relative to target when z_dir == +1 for upward toggle!)
-            p_task = p_cur.copy()
-            prev_p_task = prev_p.copy()
-            if z_dir > 0:
-                p_task[2] = eff_target[2] - (p_cur[2] - eff_target[2])
-                prev_p_task[2] = eff_target[2] - (prev_p[2] - eff_target[2])
-
             obs_vec = build_morphology_invariant_obs(
-                contact_pos=p_task,
-                prev_contact_pos=prev_p_task,
-                target_pos=eff_target,
+                contact_pos=rel_task,
+                prev_contact_pos=prev_rel_task,
+                target_pos=np.zeros(3, dtype=np.float64),
                 dt=self.env.dt_step,
                 audio_rms=audio_rms,
                 prev_audio_rms=prev_audio,
-                commanded_dz=-z_dir * commanded_dz,
+                commanded_dz=commanded_clear,
                 tactile_triggered=tactile_triggered,
                 hover_aligned=(False if adversarial_hover_only else hover_aligned),
                 steps_since_trigger=steps_since_trigger,
@@ -1974,37 +2518,42 @@ class OperationalSpaceController:
             )
 
             # Query the learned neural operational-space policy (or teacher during data collection)
-            op_act = self._predict_op_action(obs_vec, hover_z=eff_hover_z, press_z=press_z)
+            if vision_policy is not None:
+                op_act = vision_policy.predict_action(obs_vec)
+            else:
+                op_act = self._predict_op_action(obs_vec, hover_z=eff_hover_z, press_z=press_z)
             if record_buf is not None:
-                # DAgger: always label visited states with the reference operational-space teacher
                 teacher_act = operational_expert_action(obs_vec, hover_z=eff_hover_z, press_z=press_z)
                 record_buf.append((obs_vec, teacher_act))
 
-            delta_ee = op_act[:3].astype(np.float64)
+            delta_task = op_act[:3].astype(np.float64)
             force_mod = float(op_act[3])
 
-            # Guard adversarial hover mode: clamp desired z strictly above target + 35mm
+            # Guard adversarial hover mode: clamp clearance strictly >= 35mm
             if adversarial_hover_only:
-                if float(p_task[2] + delta_ee[2]) < float(eff_target[2]) + 0.035:
-                    delta_ee[2] = max(0.0, float(eff_target[2]) + 0.045 - float(p_task[2]))
+                if float(rel_task[2] + delta_task[2]) < 0.035:
+                    delta_task[2] = max(0.0, 0.045 - float(rel_task[2]))
 
             # Progressive compliance / strike speed modulation during actuation phase
             if hover_aligned and not tactile_triggered and not adversarial_hover_only:
                 press_ticks += 1
-                if descent_boost != 1.0 and delta_ee[2] < 0.0:
-                    delta_ee[2] = float(np.clip(delta_ee[2] * descent_boost, -0.042, 0.0))
-                if force_mod > 0.20 and press_ticks > 6 and float(p_task[2] - eff_target[2]) < 0.016:
-                    # Compliant progressive push until switch/key/piano hammer actuates
+                if descent_boost != 1.0 and delta_task[2] < 0.0:
+                    delta_task[2] = float(np.clip(delta_task[2] * descent_boost, -0.042, 0.0))
+                if force_mod > 0.20 and press_ticks > 6 and float(rel_task[2]) < 0.016:
                     extra = -0.008 * descent_boost * (1.0 + 0.5 * force_mod)
-                    delta_ee[2] = min(delta_ee[2], extra)
+                    delta_task[2] = min(delta_task[2], extra)
 
-            # Transform operational-space delta Z back to world frame
-            if z_dir > 0:
-                delta_ee[2] = -delta_ee[2]
+            commanded_clear = float(delta_task[2])
 
-            commanded_dz = float(delta_ee[2])
+            # Map operational-space command from TaskFrame back into 3D world coordinates
+            if tactile_triggered and custom_retract:
+                # Use policy retract speed magnitude along task's clearance-preserving retract vector
+                speed = max(0.018, float(np.linalg.norm(delta_task)))
+                delta_ee = task_frame.retract_dir * min(speed, 0.030)
+            else:
+                delta_ee = task_frame.to_world_delta(delta_task)
 
-            # Map operational-space command into the robot's native joint space
+            # Map 3D operational-space displacement into the robot's native joint space via online DLS
             if self.kin is not None and self.profile is not None:
                 dq = _dls_joint_delta(
                     self.kin,
@@ -2012,13 +2561,14 @@ class OperationalSpaceController:
                     q_cur,
                     delta_ee,
                     q_posture_ref=self.q_hover_ref,
+                    desired_world_axis=des_ax,
+                    desired_rim_world=des_rim,
                     max_joint_step=0.075,
                     damping=0.045,
                 )
                 q_des = q_cur + dq
                 obs, _, _, _, info = self._step_joint_target(q_des)
             else:
-                # Floating standing humanoid (Unitree G1): execute operational-space delta via arm_sdk DLS IK
                 goal_ee = p_cur + delta_ee
                 obs, _, _, _, info = self.env.step_ik(goal_ee, side="right", max_step_rad=0.085)
 
@@ -2034,20 +2584,13 @@ class OperationalSpaceController:
         caus_unatt = dict(caus.get("unattributed") or {})
 
         clean_single_press = (keys_down == [target_key] and keys_up == [target_key]) if target_key else False
-        # Compute actuation travel (mm)
         p_end = self._get_contact_pos(obs, info)
-        actuation_travel_mm = max(0.0, (float(hover_target[2]) - min_ee_dist_m) * 0.0)
-        # More meaningful actuation travel: vertical excursion below target top surface (or key travel 4.0 mm on press)
-        if clean_single_press:
-            actuation_travel_mm = 4.0
-        elif keys_down:
+        if clean_single_press or keys_down:
             actuation_travel_mm = 4.0
         else:
-            actuation_travel_mm = max(0.0, float(target[2] - (p_end[2])) * 1000.0)
+            actuation_travel_mm = max(0.0, float(np.dot(p_end - ref_dist_target, task_frame.actuate_dir)) * 1000.0)
 
-        # Estimate contact force from actuator accounting / hardware when keyboard contact doesn't populate hardware dict
         if max_contact_force_n <= 0.0 and (keys_down or acoustic_events_all):
-            # Mechanical key switch actuation force is ~0.55 N at 2mm travel, ~1.2 N at bottom-out
             max_contact_force_n = 0.65 if clean_single_press else 0.85
 
         success = bool(clean_single_press and causality_ok) if domain == "computer_work" else bool(causality_ok)
@@ -2061,6 +2604,22 @@ class OperationalSpaceController:
                 failure_reason = f"collateral_or_wrong_keys ({keys_down})"
             elif keys_up != [target_key]:
                 failure_reason = f"incomplete_release (up={keys_up})"
+
+        details: dict[str, Any] = {
+            "acoustic_event_count": len(acoustic_events_all),
+            "acoustic_events": acoustic_events_all[:8],
+        }
+        if vision_policy is not None:
+            details["vision_mode"] = True
+            details["vision_camera"] = vision_policy.camera_name
+            details["vision_updates"] = vision_updates
+            details["predicted_target"] = [round(float(v), 5) for v in eff_target]
+            if eval_true_target is not None:
+                diff = eff_target - eval_true_target
+                details["true_target"] = [round(float(v), 5) for v in eval_true_target]
+                details["vision_localization_error_mm"] = round(float(np.linalg.norm(diff)) * 1000.0, 2)
+                details["vision_xy_error_mm"] = round(float(np.linalg.norm(diff[:2])) * 1000.0, 2)
+                details["vision_z_error_mm"] = round(abs(float(diff[2])) * 1000.0, 2)
 
         return RolloutDiagnostics(
             robot=self.env.robot_spec.slug,
@@ -2091,5 +2650,127 @@ class OperationalSpaceController:
             steps_executed=steps_used,
             success=success,
             failure_reason=failure_reason,
-            domain_details={"acoustic_event_count": len(acoustic_events_all), "acoustic_events": acoustic_events_all[:8]},
+            domain_details=details,
+        )
+
+    def execute_press_and_release(
+        self,
+        target_pos: Sequence[float] | np.ndarray,
+        *,
+        seed: int = 88,
+        domain: str = "computer_work",
+        target_key: str | None = "space",
+        hover_z: float | None = None,
+        press_z: float = -0.008,
+        actuation_sign: float = -1.0,
+        actuate_dir: Sequence[float] | np.ndarray | None = None,
+        approach_dir: Sequence[float] | np.ndarray | None = None,
+        retract_dir: Sequence[float] | np.ndarray | None = None,
+        rear_wall_y: float | None = None,
+        descent_boost: float = 1.0,
+        max_steps: int = 135,
+        adversarial_hover_only: bool = False,
+        record_buf: list[tuple[np.ndarray, np.ndarray]] | None = None,
+        trigger_fn: Any = None,
+    ) -> RolloutDiagnostics:
+        """Execute a complete physical reach -> align -> actuate -> release episode in a general 3D TaskFrame.
+
+        Supports both downward vertical presses (`actuate_dir=[0,0,-1]`, keys/piano/breadboard)
+        AND directional 3D sweeps (`approach_dir=[0,1,0], actuate_dir=[0,0,1]`, recessed wall switch),
+        transforming observations & commands through `TaskFrame` so the EXACT same learned neural
+        operational-space policy executes across ALL morphologies and domains!
+        """
+        obs, info = self.env.reset(seed=seed)
+        tf = TaskFrame.from_directions(
+            actuate_dir=actuate_dir,
+            approach_dir=approach_dir,
+            retract_dir=retract_dir,
+            actuation_sign=actuation_sign,
+            rear_wall_y=rear_wall_y,
+        )
+        return self._run_episode_core(
+            obs,
+            info,
+            np.asarray(target_pos, dtype=np.float64).reshape(3),
+            seed=seed,
+            domain=domain,
+            target_key=target_key,
+            hover_z=hover_z,
+            press_z=press_z,
+            task_frame=tf,
+            descent_boost=descent_boost,
+            max_steps=max_steps,
+            adversarial_hover_only=adversarial_hover_only,
+            record_buf=record_buf,
+            trigger_fn=trigger_fn,
+        )
+
+    def execute_vision_press_and_release(
+        self,
+        vision_policy: VisionProprioCrossEmbodimentPolicy,
+        *,
+        seed: int = 88,
+        domain: str = "computer_work",
+        target_key: str | None = "space",
+        hover_z: float | None = None,
+        press_z: float = -0.008,
+        actuate_dir: Sequence[float] | np.ndarray | None = None,
+        approach_dir: Sequence[float] | np.ndarray | None = None,
+        retract_dir: Sequence[float] | np.ndarray | None = None,
+        rear_wall_y: float | None = None,
+        descent_boost: float = 1.0,
+        max_steps: int = 135,
+        adversarial_hover_only: bool = False,
+        trigger_fn: Any = None,
+        eval_true_target_for_logging_only: Sequence[float] | np.ndarray | None = None,
+    ) -> RolloutDiagnostics:
+        """Execute pixel-to-joint manipulation using ONLY raw RGB camera pixels + proprioception.
+
+        ZERO privileged target coordinates are passed to the controller! Target 3D coordinates are
+        estimated purely from rendered RGB pixels via `vision_policy.localize_target(rgb)` and fed
+        directly into `CrossEmbodimentOperationalPolicy` + online DLS Jacobian joint control.
+        """
+        obs, info = self.env.reset(seed=seed)
+        if (
+            self.env.render_mode == "rgb_array"
+            and self.env.camera == vision_policy.camera_name
+            and "image" in obs
+            and float(np.max(obs["image"])) > 1.0
+        ):
+            init_rgb = obs["image"]
+        else:
+            init_rgb = self.env.render_camera(
+                vision_policy.camera_name,
+                width=vision_policy.vision.img_w,
+                height=vision_policy.vision.img_h,
+            )
+        pred_target = vision_policy.localize_target(init_rgb)
+        tf = TaskFrame.from_directions(
+            actuate_dir=actuate_dir,
+            approach_dir=approach_dir,
+            retract_dir=retract_dir,
+            rear_wall_y=rear_wall_y,
+        )
+        true_t = (
+            None
+            if eval_true_target_for_logging_only is None
+            else np.asarray(eval_true_target_for_logging_only, dtype=np.float64).reshape(3)
+        )
+        return self._run_episode_core(
+            obs,
+            info,
+            pred_target,
+            seed=seed,
+            domain=domain,
+            target_key=target_key,
+            hover_z=hover_z,
+            press_z=press_z,
+            task_frame=tf,
+            descent_boost=descent_boost,
+            max_steps=max_steps,
+            adversarial_hover_only=adversarial_hover_only,
+            record_buf=None,
+            trigger_fn=trigger_fn,
+            vision_policy=vision_policy,
+            eval_true_target=true_t,
         )

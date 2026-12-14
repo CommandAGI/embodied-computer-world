@@ -1,6 +1,6 @@
 {
-  "schema_version": "ecw.empirical-data-manifest.v1",
-  "total_bytes": 350040,
+  "schema_version": "ecw.empirical-data-manifest.v2",
+  "total_bytes": 560445,
   "datasets": {
     "so100_robot_manipulator": {
       "dataset_id": "lerobot/svla_so100_pickplace",
@@ -12,6 +12,26 @@
       "local_file": "so100_real_episodes.json",
       "local_sha256": "eb6740fbd9f29fd7dbec086d71e225cff19e8325dcbceadc594187129d96b853",
       "local_bytes": 239508,
+      "train_episodes": [
+        0,
+        1,
+        2
+      ],
+      "held_out_episodes": [
+        3,
+        4
+      ]
+    },
+    "aloha_viperx_manipulator": {
+      "dataset_id": "lerobot/aloha_static_coffee",
+      "license": "MIT",
+      "attribution": "Tony Z. Zhao et al. / Stanford ALOHA via HuggingFace LeRobot (lerobot/aloha_static_coffee)",
+      "source_url": "https://huggingface.co/datasets/lerobot/aloha_static_coffee",
+      "upstream_commit": "b144896feb1f37398a862927b22cd3abdf005a6b",
+      "upstream_parquet_sha256": "ed62be90cd794f6672b26485be2b01af47409ba4cd31042fe261ddc79090bcc1",
+      "local_file": "aloha_viperx_real_episodes.json",
+      "local_sha256": "39568ca9eb6d624296394eaabbc5d15026d392461d208aa42083120f1ccad371",
+      "local_bytes": 210405,
       "train_episodes": [
         0,
         1,

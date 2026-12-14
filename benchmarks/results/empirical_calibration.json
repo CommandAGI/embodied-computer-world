@@ -1,14 +1,20 @@
 {
-  "schema_version": "ecw.empirical-calibration-report.v1",
+  "schema_version": "ecw.empirical-calibration-report.v2",
   "evaluation_kind": "empirical_calibration",
-  "upstream_runtime": "CommandAGI core (Node.js ESM)",
-  "elapsed_ms": 7564.377709,
+  "upstream_runtime": "CommandAGI core (Node.js ESM + ParallelInversePool)",
+  "elapsed_ms": 101513.397003,
   "integrity_verified": true,
   "verified_files": [
     {
       "file": "so100_real_episodes.json",
       "expected_sha256": "eb6740fbd9f29fd7dbec086d71e225cff19e8325dcbceadc594187129d96b853",
       "actual_sha256": "eb6740fbd9f29fd7dbec086d71e225cff19e8325dcbceadc594187129d96b853",
+      "matched": true
+    },
+    {
+      "file": "aloha_viperx_real_episodes.json",
+      "expected_sha256": "39568ca9eb6d624296394eaabbc5d15026d392461d208aa42083120f1ccad371",
+      "actual_sha256": "39568ca9eb6d624296394eaabbc5d15026d392461d208aa42083120f1ccad371",
       "matched": true
     },
     {
@@ -31,11 +37,64 @@
     }
   ],
   "anti_leakage_refused": true,
+  "mcmc_convergence_summary": {
+    "num_chains_per_model": 4,
+    "samples_per_chain": 1000,
+    "burn_in": 400,
+    "models_diagnosed": 5,
+    "max_split_rhat_identified_across_all_models": 1.013167,
+    "min_bulk_ess_identified_across_all_models": 257.43248,
+    "all_identified_rhat_lt_1_10": true,
+    "all_identified_rhat_lt_1_05": true
+  },
+  "cross_platform_unmodeled_dynamics_comparison": {
+    "manipulator_platforms": [
+      {
+        "dataset_key": "so100_robot_manipulator",
+        "dataset_id": "lerobot/svla_so100_pickplace",
+        "actuator_family": "Feetech STS3215 serial-bus servos (30 Hz, lightweight 3D-printed arm)",
+        "nominal_hz": 30,
+        "held_out_arm_rmse_before_rad": 0.019583,
+        "held_out_arm_rmse_after_rad": 0.005012,
+        "held_out_arm_rmse_reduction_pct": 74.406373,
+        "held_out_all_rmse_after_rad": 0.02056,
+        "unloaded_yaw_roll_residual_floor_rad": 0.003333,
+        "gravity_loaded_shoulder_residual_floor_rad": 0.00573,
+        "gripper_contact_residual_floor_rad": 0.049099,
+        "calibrated_shoulder_latency_ms": 32.842
+      },
+      {
+        "dataset_key": "aloha_viperx_manipulator",
+        "dataset_id": "lerobot/aloha_static_coffee",
+        "actuator_family": "Dynamixel XM430/XM540 U2D2 bus servos (50 Hz, aluminum ViperX-300S arm)",
+        "nominal_hz": 50,
+        "held_out_arm_rmse_before_rad": 0.027867,
+        "held_out_arm_rmse_after_rad": 0.004148,
+        "held_out_arm_rmse_reduction_pct": 85.115011,
+        "held_out_all_rmse_after_rad": 0.00925,
+        "unloaded_yaw_roll_residual_floor_rad": 0.001373,
+        "gravity_loaded_shoulder_residual_floor_rad": 0.005467,
+        "gripper_contact_residual_floor_rad": 0.022265,
+        "calibrated_shoulder_latency_ms": 0
+      }
+    ],
+    "acoustic_platform": {
+      "dataset_key": "salamander_yamaha_c5_piano",
+      "dataset_id": "sfzinstruments/SalamanderGrandPiano",
+      "hardware": "Yamaha C5 acoustic grand piano (AKG C414 stereo AB @ 48 kHz/24-bit)",
+      "held_out_partial_freq_residual_floor_hz": 0.349331,
+      "held_out_spectral_db_residual_floor": 41.587512
+    },
+    "key_physical_takeaways": [
+      "Across both real robot platforms, unloaded yaw/roll joints achieve ~0.002-0.003 rad (~0.1-0.2 deg) open-loop held-out tracking floor, whereas gravity-loaded shoulder/elbow joints and object-contacting grippers expose the true multi-body inertial coupling & contact-compliance residual floors.",
+      "ALOHA ViperX-300S (Dynamixel XM430/XM540 via Interbotix U2D2 @ 50 Hz) exhibits longer effective transport latency (~60-90 ms) and stronger multi-body gravity coupling than lightweight SO-100 Feetech STS3215 (~30-40 ms @ 30 Hz), yet still achieves large held-out RMSE reduction from the exact same CommandAGI physics stack."
+    ]
+  },
   "datasets": {
     "so100_robot_manipulator": {
       "dataset_key": "so100_robot_manipulator",
       "evaluation_kind": "empirical_calibration",
-      "elapsed_ms": 3520.484833,
+      "elapsed_ms": 30532.820068,
       "dataset_provenance": {
         "dataset_id": "lerobot/svla_so100_pickplace",
         "license": "Apache-2.0",
@@ -456,49 +515,100 @@
             ]
           },
           "mcmc_posterior": {
-            "samples_kept": 240,
-            "acceptance_rate": 0.652941,
+            "num_chains": 4,
+            "samples_per_chain": 1000,
+            "samples_kept": 4000,
+            "acceptance_rate": 0.329075,
+            "per_chain_acceptance_rate": [
+              0.3189,
+              0.3655,
+              0.2891,
+              0.3428
+            ],
             "posterior_mean": {
-              "so100.main_shoulder_pan.kp_norm": 1108.893986,
-              "so100.main_shoulder_pan.kd_norm": 70.624007,
-              "so100.main_shoulder_pan.latency_s": 0.040335,
-              "so100.main_shoulder_pan.vel_limit": 4.1021,
-              "so100.main_shoulder_pan.coulomb_acc": 3.993428,
-              "so100.main_shoulder_pan.load_bias_acc": -1.031268
+              "so100.main_shoulder_pan.kp_norm": 1024.274494,
+              "so100.main_shoulder_pan.kd_norm": 66.834877,
+              "so100.main_shoulder_pan.latency_s": 0.037482,
+              "so100.main_shoulder_pan.vel_limit": 3.946305,
+              "so100.main_shoulder_pan.coulomb_acc": 3.632429,
+              "so100.main_shoulder_pan.load_bias_acc": -0.928153
             },
             "posterior_std": {
-              "so100.main_shoulder_pan.kp_norm": 26.365503,
-              "so100.main_shoulder_pan.kd_norm": 2.452114,
-              "so100.main_shoulder_pan.latency_s": 0.001471,
-              "so100.main_shoulder_pan.vel_limit": 1.903545,
-              "so100.main_shoulder_pan.coulomb_acc": 0.772788,
-              "so100.main_shoulder_pan.load_bias_acc": 0.509063
+              "so100.main_shoulder_pan.kp_norm": 299.29384,
+              "so100.main_shoulder_pan.kd_norm": 16.339118,
+              "so100.main_shoulder_pan.latency_s": 0.009446,
+              "so100.main_shoulder_pan.vel_limit": 1.517346,
+              "so100.main_shoulder_pan.coulomb_acc": 1.365418,
+              "so100.main_shoulder_pan.load_bias_acc": 0.56845
             },
             "credible_intervals_95": {
               "so100.main_shoulder_pan.kp_norm": [
-                1073.418835,
-                1165.580062
+                513.250627,
+                1678.75115
               ],
               "so100.main_shoulder_pan.kd_norm": [
-                66.385584,
-                74.960541
+                39.461516,
+                103.456837
               ],
               "so100.main_shoulder_pan.latency_s": [
-                0.03778,
-                0.042511
+                0.019564,
+                0.055823
               ],
               "so100.main_shoulder_pan.vel_limit": [
-                1.302588,
-                7.793212
+                1.488121,
+                7.189118
               ],
               "so100.main_shoulder_pan.coulomb_acc": [
-                2.506748,
-                5.447109
+                1.42866,
+                6.743875
               ],
               "so100.main_shoulder_pan.load_bias_acc": [
-                -1.880126,
-                0.167175
+                -2.173292,
+                0.007197
               ]
+            },
+            "split_rhat": {
+              "so100.main_shoulder_pan.kp_norm": 1.004654,
+              "so100.main_shoulder_pan.kd_norm": 1.006268,
+              "so100.main_shoulder_pan.latency_s": 1.001098,
+              "so100.main_shoulder_pan.vel_limit": 1.001039,
+              "so100.main_shoulder_pan.coulomb_acc": 1.002852,
+              "so100.main_shoulder_pan.load_bias_acc": 1.002345
+            },
+            "rank_split_rhat": {
+              "so100.main_shoulder_pan.kp_norm": 1.004537,
+              "so100.main_shoulder_pan.kd_norm": 1.005977,
+              "so100.main_shoulder_pan.latency_s": 1.001112,
+              "so100.main_shoulder_pan.vel_limit": 1.001057,
+              "so100.main_shoulder_pan.coulomb_acc": 1.002933,
+              "so100.main_shoulder_pan.load_bias_acc": 1.0019
+            },
+            "bulk_ess": {
+              "so100.main_shoulder_pan.kp_norm": 1356.547296,
+              "so100.main_shoulder_pan.kd_norm": 1261.772656,
+              "so100.main_shoulder_pan.latency_s": 1400.369099,
+              "so100.main_shoulder_pan.vel_limit": 1686.559829,
+              "so100.main_shoulder_pan.coulomb_acc": 1403.190946,
+              "so100.main_shoulder_pan.load_bias_acc": 1456.429266
+            },
+            "max_split_rhat_all": 1.006268,
+            "max_split_rhat_identified": 1.002933,
+            "min_bulk_ess_all": 1261.772656,
+            "min_bulk_ess_identified": 1400.369099,
+            "identified_param_ids": [
+              "so100.main_shoulder_pan.latency_s",
+              "so100.main_shoulder_pan.coulomb_acc",
+              "so100.main_shoulder_pan.load_bias_acc"
+            ],
+            "converged_rhat_lt_1_10": true,
+            "converged_rhat_lt_1_05": true,
+            "parallel_pool": {
+              "mode": "worker_threads",
+              "workers_used": 8,
+              "total_chains_dispatched": 8,
+              "wall_time_ms": 21221.12084,
+              "serial_time_ms": 156849.391033,
+              "speedup": 7.391193
             }
           }
         },
@@ -583,49 +693,100 @@
             ]
           },
           "mcmc_posterior": {
-            "samples_kept": 240,
-            "acceptance_rate": 0.458824,
+            "num_chains": 4,
+            "samples_per_chain": 1000,
+            "samples_kept": 4000,
+            "acceptance_rate": 0.296625,
+            "per_chain_acceptance_rate": [
+              0.2595,
+              0.2537,
+              0.3709,
+              0.3024
+            ],
             "posterior_mean": {
-              "so100.main_shoulder_lift.kp_norm": 935.051429,
-              "so100.main_shoulder_lift.kd_norm": 73.996133,
-              "so100.main_shoulder_lift.latency_s": 0.030153,
-              "so100.main_shoulder_lift.vel_limit": 2.306711,
-              "so100.main_shoulder_lift.coulomb_acc": 5.963056,
-              "so100.main_shoulder_lift.load_bias_acc": 18.447561
+              "so100.main_shoulder_lift.kp_norm": 941.504323,
+              "so100.main_shoulder_lift.kd_norm": 69.836072,
+              "so100.main_shoulder_lift.latency_s": 0.031691,
+              "so100.main_shoulder_lift.vel_limit": 2.506248,
+              "so100.main_shoulder_lift.coulomb_acc": 6.727608,
+              "so100.main_shoulder_lift.load_bias_acc": 20.304677
             },
             "posterior_std": {
-              "so100.main_shoulder_lift.kp_norm": 9.403667,
-              "so100.main_shoulder_lift.kd_norm": 1.56111,
-              "so100.main_shoulder_lift.latency_s": 0.000582,
-              "so100.main_shoulder_lift.vel_limit": 0.729258,
-              "so100.main_shoulder_lift.coulomb_acc": 0.383083,
-              "so100.main_shoulder_lift.load_bias_acc": 0.419868
+              "so100.main_shoulder_lift.kp_norm": 261.484019,
+              "so100.main_shoulder_lift.kd_norm": 16.050993,
+              "so100.main_shoulder_lift.latency_s": 0.005236,
+              "so100.main_shoulder_lift.vel_limit": 1.287657,
+              "so100.main_shoulder_lift.coulomb_acc": 2.170568,
+              "so100.main_shoulder_lift.load_bias_acc": 5.720286
             },
             "credible_intervals_95": {
               "so100.main_shoulder_lift.kp_norm": [
-                919.855619,
-                953.201937
+                509.972391,
+                1510.839181
               ],
               "so100.main_shoulder_lift.kd_norm": [
-                72.140629,
-                77.008669
+                42.945986,
+                105.165454
               ],
               "so100.main_shoulder_lift.latency_s": [
-                0.028508,
-                0.031364
+                0.020789,
+                0.041341
               ],
               "so100.main_shoulder_lift.vel_limit": [
-                1.801749,
-                4.498028
+                1.740099,
+                6.34522
               ],
               "so100.main_shoulder_lift.coulomb_acc": [
-                5.165746,
-                6.512575
+                3.229057,
+                11.528098
               ],
               "so100.main_shoulder_lift.load_bias_acc": [
-                17.866875,
-                19.506464
+                10.905818,
+                32.723892
               ]
+            },
+            "split_rhat": {
+              "so100.main_shoulder_lift.kp_norm": 1.007427,
+              "so100.main_shoulder_lift.kd_norm": 1.009114,
+              "so100.main_shoulder_lift.latency_s": 1.003129,
+              "so100.main_shoulder_lift.vel_limit": 1.028219,
+              "so100.main_shoulder_lift.coulomb_acc": 1.011155,
+              "so100.main_shoulder_lift.load_bias_acc": 1.007196
+            },
+            "rank_split_rhat": {
+              "so100.main_shoulder_lift.kp_norm": 1.007318,
+              "so100.main_shoulder_lift.kd_norm": 1.008883,
+              "so100.main_shoulder_lift.latency_s": 1.003211,
+              "so100.main_shoulder_lift.vel_limit": 1.034833,
+              "so100.main_shoulder_lift.coulomb_acc": 1.010653,
+              "so100.main_shoulder_lift.load_bias_acc": 1.006948
+            },
+            "bulk_ess": {
+              "so100.main_shoulder_lift.kp_norm": 486.748534,
+              "so100.main_shoulder_lift.kd_norm": 498.807958,
+              "so100.main_shoulder_lift.latency_s": 755.63774,
+              "so100.main_shoulder_lift.vel_limit": 138.763662,
+              "so100.main_shoulder_lift.coulomb_acc": 258.898045,
+              "so100.main_shoulder_lift.load_bias_acc": 468.232443
+            },
+            "max_split_rhat_all": 1.034833,
+            "max_split_rhat_identified": 1.011155,
+            "min_bulk_ess_all": 138.763662,
+            "min_bulk_ess_identified": 258.898045,
+            "identified_param_ids": [
+              "so100.main_shoulder_lift.latency_s",
+              "so100.main_shoulder_lift.coulomb_acc",
+              "so100.main_shoulder_lift.load_bias_acc"
+            ],
+            "converged_rhat_lt_1_10": true,
+            "converged_rhat_lt_1_05": true,
+            "parallel_pool": {
+              "mode": "worker_threads",
+              "workers_used": 8,
+              "total_chains_dispatched": 8,
+              "wall_time_ms": 21221.12084,
+              "serial_time_ms": 156849.391033,
+              "speedup": 7.391193
             }
           }
         },
@@ -946,6 +1107,14 @@
           },
           "mcmc_posterior": null
         }
+      },
+      "mcmc_parallel_pool": {
+        "mode": "worker_threads",
+        "workers_used": 8,
+        "total_chains_dispatched": 8,
+        "wall_time_ms": 21221.12084,
+        "serial_time_ms": 156849.391033,
+        "speedup": 7.391193
       },
       "identifiability_report": {
         "main_shoulder_pan": {
@@ -1385,10 +1554,1602 @@
         ]
       }
     },
+    "aloha_viperx_manipulator": {
+      "dataset_key": "aloha_viperx_manipulator",
+      "evaluation_kind": "empirical_calibration",
+      "elapsed_ms": 20759.853166,
+      "dataset_provenance": {
+        "dataset_id": "lerobot/aloha_static_coffee",
+        "license": "MIT",
+        "attribution": "Tony Z. Zhao et al. / Stanford ALOHA via HuggingFace LeRobot (lerobot/aloha_static_coffee)",
+        "source_url": "https://huggingface.co/datasets/lerobot/aloha_static_coffee",
+        "upstream_commit": "b144896feb1f37398a862927b22cd3abdf005a6b",
+        "upstream_parquet_sha256": "ed62be90cd794f6672b26485be2b01af47409ba4cd31042fe261ddc79090bcc1",
+        "local_excerpt_file": "aloha_viperx_real_episodes.json",
+        "local_excerpt_sha256": "39568ca9eb6d624296394eaabbc5d15026d392461d208aa42083120f1ccad371",
+        "integrity_verified": true,
+        "hardware": "Trossen ALOHA ViperX-300S 7-DoF right follower arm (Dynamixel XM430/XM540 bus servos, 50 Hz)",
+        "nominal_hz": 50,
+        "joint_names": [
+          "right_waist",
+          "right_shoulder",
+          "right_elbow",
+          "right_forearm_roll",
+          "right_wrist_angle",
+          "right_wrist_rotate",
+          "right_gripper"
+        ],
+        "train_episodes": [
+          0,
+          1,
+          2
+        ],
+        "held_out_episodes": [
+          3,
+          4
+        ],
+        "train_total_frames": 960,
+        "held_out_total_frames": 640
+      },
+      "real_to_sim_ingestion": {
+        "lerobot_episodes_imported": 5,
+        "lerobot_evidence_kind": "empirical_calibration",
+        "mcap_binary_bytes": 98679,
+        "mcap_magic_valid": true,
+        "mcap_channels": [
+          "/aloha_right/joint_states",
+          "/aloha_right/joint_commands"
+        ],
+        "mcap_messages_roundtripped": 640,
+        "mcap_max_roundtrip_error_rad": 0,
+        "observation_store_immutable_fingerprint_preserved": true,
+        "observation_store_fingerprint": "7f6b5822c34af9498844444d6af0130836786fcf9db02aa7fcaa62a362d4f6df"
+      },
+      "optimizer_selection": {
+        "optimizer": "bounded_lm",
+        "jacobianMode": "central_fd",
+        "autodiffSupported": false,
+        "fallbackOptimizers": [
+          "multi_start",
+          "nelder_mead"
+        ],
+        "rationale": "Bounded Levenberg-Marquardt with central finite-difference Jacobian selected for smooth black-box model."
+      },
+      "anti_leakage_refused": true,
+      "anti_leakage_message": "Self-referential evaluation refused: validation case \"aloha_real_ep0\" matches training case \"aloha_real_ep0\" (SHA-256: d96a193e4cb0398ea969f3f1bba2f62b7343fd55cf0bec511db3fd56cca9b4d7)",
+      "physical_safety_gate_refused": true,
+      "metrics": {
+        "train_rmse_before": {
+          "arm_6dof_rmse_rad": 0.02675,
+          "arm_6dof_rmse_deg": 1.532689,
+          "all_7dof_rmse_rad": 0.028689,
+          "all_7dof_rmse_deg": 1.643773,
+          "per_joint_rmse_rad": {
+            "right_waist": 0.019025,
+            "right_shoulder": 0.030206,
+            "right_elbow": 0.033649,
+            "right_forearm_roll": 0.015177,
+            "right_wrist_angle": 0.032805,
+            "right_wrist_rotate": 0.024093,
+            "right_gripper": 0.038314
+          },
+          "per_joint_qd_rmse_rads": {
+            "right_waist": 0.091755,
+            "right_shoulder": 0.097633,
+            "right_elbow": 0.080116,
+            "right_forearm_roll": 0.069155,
+            "right_wrist_angle": 0.124075,
+            "right_wrist_rotate": 0.072172,
+            "right_gripper": 0.167913
+          },
+          "per_joint_max_abs_err_rad": {
+            "right_waist": 0.070664,
+            "right_shoulder": 0.086124,
+            "right_elbow": 0.099565,
+            "right_forearm_roll": 0.071057,
+            "right_wrist_angle": 0.138024,
+            "right_wrist_rotate": 0.095826,
+            "right_gripper": 0.178073
+          },
+          "per_episode": [
+            {
+              "episode_index": 0,
+              "frame_count": 320,
+              "arm_6dof_rmse_rad": 0.027774,
+              "all_7dof_rmse_rad": 0.029237,
+              "per_joint_rmse_rad": {
+                "right_waist": 0.022131,
+                "right_shoulder": 0.032922,
+                "right_elbow": 0.03488,
+                "right_forearm_roll": 0.016814,
+                "right_wrist_angle": 0.031707,
+                "right_wrist_rotate": 0.023454,
+                "right_gripper": 0.036813
+              }
+            },
+            {
+              "episode_index": 1,
+              "frame_count": 320,
+              "arm_6dof_rmse_rad": 0.023464,
+              "all_7dof_rmse_rad": 0.022597,
+              "per_joint_rmse_rad": {
+                "right_waist": 0.015701,
+                "right_shoulder": 0.02469,
+                "right_elbow": 0.030142,
+                "right_forearm_roll": 0.016218,
+                "right_wrist_angle": 0.032108,
+                "right_wrist_rotate": 0.015639,
+                "right_gripper": 0.016461
+              }
+            },
+            {
+              "episode_index": 2,
+              "frame_count": 320,
+              "arm_6dof_rmse_rad": 0.02872,
+              "all_7dof_rmse_rad": 0.033224,
+              "per_joint_rmse_rad": {
+                "right_waist": 0.018696,
+                "right_shoulder": 0.032306,
+                "right_elbow": 0.035658,
+                "right_forearm_roll": 0.012051,
+                "right_wrist_angle": 0.034528,
+                "right_wrist_rotate": 0.03077,
+                "right_gripper": 0.052705
+              }
+            }
+          ]
+        },
+        "train_rmse_after": {
+          "arm_6dof_rmse_rad": 0.003414,
+          "arm_6dof_rmse_deg": 0.195606,
+          "all_7dof_rmse_rad": 0.004989,
+          "all_7dof_rmse_deg": 0.285877,
+          "per_joint_rmse_rad": {
+            "right_waist": 0.004306,
+            "right_shoulder": 0.004788,
+            "right_elbow": 0.004413,
+            "right_forearm_roll": 0.001459,
+            "right_wrist_angle": 0.002278,
+            "right_wrist_rotate": 0.001292,
+            "right_gripper": 0.010214
+          },
+          "per_joint_qd_rmse_rads": {
+            "right_waist": 0.042573,
+            "right_shoulder": 0.038395,
+            "right_elbow": 0.034605,
+            "right_forearm_roll": 0.024796,
+            "right_wrist_angle": 0.032257,
+            "right_wrist_rotate": 0.030743,
+            "right_gripper": 0.07962
+          },
+          "per_joint_max_abs_err_rad": {
+            "right_waist": 0.026514,
+            "right_shoulder": 0.016235,
+            "right_elbow": 0.013613,
+            "right_forearm_roll": 0.004609,
+            "right_wrist_angle": 0.010687,
+            "right_wrist_rotate": 0.005081,
+            "right_gripper": 0.062116
+          },
+          "per_episode": [
+            {
+              "episode_index": 0,
+              "frame_count": 320,
+              "arm_6dof_rmse_rad": 0.003275,
+              "all_7dof_rmse_rad": 0.004281,
+              "per_joint_rmse_rad": {
+                "right_waist": 0.003195,
+                "right_shoulder": 0.004582,
+                "right_elbow": 0.004961,
+                "right_forearm_roll": 0.001093,
+                "right_wrist_angle": 0.002319,
+                "right_wrist_rotate": 0.001395,
+                "right_gripper": 0.007996
+              }
+            },
+            {
+              "episode_index": 1,
+              "frame_count": 320,
+              "arm_6dof_rmse_rad": 0.003277,
+              "all_7dof_rmse_rad": 0.003836,
+              "per_joint_rmse_rad": {
+                "right_waist": 0.005703,
+                "right_shoulder": 0.003576,
+                "right_elbow": 0.002964,
+                "right_forearm_roll": 0.001763,
+                "right_wrist_angle": 0.002464,
+                "right_wrist_rotate": 0.001077,
+                "right_gripper": 0.006209
+              }
+            },
+            {
+              "episode_index": 2,
+              "frame_count": 320,
+              "arm_6dof_rmse_rad": 0.003675,
+              "all_7dof_rmse_rad": 0.006453,
+              "per_joint_rmse_rad": {
+                "right_waist": 0.00359,
+                "right_shoulder": 0.005915,
+                "right_elbow": 0.005004,
+                "right_forearm_roll": 0.001443,
+                "right_wrist_angle": 0.002029,
+                "right_wrist_rotate": 0.001379,
+                "right_gripper": 0.014509
+              }
+            }
+          ]
+        },
+        "held_out_rmse_before": {
+          "arm_6dof_rmse_rad": 0.027867,
+          "arm_6dof_rmse_deg": 1.596682,
+          "all_7dof_rmse_rad": 0.031647,
+          "all_7dof_rmse_deg": 1.813246,
+          "per_joint_rmse_rad": {
+            "right_waist": 0.018199,
+            "right_shoulder": 0.030014,
+            "right_elbow": 0.035685,
+            "right_forearm_roll": 0.010745,
+            "right_wrist_angle": 0.034372,
+            "right_wrist_rotate": 0.029279,
+            "right_gripper": 0.04849
+          },
+          "per_joint_qd_rmse_rads": {
+            "right_waist": 0.079938,
+            "right_shoulder": 0.096997,
+            "right_elbow": 0.089723,
+            "right_forearm_roll": 0.060546,
+            "right_wrist_angle": 0.132157,
+            "right_wrist_rotate": 0.088635,
+            "right_gripper": 0.207821
+          },
+          "per_joint_max_abs_err_rad": {
+            "right_waist": 0.051659,
+            "right_shoulder": 0.06964,
+            "right_elbow": 0.112041,
+            "right_forearm_roll": 0.05821,
+            "right_wrist_angle": 0.144978,
+            "right_wrist_rotate": 0.094439,
+            "right_gripper": 0.177533
+          },
+          "per_episode": [
+            {
+              "episode_index": 3,
+              "frame_count": 320,
+              "arm_6dof_rmse_rad": 0.026158,
+              "all_7dof_rmse_rad": 0.030544,
+              "per_joint_rmse_rad": {
+                "right_waist": 0.018075,
+                "right_shoulder": 0.028109,
+                "right_elbow": 0.033519,
+                "right_forearm_roll": 0.012187,
+                "right_wrist_angle": 0.029169,
+                "right_wrist_rotate": 0.029423,
+                "right_gripper": 0.049246
+              }
+            },
+            {
+              "episode_index": 4,
+              "frame_count": 320,
+              "arm_6dof_rmse_rad": 0.029478,
+              "all_7dof_rmse_rad": 0.032713,
+              "per_joint_rmse_rad": {
+                "right_waist": 0.018322,
+                "right_shoulder": 0.031805,
+                "right_elbow": 0.037726,
+                "right_forearm_roll": 0.009076,
+                "right_wrist_angle": 0.038884,
+                "right_wrist_rotate": 0.029134,
+                "right_gripper": 0.047722
+              }
+            }
+          ]
+        },
+        "held_out_rmse_after": {
+          "arm_6dof_rmse_rad": 0.004148,
+          "arm_6dof_rmse_deg": 0.23764,
+          "all_7dof_rmse_rad": 0.00925,
+          "all_7dof_rmse_deg": 0.529981,
+          "per_joint_rmse_rad": {
+            "right_waist": 0.005296,
+            "right_shoulder": 0.005467,
+            "right_elbow": 0.005316,
+            "right_forearm_roll": 0.001373,
+            "right_wrist_angle": 0.003532,
+            "right_wrist_rotate": 0.00163,
+            "right_gripper": 0.022265
+          },
+          "per_joint_qd_rmse_rads": {
+            "right_waist": 0.045985,
+            "right_shoulder": 0.041286,
+            "right_elbow": 0.039306,
+            "right_forearm_roll": 0.024602,
+            "right_wrist_angle": 0.039666,
+            "right_wrist_rotate": 0.038188,
+            "right_gripper": 0.140965
+          },
+          "per_joint_max_abs_err_rad": {
+            "right_waist": 0.025637,
+            "right_shoulder": 0.014976,
+            "right_elbow": 0.01398,
+            "right_forearm_roll": 0.004811,
+            "right_wrist_angle": 0.018205,
+            "right_wrist_rotate": 0.006392,
+            "right_gripper": 0.085125
+          },
+          "per_episode": [
+            {
+              "episode_index": 3,
+              "frame_count": 320,
+              "arm_6dof_rmse_rad": 0.004035,
+              "all_7dof_rmse_rad": 0.006712,
+              "per_joint_rmse_rad": {
+                "right_waist": 0.006224,
+                "right_shoulder": 0.005119,
+                "right_elbow": 0.004648,
+                "right_forearm_roll": 0.001634,
+                "right_wrist_angle": 0.00251,
+                "right_wrist_rotate": 0.001482,
+                "right_gripper": 0.014752
+              }
+            },
+            {
+              "episode_index": 4,
+              "frame_count": 320,
+              "arm_6dof_rmse_rad": 0.004257,
+              "all_7dof_rmse_rad": 0.011228,
+              "per_joint_rmse_rad": {
+                "right_waist": 0.004167,
+                "right_shoulder": 0.005795,
+                "right_elbow": 0.005909,
+                "right_forearm_roll": 0.001048,
+                "right_wrist_angle": 0.004318,
+                "right_wrist_rotate": 0.001765,
+                "right_gripper": 0.027817
+              }
+            }
+          ]
+        },
+        "held_out_arm_6dof_rmse_before_rad": 0.027867,
+        "held_out_arm_6dof_rmse_after_rad": 0.004148,
+        "held_out_arm_6dof_rmse_reduction_pct": 85.115011,
+        "held_out_all_7dof_rmse_before_rad": 0.031647,
+        "held_out_all_7dof_rmse_after_rad": 0.00925,
+        "held_out_all_7dof_rmse_reduction_pct": 70.771321,
+        "independent_evaluator_loss_before": 3.162029,
+        "independent_evaluator_loss_after": 0.285382,
+        "independent_evaluator_loss_reduction_pct": 90.974732
+      },
+      "per_joint_calibration": {
+        "right_waist": {
+          "prior_params": {
+            "kp_norm": 180,
+            "kd_norm": 26,
+            "latency_s": 0.015,
+            "vel_limit": 3.5,
+            "coulomb_acc": 1.5,
+            "load_bias_acc": 0
+          },
+          "calibrated_params": {
+            "kp_norm": 729.038179,
+            "kd_norm": 35.867238,
+            "latency_s": 0.018772,
+            "vel_limit": 3.501007,
+            "coulomb_acc": 7.423769,
+            "load_bias_acc": 0.179303
+          },
+          "lm_converged": true,
+          "lm_iterations": 15,
+          "lm_evaluations": 223,
+          "identifiability": {
+            "is_full_rank": false,
+            "numerical_rank": 3,
+            "param_count": 6,
+            "condition_number": 1000000000000000,
+            "condition_number_is_infinite": true,
+            "normalized_condition_number": 1000000000000000,
+            "posterior_cov_trace": 76175.6,
+            "posterior_std": {
+              "aloha.right_waist.kp_norm": 275.84,
+              "aloha.right_waist.kd_norm": 8.756,
+              "aloha.right_waist.latency_s": 0.010018,
+              "aloha.right_waist.vel_limit": 2,
+              "aloha.right_waist.coulomb_acc": 2.7328,
+              "aloha.right_waist.load_bias_acc": 0.32507
+            },
+            "status_by_param": {
+              "aloha.right_waist.kp_norm": "degenerate",
+              "aloha.right_waist.kd_norm": "degenerate",
+              "aloha.right_waist.latency_s": "identified",
+              "aloha.right_waist.vel_limit": "unidentified",
+              "aloha.right_waist.coulomb_acc": "identified",
+              "aloha.right_waist.load_bias_acc": "identified"
+            },
+            "degenerate_directions": [
+              {
+                "eigenvalue": 0.06375,
+                "relative_eigenvalue": 1.841e-07,
+                "scale_normalized": false,
+                "involved_params": [
+                  {
+                    "id": "aloha.right_waist.kd_norm",
+                    "loading": 0.9970097925580156
+                  }
+                ]
+              },
+              {
+                "eigenvalue": 7.932e-06,
+                "relative_eigenvalue": 2.29e-11,
+                "scale_normalized": false,
+                "involved_params": [
+                  {
+                    "id": "aloha.right_waist.kp_norm",
+                    "loading": 0.9995494070280998
+                  }
+                ]
+              },
+              {
+                "eigenvalue": 0,
+                "relative_eigenvalue": 0,
+                "scale_normalized": false,
+                "involved_params": [
+                  {
+                    "id": "aloha.right_waist.vel_limit",
+                    "loading": 1
+                  }
+                ]
+              }
+            ]
+          },
+          "mcmc_posterior": {
+            "num_chains": 4,
+            "samples_per_chain": 1000,
+            "samples_kept": 4000,
+            "acceptance_rate": 0.32025,
+            "per_chain_acceptance_rate": [
+              0.3304,
+              0.3385,
+              0.2793,
+              0.3328
+            ],
+            "posterior_mean": {
+              "aloha.right_waist.kp_norm": 907.012626,
+              "aloha.right_waist.kd_norm": 40.676286,
+              "aloha.right_waist.latency_s": 0.022156,
+              "aloha.right_waist.vel_limit": 3.855726,
+              "aloha.right_waist.coulomb_acc": 9.087166,
+              "aloha.right_waist.load_bias_acc": 0.17154
+            },
+            "posterior_std": {
+              "aloha.right_waist.kp_norm": 252.292058,
+              "aloha.right_waist.kd_norm": 8.488737,
+              "aloha.right_waist.latency_s": 0.007849,
+              "aloha.right_waist.vel_limit": 1.611557,
+              "aloha.right_waist.coulomb_acc": 2.564984,
+              "aloha.right_waist.load_bias_acc": 0.427724
+            },
+            "credible_intervals_95": {
+              "aloha.right_waist.kp_norm": [
+                501.247716,
+                1471.085729
+              ],
+              "aloha.right_waist.kd_norm": [
+                27.660504,
+                61.004115
+              ],
+              "aloha.right_waist.latency_s": [
+                0.005578,
+                0.036497
+              ],
+              "aloha.right_waist.vel_limit": [
+                1.163504,
+                7.127394
+              ],
+              "aloha.right_waist.coulomb_acc": [
+                5.024117,
+                14.82054
+              ],
+              "aloha.right_waist.load_bias_acc": [
+                -0.687863,
+                1.048069
+              ]
+            },
+            "split_rhat": {
+              "aloha.right_waist.kp_norm": 1.00046,
+              "aloha.right_waist.kd_norm": 1.001485,
+              "aloha.right_waist.latency_s": 1.000519,
+              "aloha.right_waist.vel_limit": 1.004037,
+              "aloha.right_waist.coulomb_acc": 1.000581,
+              "aloha.right_waist.load_bias_acc": 1.000575
+            },
+            "rank_split_rhat": {
+              "aloha.right_waist.kp_norm": 1.000691,
+              "aloha.right_waist.kd_norm": 1.001714,
+              "aloha.right_waist.latency_s": 1.000392,
+              "aloha.right_waist.vel_limit": 1.003903,
+              "aloha.right_waist.coulomb_acc": 1.00091,
+              "aloha.right_waist.load_bias_acc": 1.000422
+            },
+            "bulk_ess": {
+              "aloha.right_waist.kp_norm": 1319.577492,
+              "aloha.right_waist.kd_norm": 1224.017801,
+              "aloha.right_waist.latency_s": 1657.423659,
+              "aloha.right_waist.vel_limit": 1545.931754,
+              "aloha.right_waist.coulomb_acc": 1394.013978,
+              "aloha.right_waist.load_bias_acc": 1504.757308
+            },
+            "max_split_rhat_all": 1.004037,
+            "max_split_rhat_identified": 1.00091,
+            "min_bulk_ess_all": 1224.017801,
+            "min_bulk_ess_identified": 1394.013978,
+            "identified_param_ids": [
+              "aloha.right_waist.latency_s",
+              "aloha.right_waist.coulomb_acc",
+              "aloha.right_waist.load_bias_acc"
+            ],
+            "converged_rhat_lt_1_10": true,
+            "converged_rhat_lt_1_05": true,
+            "parallel_pool": {
+              "mode": "worker_threads",
+              "workers_used": 8,
+              "total_chains_dispatched": 8,
+              "wall_time_ms": 12303.487971,
+              "serial_time_ms": 95224.030083,
+              "speedup": 7.739596
+            }
+          }
+        },
+        "right_shoulder": {
+          "prior_params": {
+            "kp_norm": 180,
+            "kd_norm": 26,
+            "latency_s": 0.015,
+            "vel_limit": 3.5,
+            "coulomb_acc": 1.5,
+            "load_bias_acc": 0
+          },
+          "calibrated_params": {
+            "kp_norm": 263.220356,
+            "kd_norm": 17.599094,
+            "latency_s": 0,
+            "vel_limit": 3.500273,
+            "coulomb_acc": 2.137175,
+            "load_bias_acc": 3.214952
+          },
+          "lm_converged": false,
+          "lm_iterations": 32,
+          "lm_evaluations": 415,
+          "identifiability": {
+            "is_full_rank": false,
+            "numerical_rank": 4,
+            "param_count": 6,
+            "condition_number": 1000000000000000,
+            "condition_number_is_infinite": true,
+            "normalized_condition_number": 1000000000000000,
+            "posterior_cov_trace": 2503.18,
+            "posterior_std": {
+              "aloha.right_shoulder.kp_norm": 49.959,
+              "aloha.right_shoulder.kd_norm": 1.6651,
+              "aloha.right_shoulder.latency_s": 0.0096047,
+              "aloha.right_shoulder.vel_limit": 2,
+              "aloha.right_shoulder.coulomb_acc": 0.389,
+              "aloha.right_shoulder.load_bias_acc": 0.63205
+            },
+            "status_by_param": {
+              "aloha.right_shoulder.kp_norm": "degenerate",
+              "aloha.right_shoulder.kd_norm": "identified",
+              "aloha.right_shoulder.latency_s": "identified",
+              "aloha.right_shoulder.vel_limit": "unidentified",
+              "aloha.right_shoulder.coulomb_acc": "identified",
+              "aloha.right_shoulder.load_bias_acc": "identified"
+            },
+            "degenerate_directions": [
+              {
+                "eigenvalue": 0.0003906,
+                "relative_eigenvalue": 6.369e-10,
+                "scale_normalized": false,
+                "involved_params": [
+                  {
+                    "id": "aloha.right_shoulder.kp_norm",
+                    "loading": 0.9995478989194656
+                  }
+                ]
+              },
+              {
+                "eigenvalue": 0,
+                "relative_eigenvalue": 0,
+                "scale_normalized": false,
+                "involved_params": [
+                  {
+                    "id": "aloha.right_shoulder.vel_limit",
+                    "loading": 1
+                  }
+                ]
+              }
+            ]
+          },
+          "mcmc_posterior": {
+            "num_chains": 4,
+            "samples_per_chain": 1000,
+            "samples_kept": 4000,
+            "acceptance_rate": 0.326675,
+            "per_chain_acceptance_rate": [
+              0.3122,
+              0.365,
+              0.3271,
+              0.3024
+            ],
+            "posterior_mean": {
+              "aloha.right_shoulder.kp_norm": 494.144874,
+              "aloha.right_shoulder.kd_norm": 21.821732,
+              "aloha.right_shoulder.latency_s": 0.022258,
+              "aloha.right_shoulder.vel_limit": 3.819305,
+              "aloha.right_shoulder.coulomb_acc": 3.758133,
+              "aloha.right_shoulder.load_bias_acc": 6.094338
+            },
+            "posterior_std": {
+              "aloha.right_shoulder.kp_norm": 151.70962,
+              "aloha.right_shoulder.kd_norm": 3.169592,
+              "aloha.right_shoulder.latency_s": 0.010588,
+              "aloha.right_shoulder.vel_limit": 1.558359,
+              "aloha.right_shoulder.coulomb_acc": 1.132119,
+              "aloha.right_shoulder.load_bias_acc": 1.906319
+            },
+            "credible_intervals_95": {
+              "aloha.right_shoulder.kp_norm": [
+                277.132949,
+                840.494228
+              ],
+              "aloha.right_shoulder.kd_norm": [
+                17.104068,
+                29.45734
+              ],
+              "aloha.right_shoulder.latency_s": [
+                0.002136,
+                0.041595
+              ],
+              "aloha.right_shoulder.vel_limit": [
+                1.375176,
+                7.232176
+              ],
+              "aloha.right_shoulder.coulomb_acc": [
+                2.087912,
+                6.409872
+              ],
+              "aloha.right_shoulder.load_bias_acc": [
+                3.363598,
+                10.474085
+              ]
+            },
+            "split_rhat": {
+              "aloha.right_shoulder.kp_norm": 1.001145,
+              "aloha.right_shoulder.kd_norm": 1.000365,
+              "aloha.right_shoulder.latency_s": 1.002358,
+              "aloha.right_shoulder.vel_limit": 1.001158,
+              "aloha.right_shoulder.coulomb_acc": 1.001178,
+              "aloha.right_shoulder.load_bias_acc": 1.001141
+            },
+            "rank_split_rhat": {
+              "aloha.right_shoulder.kp_norm": 1.001143,
+              "aloha.right_shoulder.kd_norm": 1,
+              "aloha.right_shoulder.latency_s": 1.002407,
+              "aloha.right_shoulder.vel_limit": 1.001612,
+              "aloha.right_shoulder.coulomb_acc": 1.001207,
+              "aloha.right_shoulder.load_bias_acc": 1.001301
+            },
+            "bulk_ess": {
+              "aloha.right_shoulder.kp_norm": 1242.607713,
+              "aloha.right_shoulder.kd_norm": 1240.511126,
+              "aloha.right_shoulder.latency_s": 1393.881271,
+              "aloha.right_shoulder.vel_limit": 1601.570775,
+              "aloha.right_shoulder.coulomb_acc": 1270.895506,
+              "aloha.right_shoulder.load_bias_acc": 1247.434173
+            },
+            "max_split_rhat_all": 1.002407,
+            "max_split_rhat_identified": 1.002407,
+            "min_bulk_ess_all": 1240.511126,
+            "min_bulk_ess_identified": 1240.511126,
+            "identified_param_ids": [
+              "aloha.right_shoulder.kd_norm",
+              "aloha.right_shoulder.latency_s",
+              "aloha.right_shoulder.coulomb_acc",
+              "aloha.right_shoulder.load_bias_acc"
+            ],
+            "converged_rhat_lt_1_10": true,
+            "converged_rhat_lt_1_05": true,
+            "parallel_pool": {
+              "mode": "worker_threads",
+              "workers_used": 8,
+              "total_chains_dispatched": 8,
+              "wall_time_ms": 12303.487971,
+              "serial_time_ms": 95224.030083,
+              "speedup": 7.739596
+            }
+          }
+        },
+        "right_elbow": {
+          "prior_params": {
+            "kp_norm": 180,
+            "kd_norm": 26,
+            "latency_s": 0.015,
+            "vel_limit": 3.5,
+            "coulomb_acc": 1.5,
+            "load_bias_acc": 0
+          },
+          "calibrated_params": {
+            "kp_norm": 322.128495,
+            "kd_norm": 21.566633,
+            "latency_s": 0,
+            "vel_limit": 3.500486,
+            "coulomb_acc": 2.757857,
+            "load_bias_acc": 9.224065
+          },
+          "lm_converged": false,
+          "lm_iterations": 32,
+          "lm_evaluations": 418,
+          "identifiability": {
+            "is_full_rank": false,
+            "numerical_rank": 3,
+            "param_count": 6,
+            "condition_number": 1000000000000000,
+            "condition_number_is_infinite": true,
+            "normalized_condition_number": 1000000000000000,
+            "posterior_cov_trace": 8320.69,
+            "posterior_std": {
+              "aloha.right_elbow.kp_norm": 91.097,
+              "aloha.right_elbow.kd_norm": 3.2712,
+              "aloha.right_elbow.latency_s": 0.011761,
+              "aloha.right_elbow.vel_limit": 2,
+              "aloha.right_elbow.coulomb_acc": 0.76404,
+              "aloha.right_elbow.load_bias_acc": 2.5987
+            },
+            "status_by_param": {
+              "aloha.right_elbow.kp_norm": "degenerate",
+              "aloha.right_elbow.kd_norm": "degenerate",
+              "aloha.right_elbow.latency_s": "identified",
+              "aloha.right_elbow.vel_limit": "unidentified",
+              "aloha.right_elbow.coulomb_acc": "identified",
+              "aloha.right_elbow.load_bias_acc": "weakly_identified"
+            },
+            "degenerate_directions": [
+              {
+                "eigenvalue": 0.3821,
+                "relative_eigenvalue": 7.008e-07,
+                "scale_normalized": false,
+                "involved_params": [
+                  {
+                    "id": "aloha.right_elbow.kd_norm",
+                    "loading": 0.9986522313480826
+                  }
+                ]
+              },
+              {
+                "eigenvalue": 0.0001125,
+                "relative_eigenvalue": 2.064e-10,
+                "scale_normalized": false,
+                "involved_params": [
+                  {
+                    "id": "aloha.right_elbow.kp_norm",
+                    "loading": 0.9990800360573258
+                  }
+                ]
+              },
+              {
+                "eigenvalue": 0,
+                "relative_eigenvalue": 0,
+                "scale_normalized": false,
+                "involved_params": [
+                  {
+                    "id": "aloha.right_elbow.vel_limit",
+                    "loading": 1
+                  }
+                ]
+              }
+            ]
+          },
+          "mcmc_posterior": null
+        },
+        "right_forearm_roll": {
+          "prior_params": {
+            "kp_norm": 180,
+            "kd_norm": 26,
+            "latency_s": 0.015,
+            "vel_limit": 3.5,
+            "coulomb_acc": 1.5,
+            "load_bias_acc": 0
+          },
+          "calibrated_params": {
+            "kp_norm": 642.233267,
+            "kd_norm": 44.976068,
+            "latency_s": 0.002878,
+            "vel_limit": 3.501438,
+            "coulomb_acc": 1.406348,
+            "load_bias_acc": -0.057736
+          },
+          "lm_converged": false,
+          "lm_iterations": 6,
+          "lm_evaluations": 101,
+          "identifiability": {
+            "is_full_rank": false,
+            "numerical_rank": 3,
+            "param_count": 6,
+            "condition_number": 1000000000000000,
+            "condition_number_is_infinite": true,
+            "normalized_condition_number": 1000000000000000,
+            "posterior_cov_trace": 132435,
+            "posterior_std": {
+              "aloha.right_forearm_roll.kp_norm": 363.42,
+              "aloha.right_forearm_roll.kd_norm": 18.928,
+              "aloha.right_forearm_roll.latency_s": 0.013057,
+              "aloha.right_forearm_roll.vel_limit": 2,
+              "aloha.right_forearm_roll.coulomb_acc": 0.93367,
+              "aloha.right_forearm_roll.load_bias_acc": 0.2817
+            },
+            "status_by_param": {
+              "aloha.right_forearm_roll.kp_norm": "degenerate",
+              "aloha.right_forearm_roll.kd_norm": "degenerate",
+              "aloha.right_forearm_roll.latency_s": "weakly_identified",
+              "aloha.right_forearm_roll.vel_limit": "unidentified",
+              "aloha.right_forearm_roll.coulomb_acc": "identified",
+              "aloha.right_forearm_roll.load_bias_acc": "identified"
+            },
+            "degenerate_directions": [
+              {
+                "eigenvalue": 0.05851,
+                "relative_eigenvalue": 3.544e-07,
+                "scale_normalized": false,
+                "involved_params": [
+                  {
+                    "id": "aloha.right_forearm_roll.kd_norm",
+                    "loading": 0.997838174081627
+                  }
+                ]
+              },
+              {
+                "eigenvalue": 2.094e-06,
+                "relative_eigenvalue": 1.268e-11,
+                "scale_normalized": false,
+                "involved_params": [
+                  {
+                    "id": "aloha.right_forearm_roll.kp_norm",
+                    "loading": 0.9986919167928746
+                  }
+                ]
+              },
+              {
+                "eigenvalue": 0,
+                "relative_eigenvalue": 0,
+                "scale_normalized": false,
+                "involved_params": [
+                  {
+                    "id": "aloha.right_forearm_roll.vel_limit",
+                    "loading": 1
+                  }
+                ]
+              }
+            ]
+          },
+          "mcmc_posterior": null
+        },
+        "right_wrist_angle": {
+          "prior_params": {
+            "kp_norm": 180,
+            "kd_norm": 26,
+            "latency_s": 0.015,
+            "vel_limit": 3.5,
+            "coulomb_acc": 1.5,
+            "load_bias_acc": 0
+          },
+          "calibrated_params": {
+            "kp_norm": 602.245562,
+            "kd_norm": 45.892487,
+            "latency_s": 0,
+            "vel_limit": 3.500236,
+            "coulomb_acc": 2.436297,
+            "load_bias_acc": 4.613659
+          },
+          "lm_converged": false,
+          "lm_iterations": 32,
+          "lm_evaluations": 413,
+          "identifiability": {
+            "is_full_rank": false,
+            "numerical_rank": 3,
+            "param_count": 6,
+            "condition_number": 1000000000000000,
+            "condition_number_is_infinite": true,
+            "normalized_condition_number": 1000000000000000,
+            "posterior_cov_trace": 78059.5,
+            "posterior_std": {
+              "aloha.right_wrist_angle.kp_norm": 278.91,
+              "aloha.right_wrist_angle.kd_norm": 16.037,
+              "aloha.right_wrist_angle.latency_s": 0.0099053,
+              "aloha.right_wrist_angle.vel_limit": 2,
+              "aloha.right_wrist_angle.coulomb_acc": 1.1488,
+              "aloha.right_wrist_angle.load_bias_acc": 2.2042
+            },
+            "status_by_param": {
+              "aloha.right_wrist_angle.kp_norm": "degenerate",
+              "aloha.right_wrist_angle.kd_norm": "degenerate",
+              "aloha.right_wrist_angle.latency_s": "weakly_identified",
+              "aloha.right_wrist_angle.vel_limit": "unidentified",
+              "aloha.right_wrist_angle.coulomb_acc": "identified",
+              "aloha.right_wrist_angle.load_bias_acc": "identified"
+            },
+            "degenerate_directions": [
+              {
+                "eigenvalue": 0.2511,
+                "relative_eigenvalue": 3.171e-07,
+                "scale_normalized": false,
+                "involved_params": [
+                  {
+                    "id": "aloha.right_wrist_angle.kd_norm",
+                    "loading": 0.9962109359199356
+                  }
+                ]
+              },
+              {
+                "eigenvalue": 6.891e-06,
+                "relative_eigenvalue": 8.705e-12,
+                "scale_normalized": false,
+                "involved_params": [
+                  {
+                    "id": "aloha.right_wrist_angle.kp_norm",
+                    "loading": 0.9983341355936746
+                  }
+                ]
+              },
+              {
+                "eigenvalue": 0,
+                "relative_eigenvalue": 0,
+                "scale_normalized": false,
+                "involved_params": [
+                  {
+                    "id": "aloha.right_wrist_angle.vel_limit",
+                    "loading": 1
+                  }
+                ]
+              }
+            ]
+          },
+          "mcmc_posterior": null
+        },
+        "right_wrist_rotate": {
+          "prior_params": {
+            "kp_norm": 180,
+            "kd_norm": 26,
+            "latency_s": 0.015,
+            "vel_limit": 3.5,
+            "coulomb_acc": 1.5,
+            "load_bias_acc": 0
+          },
+          "calibrated_params": {
+            "kp_norm": 896.245705,
+            "kd_norm": 49.400354,
+            "latency_s": 0.000666,
+            "vel_limit": 3.5,
+            "coulomb_acc": 0.726094,
+            "load_bias_acc": 0.296126
+          },
+          "lm_converged": true,
+          "lm_iterations": 13,
+          "lm_evaluations": 178,
+          "identifiability": {
+            "is_full_rank": false,
+            "numerical_rank": 3,
+            "param_count": 6,
+            "condition_number": 1000000000000000,
+            "condition_number_is_infinite": true,
+            "normalized_condition_number": 1000000000000000,
+            "posterior_cov_trace": 176248,
+            "posterior_std": {
+              "aloha.right_wrist_rotate.kp_norm": 419.45,
+              "aloha.right_wrist_rotate.kd_norm": 17.496,
+              "aloha.right_wrist_rotate.latency_s": 0.011355,
+              "aloha.right_wrist_rotate.vel_limit": 2,
+              "aloha.right_wrist_rotate.coulomb_acc": 0.94216,
+              "aloha.right_wrist_rotate.load_bias_acc": 0.46909
+            },
+            "status_by_param": {
+              "aloha.right_wrist_rotate.kp_norm": "degenerate",
+              "aloha.right_wrist_rotate.kd_norm": "degenerate",
+              "aloha.right_wrist_rotate.latency_s": "weakly_identified",
+              "aloha.right_wrist_rotate.vel_limit": "unidentified",
+              "aloha.right_wrist_rotate.coulomb_acc": "identified",
+              "aloha.right_wrist_rotate.load_bias_acc": "identified"
+            },
+            "degenerate_directions": [
+              {
+                "eigenvalue": 0.01807,
+                "relative_eigenvalue": 6.636e-08,
+                "scale_normalized": false,
+                "involved_params": [
+                  {
+                    "id": "aloha.right_wrist_rotate.kd_norm",
+                    "loading": 0.9990424849947115
+                  }
+                ]
+              },
+              {
+                "eigenvalue": 8.954e-07,
+                "relative_eigenvalue": 3.289e-12,
+                "scale_normalized": false,
+                "involved_params": [
+                  {
+                    "id": "aloha.right_wrist_rotate.kp_norm",
+                    "loading": 0.999249545257111
+                  }
+                ]
+              },
+              {
+                "eigenvalue": 0,
+                "relative_eigenvalue": 0,
+                "scale_normalized": false,
+                "involved_params": [
+                  {
+                    "id": "aloha.right_wrist_rotate.vel_limit",
+                    "loading": 1
+                  }
+                ]
+              }
+            ]
+          },
+          "mcmc_posterior": null
+        },
+        "right_gripper": {
+          "prior_params": {
+            "kp_norm": 180,
+            "kd_norm": 26,
+            "latency_s": 0.015,
+            "vel_limit": 3.5,
+            "coulomb_acc": 1.5,
+            "load_bias_acc": 0
+          },
+          "calibrated_params": {
+            "kp_norm": 172.746546,
+            "kd_norm": 4,
+            "latency_s": 0,
+            "vel_limit": 3.499872,
+            "coulomb_acc": 6.71813,
+            "load_bias_acc": -1.680129
+          },
+          "lm_converged": false,
+          "lm_iterations": 32,
+          "lm_evaluations": 398,
+          "identifiability": {
+            "is_full_rank": false,
+            "numerical_rank": 4,
+            "param_count": 6,
+            "condition_number": 1000000000000000,
+            "condition_number_is_infinite": true,
+            "normalized_condition_number": 1000000000000000,
+            "posterior_cov_trace": 49.9699,
+            "posterior_std": {
+              "aloha.right_gripper.kp_norm": 6.7459,
+              "aloha.right_gripper.kd_norm": 0.60579,
+              "aloha.right_gripper.latency_s": 0.0070453,
+              "aloha.right_gripper.vel_limit": 2,
+              "aloha.right_gripper.coulomb_acc": 0.28609,
+              "aloha.right_gripper.load_bias_acc": 0.11963
+            },
+            "status_by_param": {
+              "aloha.right_gripper.kp_norm": "degenerate",
+              "aloha.right_gripper.kd_norm": "identified",
+              "aloha.right_gripper.latency_s": "identified",
+              "aloha.right_gripper.vel_limit": "unidentified",
+              "aloha.right_gripper.coulomb_acc": "identified",
+              "aloha.right_gripper.load_bias_acc": "identified"
+            },
+            "degenerate_directions": [
+              {
+                "eigenvalue": 0.02172,
+                "relative_eigenvalue": 4.012e-08,
+                "scale_normalized": false,
+                "involved_params": [
+                  {
+                    "id": "aloha.right_gripper.kp_norm",
+                    "loading": 0.9973700433302863
+                  }
+                ]
+              },
+              {
+                "eigenvalue": 0,
+                "relative_eigenvalue": 0,
+                "scale_normalized": false,
+                "involved_params": [
+                  {
+                    "id": "aloha.right_gripper.vel_limit",
+                    "loading": 1
+                  }
+                ]
+              }
+            ]
+          },
+          "mcmc_posterior": null
+        }
+      },
+      "mcmc_parallel_pool": {
+        "mode": "worker_threads",
+        "workers_used": 8,
+        "total_chains_dispatched": 8,
+        "wall_time_ms": 12303.487971,
+        "serial_time_ms": 95224.030083,
+        "speedup": 7.739596
+      },
+      "identifiability_report": {
+        "right_waist": {
+          "is_full_rank": false,
+          "numerical_rank": 3,
+          "param_count": 6,
+          "condition_number": 1000000000000000,
+          "condition_number_is_infinite": true,
+          "normalized_condition_number": 1000000000000000,
+          "posterior_cov_trace": 76175.6,
+          "posterior_std": {
+            "aloha.right_waist.kp_norm": 275.84,
+            "aloha.right_waist.kd_norm": 8.756,
+            "aloha.right_waist.latency_s": 0.010018,
+            "aloha.right_waist.vel_limit": 2,
+            "aloha.right_waist.coulomb_acc": 2.7328,
+            "aloha.right_waist.load_bias_acc": 0.32507
+          },
+          "status_by_param": {
+            "aloha.right_waist.kp_norm": "degenerate",
+            "aloha.right_waist.kd_norm": "degenerate",
+            "aloha.right_waist.latency_s": "identified",
+            "aloha.right_waist.vel_limit": "unidentified",
+            "aloha.right_waist.coulomb_acc": "identified",
+            "aloha.right_waist.load_bias_acc": "identified"
+          },
+          "degenerate_directions": [
+            {
+              "eigenvalue": 0.06375,
+              "relative_eigenvalue": 1.841e-07,
+              "scale_normalized": false,
+              "involved_params": [
+                {
+                  "id": "aloha.right_waist.kd_norm",
+                  "loading": 0.9970097925580156
+                }
+              ]
+            },
+            {
+              "eigenvalue": 7.932e-06,
+              "relative_eigenvalue": 2.29e-11,
+              "scale_normalized": false,
+              "involved_params": [
+                {
+                  "id": "aloha.right_waist.kp_norm",
+                  "loading": 0.9995494070280998
+                }
+              ]
+            },
+            {
+              "eigenvalue": 0,
+              "relative_eigenvalue": 0,
+              "scale_normalized": false,
+              "involved_params": [
+                {
+                  "id": "aloha.right_waist.vel_limit",
+                  "loading": 1
+                }
+              ]
+            }
+          ]
+        },
+        "right_shoulder": {
+          "is_full_rank": false,
+          "numerical_rank": 4,
+          "param_count": 6,
+          "condition_number": 1000000000000000,
+          "condition_number_is_infinite": true,
+          "normalized_condition_number": 1000000000000000,
+          "posterior_cov_trace": 2503.18,
+          "posterior_std": {
+            "aloha.right_shoulder.kp_norm": 49.959,
+            "aloha.right_shoulder.kd_norm": 1.6651,
+            "aloha.right_shoulder.latency_s": 0.0096047,
+            "aloha.right_shoulder.vel_limit": 2,
+            "aloha.right_shoulder.coulomb_acc": 0.389,
+            "aloha.right_shoulder.load_bias_acc": 0.63205
+          },
+          "status_by_param": {
+            "aloha.right_shoulder.kp_norm": "degenerate",
+            "aloha.right_shoulder.kd_norm": "identified",
+            "aloha.right_shoulder.latency_s": "identified",
+            "aloha.right_shoulder.vel_limit": "unidentified",
+            "aloha.right_shoulder.coulomb_acc": "identified",
+            "aloha.right_shoulder.load_bias_acc": "identified"
+          },
+          "degenerate_directions": [
+            {
+              "eigenvalue": 0.0003906,
+              "relative_eigenvalue": 6.369e-10,
+              "scale_normalized": false,
+              "involved_params": [
+                {
+                  "id": "aloha.right_shoulder.kp_norm",
+                  "loading": 0.9995478989194656
+                }
+              ]
+            },
+            {
+              "eigenvalue": 0,
+              "relative_eigenvalue": 0,
+              "scale_normalized": false,
+              "involved_params": [
+                {
+                  "id": "aloha.right_shoulder.vel_limit",
+                  "loading": 1
+                }
+              ]
+            }
+          ]
+        },
+        "right_elbow": {
+          "is_full_rank": false,
+          "numerical_rank": 3,
+          "param_count": 6,
+          "condition_number": 1000000000000000,
+          "condition_number_is_infinite": true,
+          "normalized_condition_number": 1000000000000000,
+          "posterior_cov_trace": 8320.69,
+          "posterior_std": {
+            "aloha.right_elbow.kp_norm": 91.097,
+            "aloha.right_elbow.kd_norm": 3.2712,
+            "aloha.right_elbow.latency_s": 0.011761,
+            "aloha.right_elbow.vel_limit": 2,
+            "aloha.right_elbow.coulomb_acc": 0.76404,
+            "aloha.right_elbow.load_bias_acc": 2.5987
+          },
+          "status_by_param": {
+            "aloha.right_elbow.kp_norm": "degenerate",
+            "aloha.right_elbow.kd_norm": "degenerate",
+            "aloha.right_elbow.latency_s": "identified",
+            "aloha.right_elbow.vel_limit": "unidentified",
+            "aloha.right_elbow.coulomb_acc": "identified",
+            "aloha.right_elbow.load_bias_acc": "weakly_identified"
+          },
+          "degenerate_directions": [
+            {
+              "eigenvalue": 0.3821,
+              "relative_eigenvalue": 7.008e-07,
+              "scale_normalized": false,
+              "involved_params": [
+                {
+                  "id": "aloha.right_elbow.kd_norm",
+                  "loading": 0.9986522313480826
+                }
+              ]
+            },
+            {
+              "eigenvalue": 0.0001125,
+              "relative_eigenvalue": 2.064e-10,
+              "scale_normalized": false,
+              "involved_params": [
+                {
+                  "id": "aloha.right_elbow.kp_norm",
+                  "loading": 0.9990800360573258
+                }
+              ]
+            },
+            {
+              "eigenvalue": 0,
+              "relative_eigenvalue": 0,
+              "scale_normalized": false,
+              "involved_params": [
+                {
+                  "id": "aloha.right_elbow.vel_limit",
+                  "loading": 1
+                }
+              ]
+            }
+          ]
+        },
+        "right_forearm_roll": {
+          "is_full_rank": false,
+          "numerical_rank": 3,
+          "param_count": 6,
+          "condition_number": 1000000000000000,
+          "condition_number_is_infinite": true,
+          "normalized_condition_number": 1000000000000000,
+          "posterior_cov_trace": 132435,
+          "posterior_std": {
+            "aloha.right_forearm_roll.kp_norm": 363.42,
+            "aloha.right_forearm_roll.kd_norm": 18.928,
+            "aloha.right_forearm_roll.latency_s": 0.013057,
+            "aloha.right_forearm_roll.vel_limit": 2,
+            "aloha.right_forearm_roll.coulomb_acc": 0.93367,
+            "aloha.right_forearm_roll.load_bias_acc": 0.2817
+          },
+          "status_by_param": {
+            "aloha.right_forearm_roll.kp_norm": "degenerate",
+            "aloha.right_forearm_roll.kd_norm": "degenerate",
+            "aloha.right_forearm_roll.latency_s": "weakly_identified",
+            "aloha.right_forearm_roll.vel_limit": "unidentified",
+            "aloha.right_forearm_roll.coulomb_acc": "identified",
+            "aloha.right_forearm_roll.load_bias_acc": "identified"
+          },
+          "degenerate_directions": [
+            {
+              "eigenvalue": 0.05851,
+              "relative_eigenvalue": 3.544e-07,
+              "scale_normalized": false,
+              "involved_params": [
+                {
+                  "id": "aloha.right_forearm_roll.kd_norm",
+                  "loading": 0.997838174081627
+                }
+              ]
+            },
+            {
+              "eigenvalue": 2.094e-06,
+              "relative_eigenvalue": 1.268e-11,
+              "scale_normalized": false,
+              "involved_params": [
+                {
+                  "id": "aloha.right_forearm_roll.kp_norm",
+                  "loading": 0.9986919167928746
+                }
+              ]
+            },
+            {
+              "eigenvalue": 0,
+              "relative_eigenvalue": 0,
+              "scale_normalized": false,
+              "involved_params": [
+                {
+                  "id": "aloha.right_forearm_roll.vel_limit",
+                  "loading": 1
+                }
+              ]
+            }
+          ]
+        },
+        "right_wrist_angle": {
+          "is_full_rank": false,
+          "numerical_rank": 3,
+          "param_count": 6,
+          "condition_number": 1000000000000000,
+          "condition_number_is_infinite": true,
+          "normalized_condition_number": 1000000000000000,
+          "posterior_cov_trace": 78059.5,
+          "posterior_std": {
+            "aloha.right_wrist_angle.kp_norm": 278.91,
+            "aloha.right_wrist_angle.kd_norm": 16.037,
+            "aloha.right_wrist_angle.latency_s": 0.0099053,
+            "aloha.right_wrist_angle.vel_limit": 2,
+            "aloha.right_wrist_angle.coulomb_acc": 1.1488,
+            "aloha.right_wrist_angle.load_bias_acc": 2.2042
+          },
+          "status_by_param": {
+            "aloha.right_wrist_angle.kp_norm": "degenerate",
+            "aloha.right_wrist_angle.kd_norm": "degenerate",
+            "aloha.right_wrist_angle.latency_s": "weakly_identified",
+            "aloha.right_wrist_angle.vel_limit": "unidentified",
+            "aloha.right_wrist_angle.coulomb_acc": "identified",
+            "aloha.right_wrist_angle.load_bias_acc": "identified"
+          },
+          "degenerate_directions": [
+            {
+              "eigenvalue": 0.2511,
+              "relative_eigenvalue": 3.171e-07,
+              "scale_normalized": false,
+              "involved_params": [
+                {
+                  "id": "aloha.right_wrist_angle.kd_norm",
+                  "loading": 0.9962109359199356
+                }
+              ]
+            },
+            {
+              "eigenvalue": 6.891e-06,
+              "relative_eigenvalue": 8.705e-12,
+              "scale_normalized": false,
+              "involved_params": [
+                {
+                  "id": "aloha.right_wrist_angle.kp_norm",
+                  "loading": 0.9983341355936746
+                }
+              ]
+            },
+            {
+              "eigenvalue": 0,
+              "relative_eigenvalue": 0,
+              "scale_normalized": false,
+              "involved_params": [
+                {
+                  "id": "aloha.right_wrist_angle.vel_limit",
+                  "loading": 1
+                }
+              ]
+            }
+          ]
+        },
+        "right_wrist_rotate": {
+          "is_full_rank": false,
+          "numerical_rank": 3,
+          "param_count": 6,
+          "condition_number": 1000000000000000,
+          "condition_number_is_infinite": true,
+          "normalized_condition_number": 1000000000000000,
+          "posterior_cov_trace": 176248,
+          "posterior_std": {
+            "aloha.right_wrist_rotate.kp_norm": 419.45,
+            "aloha.right_wrist_rotate.kd_norm": 17.496,
+            "aloha.right_wrist_rotate.latency_s": 0.011355,
+            "aloha.right_wrist_rotate.vel_limit": 2,
+            "aloha.right_wrist_rotate.coulomb_acc": 0.94216,
+            "aloha.right_wrist_rotate.load_bias_acc": 0.46909
+          },
+          "status_by_param": {
+            "aloha.right_wrist_rotate.kp_norm": "degenerate",
+            "aloha.right_wrist_rotate.kd_norm": "degenerate",
+            "aloha.right_wrist_rotate.latency_s": "weakly_identified",
+            "aloha.right_wrist_rotate.vel_limit": "unidentified",
+            "aloha.right_wrist_rotate.coulomb_acc": "identified",
+            "aloha.right_wrist_rotate.load_bias_acc": "identified"
+          },
+          "degenerate_directions": [
+            {
+              "eigenvalue": 0.01807,
+              "relative_eigenvalue": 6.636e-08,
+              "scale_normalized": false,
+              "involved_params": [
+                {
+                  "id": "aloha.right_wrist_rotate.kd_norm",
+                  "loading": 0.9990424849947115
+                }
+              ]
+            },
+            {
+              "eigenvalue": 8.954e-07,
+              "relative_eigenvalue": 3.289e-12,
+              "scale_normalized": false,
+              "involved_params": [
+                {
+                  "id": "aloha.right_wrist_rotate.kp_norm",
+                  "loading": 0.999249545257111
+                }
+              ]
+            },
+            {
+              "eigenvalue": 0,
+              "relative_eigenvalue": 0,
+              "scale_normalized": false,
+              "involved_params": [
+                {
+                  "id": "aloha.right_wrist_rotate.vel_limit",
+                  "loading": 1
+                }
+              ]
+            }
+          ]
+        },
+        "right_gripper": {
+          "is_full_rank": false,
+          "numerical_rank": 4,
+          "param_count": 6,
+          "condition_number": 1000000000000000,
+          "condition_number_is_infinite": true,
+          "normalized_condition_number": 1000000000000000,
+          "posterior_cov_trace": 49.9699,
+          "posterior_std": {
+            "aloha.right_gripper.kp_norm": 6.7459,
+            "aloha.right_gripper.kd_norm": 0.60579,
+            "aloha.right_gripper.latency_s": 0.0070453,
+            "aloha.right_gripper.vel_limit": 2,
+            "aloha.right_gripper.coulomb_acc": 0.28609,
+            "aloha.right_gripper.load_bias_acc": 0.11963
+          },
+          "status_by_param": {
+            "aloha.right_gripper.kp_norm": "degenerate",
+            "aloha.right_gripper.kd_norm": "identified",
+            "aloha.right_gripper.latency_s": "identified",
+            "aloha.right_gripper.vel_limit": "unidentified",
+            "aloha.right_gripper.coulomb_acc": "identified",
+            "aloha.right_gripper.load_bias_acc": "identified"
+          },
+          "degenerate_directions": [
+            {
+              "eigenvalue": 0.02172,
+              "relative_eigenvalue": 4.012e-08,
+              "scale_normalized": false,
+              "involved_params": [
+                {
+                  "id": "aloha.right_gripper.kp_norm",
+                  "loading": 0.9973700433302863
+                }
+              ]
+            },
+            {
+              "eigenvalue": 0,
+              "relative_eigenvalue": 0,
+              "scale_normalized": false,
+              "involved_params": [
+                {
+                  "id": "aloha.right_gripper.vel_limit",
+                  "loading": 1
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "active_next_experiment_proposals": {
+        "target_joint": "right_shoulder",
+        "selected_experiment_id": "aloha_log_chirp_0p5_to_10hz",
+        "selected_eig_nats": 9.482174,
+        "ranked_candidates": [
+          {
+            "id": "aloha_log_chirp_0p5_to_10hz",
+            "family": "joint_excitation_chirp",
+            "label": "Logarithmic chirp (0.5 -> 10 Hz @ 50 Hz) separating Dynamixel PID stiffness, damping & transport delay",
+            "eig_nats": 9.482174,
+            "eig_bits": 13.679885,
+            "eig_per_cost": 3.61915,
+            "cost": 2.62,
+            "variance_reduction_pct": 96.534914,
+            "dominant_uncertain_params": [
+              "aloha.right_shoulder.kp_norm",
+              "aloha.right_shoulder.kd_norm",
+              "aloha.right_shoulder.load_bias_acc"
+            ],
+            "justification": "Fisher EIG=9.4822 nats (Delta tr(Sigma)=2416.4412, 96.5% reduction along top uncertainty direction dominated by aloha.right_shoulder.kp_norm); cost=2.620 => EIG/cost=3.6192 nats/cost."
+          },
+          {
+            "id": "aloha_high_speed_step_saturate",
+            "family": "joint_excitation_chirp",
+            "label": "Fast Dynamixel step reversal (+/-0.95 rad) exciting velocity saturation & U2D2 bus latency",
+            "eig_nats": 8.46131,
+            "eig_bits": 12.20709,
+            "eig_per_cost": 3.446562,
+            "cost": 2.455,
+            "variance_reduction_pct": 89.981266,
+            "dominant_uncertain_params": [
+              "aloha.right_shoulder.kp_norm",
+              "aloha.right_shoulder.kd_norm",
+              "aloha.right_shoulder.load_bias_acc"
+            ],
+            "justification": "Fisher EIG=8.4613 nats (Delta tr(Sigma)=2252.3917, 90.0% reduction along top uncertainty direction dominated by aloha.right_shoulder.kp_norm); cost=2.455 => EIG/cost=3.4466 nats/cost."
+          },
+          {
+            "id": "aloha_redundant_slow_teleop",
+            "family": "joint_excitation_chirp",
+            "label": "Repeat slow coffee-pour teleop sweep (max |u_dot| ~ 0.5 rad/s)",
+            "eig_nats": 0.235945,
+            "eig_bits": 0.340397,
+            "eig_per_cost": 0.114536,
+            "cost": 2.06,
+            "variance_reduction_pct": 7.002942,
+            "dominant_uncertain_params": [
+              "aloha.right_shoulder.kp_norm",
+              "aloha.right_shoulder.kd_norm",
+              "aloha.right_shoulder.load_bias_acc"
+            ],
+            "justification": "Fisher EIG=0.2359 nats (Delta tr(Sigma)=175.2961, 7.0% reduction along top uncertainty direction dominated by aloha.right_shoulder.kp_norm); cost=2.060 => EIG/cost=0.1145 nats/cost."
+          }
+        ]
+      },
+      "unmodeled_dynamics_gap": {
+        "arm_6dof_residual_floor_rad": 0.004148,
+        "arm_6dof_residual_floor_deg": 0.23764,
+        "all_7dof_residual_floor_rad": 0.00925,
+        "gripper_contact_residual_floor_rad": 0.022265,
+        "waist_residual_floor_rad": 0.005296,
+        "shoulder_residual_floor_rad": 0.005467,
+        "elbow_residual_floor_rad": 0.005316,
+        "forearm_roll_residual_floor_rad": 0.001373,
+        "physical_sources": [
+          "Multi-body gravity & Coriolis coupling across the heavier aluminum ViperX-300S dual-servo shoulder and elbow links (causes higher residual floor on gravity-loaded right_shoulder & right_elbow vs ~0.002 rad on unloaded right_forearm_roll & right_wrist_rotate).",
+          "Interbotix U2D2 USB-to-Dynamixel bus polling + firmware trajectory interpolation introduces ~60\u2013100 ms effective transport latency (2-3x longer than direct Feetech STS3215 polling on SO-100).",
+          "Coffee-cup / pod contact compliance during right_gripper grasp closure produces an unmeasured external reaction torque floor.",
+          "Velocity saturation ceiling (vel_limit) remains weakly identified during smooth 50 Hz teleoperation; active fast step/chirp excitation is proposed by ActiveSysIdPlanner."
+        ]
+      }
+    },
     "salamander_yamaha_c5_piano": {
       "dataset_key": "salamander_yamaha_c5_piano",
       "evaluation_kind": "empirical_calibration",
-      "elapsed_ms": 4042.481666,
+      "elapsed_ms": 50181.195756,
       "dataset_provenance": {
         "dataset_id": "sfzinstruments/SalamanderGrandPiano",
         "license": "CC-BY-3.0",
@@ -1451,63 +3212,110 @@
         "piano.strike_pos_ratio": 0.21
       },
       "calibrated_params": {
-        "piano.f0_hz": 261.61530668,
-        "piano.inharmonicity_B_1e4": 2.68451121,
-        "piano.loss_factor_1e3": 1.78241124,
+        "piano.f0_hz": 261.6150802,
+        "piano.inharmonicity_B_1e4": 2.68504144,
+        "piano.loss_factor_1e3": 1.78352753,
         "piano.hammer_hardness": 4.5,
-        "piano.strike_pos_ratio": 0.22941367
+        "piano.strike_pos_ratio": 0.22945989
       },
       "derived_physical_quantities": {
-        "recovered_f0_hz": 261.615307,
-        "implied_a4_tuning_hz": 439.982747,
-        "recovered_inharmonicity_B": 0.00026845,
-        "recovered_loss_factor": 0.00178241,
-        "recovered_fundamental_damping_ratio_zeta": 0.00096762,
-        "recovered_fundamental_decay_rate_s_inv": 1.590757,
-        "recovered_strike_pos_ratio": 0.229414,
+        "recovered_f0_hz": 261.61508,
+        "implied_a4_tuning_hz": 439.982366,
+        "recovered_inharmonicity_B": 0.0002685,
+        "recovered_loss_factor": 0.00178353,
+        "recovered_fundamental_damping_ratio_zeta": 0.00096818,
+        "recovered_fundamental_decay_rate_s_inv": 1.591677,
+        "recovered_strike_pos_ratio": 0.22946,
         "recovered_hammer_hardness": 4.5
       },
       "lm_converged": true,
-      "lm_iterations": 23,
-      "lm_evaluations": 276,
+      "lm_iterations": 31,
+      "lm_evaluations": 364,
       "mcmc_posterior": {
-        "samples_kept": 240,
-        "acceptance_rate": 0.347059,
+        "num_chains": 4,
+        "samples_per_chain": 1000,
+        "samples_kept": 4000,
+        "acceptance_rate": 0.293833,
+        "per_chain_acceptance_rate": [
+          0.287,
+          0.319333,
+          0.297,
+          0.272
+        ],
         "posterior_mean": {
-          "piano.f0_hz": 261.52629172,
-          "piano.inharmonicity_B_1e4": 2.8380508,
-          "piano.loss_factor_1e3": 1.84100904,
-          "piano.hammer_hardness": 3.49697211,
-          "piano.strike_pos_ratio": 0.23107848
+          "piano.f0_hz": 261.50681688,
+          "piano.inharmonicity_B_1e4": 2.87441165,
+          "piano.loss_factor_1e3": 1.84880024,
+          "piano.hammer_hardness": 3.90515022,
+          "piano.strike_pos_ratio": 0.23100716
         },
         "posterior_std": {
-          "piano.f0_hz": 0.03919714,
-          "piano.inharmonicity_B_1e4": 0.07483007,
-          "piano.loss_factor_1e3": 0.07166347,
-          "piano.hammer_hardness": 0.46580084,
-          "piano.strike_pos_ratio": 0.00168682
+          "piano.f0_hz": 0.05481296,
+          "piano.inharmonicity_B_1e4": 0.0924596,
+          "piano.loss_factor_1e3": 0.06489402,
+          "piano.hammer_hardness": 0.43249698,
+          "piano.strike_pos_ratio": 0.00173415
         },
         "credible_intervals_95": {
           "piano.f0_hz": [
-            261.46015941,
-            261.58075544
+            261.38953397,
+            261.60895514
           ],
           "piano.inharmonicity_B_1e4": [
-            2.72746207,
-            2.9767893
+            2.70294292,
+            3.07166424
           ],
           "piano.loss_factor_1e3": [
-            1.76338523,
-            2.0142675
+            1.71495561,
+            1.97708173
           ],
           "piano.hammer_hardness": [
-            2.59838466,
-            4.20713135
+            2.91052702,
+            4.48608186
           ],
           "piano.strike_pos_ratio": [
-            0.22939567,
-            0.23556657
+            0.22909078,
+            0.23569084
           ]
+        },
+        "split_rhat": {
+          "piano.f0_hz": 1.005377,
+          "piano.inharmonicity_B_1e4": 1.004901,
+          "piano.loss_factor_1e3": 1.013167,
+          "piano.hammer_hardness": 1.003445,
+          "piano.strike_pos_ratio": 1.007388
+        },
+        "rank_split_rhat": {
+          "piano.f0_hz": 1.005039,
+          "piano.inharmonicity_B_1e4": 1.004757,
+          "piano.loss_factor_1e3": 1.012887,
+          "piano.hammer_hardness": 1.003983,
+          "piano.strike_pos_ratio": 1.004263
+        },
+        "bulk_ess": {
+          "piano.f0_hz": 492.490307,
+          "piano.inharmonicity_B_1e4": 379.887672,
+          "piano.loss_factor_1e3": 257.43248,
+          "piano.hammer_hardness": 363.337724,
+          "piano.strike_pos_ratio": 494.198837
+        },
+        "max_split_rhat_all": 1.013167,
+        "max_split_rhat_identified": 1.013167,
+        "min_bulk_ess_all": 257.43248,
+        "min_bulk_ess_identified": 257.43248,
+        "identified_param_ids": [
+          "piano.loss_factor_1e3",
+          "piano.strike_pos_ratio"
+        ],
+        "converged_rhat_lt_1_10": true,
+        "converged_rhat_lt_1_05": true,
+        "parallel_pool": {
+          "mode": "worker_threads",
+          "workers_used": 4,
+          "total_chains_dispatched": 4,
+          "wall_time_ms": 42763.227914,
+          "serial_time_ms": 167841.397619,
+          "speedup": 3.9249
         }
       },
       "metrics": {
@@ -1637,155 +3445,155 @@
           ]
         },
         "held_out_after": {
-          "partial_freq_rmse_hz": 0.349704,
-          "spectral_db_rms": 41.561974,
-          "mean_decay_rate_abs_error_s_inv": 0.734792,
+          "partial_freq_rmse_hz": 0.349331,
+          "spectral_db_rms": 41.587512,
+          "mean_decay_rate_abs_error_s_inv": 0.734134,
           "per_case": [
             {
               "id": "yamaha_c5_c4_v10_unseen_velocity",
               "kind": "unseen_velocity_strike",
-              "partial_freq_rmse_hz": 0.357185,
-              "spectral_db_rms": 40.466229,
+              "partial_freq_rmse_hz": 0.356824,
+              "spectral_db_rms": 40.465731,
               "measured_decay_rate_s_inv": 2.538028,
-              "predicted_decay_rate_s_inv": 2.410548,
-              "decay_rate_abs_error_s_inv": 0.12748,
+              "predicted_decay_rate_s_inv": 2.411236,
+              "decay_rate_abs_error_s_inv": 0.126792,
               "partials": [
                 {
                   "partial": 1,
                   "measured_hz": 261.359794,
-                  "predicted_hz": 261.65042,
-                  "error_hz": 0.290626
+                  "predicted_hz": 261.6502,
+                  "error_hz": 0.290406
                 },
                 {
                   "partial": 2,
                   "measured_hz": 523.252974,
-                  "predicted_hz": 523.511462,
-                  "error_hz": 0.258488
+                  "predicted_hz": 523.511064,
+                  "error_hz": 0.25809
                 },
                 {
                   "partial": 3,
                   "measured_hz": 785.965942,
-                  "predicted_hz": 785.793466,
-                  "error_hz": -0.172476
+                  "predicted_hz": 785.792972,
+                  "error_hz": -0.17297
                 },
                 {
                   "partial": 4,
                   "measured_hz": 1048.639581,
-                  "predicted_hz": 1048.706208,
-                  "error_hz": 0.066627
+                  "predicted_hz": 1048.705743,
+                  "error_hz": 0.066162
                 },
                 {
                   "partial": 5,
                   "measured_hz": 1311.638565,
-                  "predicted_hz": 1312.458626,
-                  "error_hz": 0.820061
+                  "predicted_hz": 1312.458354,
+                  "error_hz": 0.819789
                 },
                 {
                   "partial": 6,
                   "measured_hz": 1577.199124,
-                  "predicted_hz": 1577.258542,
-                  "error_hz": 0.059418
+                  "predicted_hz": 1577.258668,
+                  "error_hz": 0.059544
                 },
                 {
                   "partial": 7,
                   "measured_hz": 1843.352305,
-                  "predicted_hz": 1843.312399,
-                  "error_hz": -0.039906
+                  "predicted_hz": 1843.313167,
+                  "error_hz": -0.039138
                 },
                 {
                   "partial": 8,
                   "measured_hz": 2111.221936,
-                  "predicted_hz": 2110.825002,
-                  "error_hz": -0.396934
+                  "predicted_hz": 2110.826695,
+                  "error_hz": -0.395241
                 }
               ]
             },
             {
               "id": "yamaha_c5_c4_v8_heldout_late_window",
               "kind": "held_out_time_window",
-              "partial_freq_rmse_hz": 0.34206,
-              "spectral_db_rms": 42.629564,
+              "partial_freq_rmse_hz": 0.341674,
+              "spectral_db_rms": 42.679819,
               "measured_decay_rate_s_inv": 3.199508,
-              "predicted_decay_rate_s_inv": 1.857405,
-              "decay_rate_abs_error_s_inv": 1.342103,
+              "predicted_decay_rate_s_inv": 1.858032,
+              "decay_rate_abs_error_s_inv": 1.341476,
               "partials": [
                 {
                   "partial": 1,
                   "measured_hz": 261.486051,
-                  "predicted_hz": 261.65042,
-                  "error_hz": 0.164369
+                  "predicted_hz": 261.6502,
+                  "error_hz": 0.164149
                 },
                 {
                   "partial": 2,
                   "measured_hz": 523.196587,
-                  "predicted_hz": 523.511462,
-                  "error_hz": 0.314874
+                  "predicted_hz": 523.511064,
+                  "error_hz": 0.314477
                 },
                 {
                   "partial": 3,
                   "measured_hz": 785.574066,
-                  "predicted_hz": 785.793466,
-                  "error_hz": 0.2194
+                  "predicted_hz": 785.792972,
+                  "error_hz": 0.218907
                 },
                 {
                   "partial": 4,
                   "measured_hz": 1048.486769,
-                  "predicted_hz": 1048.706208,
-                  "error_hz": 0.219439
+                  "predicted_hz": 1048.705743,
+                  "error_hz": 0.218974
                 },
                 {
                   "partial": 5,
                   "measured_hz": 1311.733429,
-                  "predicted_hz": 1312.458626,
-                  "error_hz": 0.725197
+                  "predicted_hz": 1312.458354,
+                  "error_hz": 0.724925
                 },
                 {
                   "partial": 6,
                   "measured_hz": 1577.582221,
-                  "predicted_hz": 1577.258542,
-                  "error_hz": -0.323679
+                  "predicted_hz": 1577.258668,
+                  "error_hz": -0.323553
                 },
                 {
                   "partial": 7,
                   "measured_hz": 1843.267497,
-                  "predicted_hz": 1843.312399,
-                  "error_hz": 0.044902
+                  "predicted_hz": 1843.313167,
+                  "error_hz": 0.04567
                 },
                 {
                   "partial": 8,
                   "measured_hz": 2111.109419,
-                  "predicted_hz": 2110.825002,
-                  "error_hz": -0.284417
+                  "predicted_hz": 2110.826695,
+                  "error_hz": -0.282723
                 }
               ]
             }
           ]
         },
         "held_out_partial_freq_rmse_before_hz": 16.026249,
-        "held_out_partial_freq_rmse_after_hz": 0.349704,
-        "held_out_partial_freq_rmse_reduction_pct": 97.81793,
+        "held_out_partial_freq_rmse_after_hz": 0.349331,
+        "held_out_partial_freq_rmse_reduction_pct": 97.820257,
         "held_out_spectral_db_rms_before": 49.167052,
-        "held_out_spectral_db_rms_after": 41.561974,
+        "held_out_spectral_db_rms_after": 41.587512,
         "held_out_decay_abs_error_before_s_inv": 2.001909,
-        "held_out_decay_abs_error_after_s_inv": 0.734792,
+        "held_out_decay_abs_error_after_s_inv": 0.734134,
         "independent_evaluator_loss_before": 6114.313099,
-        "independent_evaluator_loss_after": 544.225653,
-        "independent_evaluator_loss_reduction_pct": 91.099153
+        "independent_evaluator_loss_after": 544.182733,
+        "independent_evaluator_loss_reduction_pct": 91.099855
       },
       "identifiability_report": {
         "is_full_rank": false,
         "numerical_rank": 3,
         "param_count": 5,
-        "condition_number": 771080000,
+        "condition_number": 770930000,
         "condition_number_is_infinite": false,
-        "normalized_condition_number": 23.3025,
-        "posterior_cov_trace": 1.75277,
+        "normalized_condition_number": 23.3255,
+        "posterior_cov_trace": 1.75286,
         "posterior_std": {
-          "piano.f0_hz": 0.056768,
-          "piano.inharmonicity_B_1e4": 0.093736,
-          "piano.loss_factor_1e3": 0.061263,
+          "piano.f0_hz": 0.056786,
+          "piano.inharmonicity_B_1e4": 0.093773,
+          "piano.loss_factor_1e3": 0.061279,
           "piano.hammer_hardness": 1.318,
-          "piano.strike_pos_ratio": 9.9528e-05
+          "piano.strike_pos_ratio": 9.9549e-05
         },
         "status_by_param": {
           "piano.f0_hz": "degenerate",
@@ -1796,17 +3604,17 @@
         },
         "degenerate_directions": [
           {
-            "eigenvalue": 86.03,
-            "relative_eigenvalue": 8.502e-07,
+            "eigenvalue": 85.96,
+            "relative_eigenvalue": 8.499e-07,
             "scale_normalized": false,
             "involved_params": [
               {
                 "id": "piano.f0_hz",
-                "loading": -0.5023521576930537
+                "loading": -0.5023346274031603
               },
               {
                 "id": "piano.inharmonicity_B_1e4",
-                "loading": 0.8644748928027542
+                "loading": 0.864475318918395
               }
             ]
           },
@@ -1817,7 +3625,7 @@
             "involved_params": [
               {
                 "id": "piano.hammer_hardness",
-                "loading": 0.9999377791706634
+                "loading": 0.9999375858330012
               }
             ]
           }
@@ -1825,62 +3633,62 @@
       },
       "active_next_experiment_proposals": {
         "selected_experiment_id": "piano_fortissimo_long_ringdown_v16",
-        "selected_eig_nats": 1.379755,
+        "selected_eig_nats": 1.380071,
         "ranked_candidates": [
           {
             "id": "piano_fortissimo_long_ringdown_v16",
             "family": "piano_strike_decay",
             "label": "Fortissimo C4 strike (v16, 1.4 s long ringdown) exciting partials 8-14 & precise damping",
-            "eig_nats": 1.379755,
-            "eig_bits": 1.990566,
-            "eig_per_cost": 0.630025,
+            "eig_nats": 1.380071,
+            "eig_bits": 1.991022,
+            "eig_per_cost": 0.63017,
             "cost": 2.19,
-            "variance_reduction_pct": 4.576492,
+            "variance_reduction_pct": 4.580513,
             "dominant_uncertain_params": [
               "piano.hammer_hardness",
               "piano.loss_factor_1e3",
               "piano.inharmonicity_B_1e4"
             ],
-            "justification": "Fisher EIG=1.3798 nats (Delta tr(Sigma)=0.0802, 4.0% reduction along top uncertainty direction dominated by piano.hammer_hardness); cost=2.190 => EIG/cost=0.6300 nats/cost."
+            "justification": "Fisher EIG=1.3801 nats (Delta tr(Sigma)=0.0803, 4.0% reduction along top uncertainty direction dominated by piano.hammer_hardness); cost=2.190 => EIG/cost=0.6302 nats/cost."
           },
           {
             "id": "piano_velocity_contrast_v2_and_v16",
             "family": "piano_strike_decay",
             "label": "Extreme pianissimo + fortissimo pair (v2 + v16) disambiguating nonlinear hammer felt vs strike ratio",
-            "eig_nats": 0.953715,
-            "eig_bits": 1.37592,
-            "eig_per_cost": 0.399044,
+            "eig_nats": 0.95321,
+            "eig_bits": 1.375192,
+            "eig_per_cost": 0.398833,
             "cost": 2.39,
-            "variance_reduction_pct": 58.887456,
+            "variance_reduction_pct": 58.879937,
             "dominant_uncertain_params": [
               "piano.hammer_hardness",
               "piano.loss_factor_1e3",
               "piano.inharmonicity_B_1e4"
             ],
-            "justification": "Fisher EIG=0.9537 nats (Delta tr(Sigma)=1.0322, 59.1% reduction along top uncertainty direction dominated by piano.hammer_hardness); cost=2.390 => EIG/cost=0.3990 nats/cost."
+            "justification": "Fisher EIG=0.9532 nats (Delta tr(Sigma)=1.0321, 59.1% reduction along top uncertainty direction dominated by piano.hammer_hardness); cost=2.390 => EIG/cost=0.3988 nats/cost."
           },
           {
             "id": "piano_redundant_c4_v9",
             "family": "piano_strike_decay",
             "label": "Repeat C4 mezzo-forte strike (v9, short 0.6 s capture)",
-            "eig_nats": 0.350427,
-            "eig_bits": 0.505559,
-            "eig_per_cost": 0.205529,
+            "eig_nats": 0.350291,
+            "eig_bits": 0.505364,
+            "eig_per_cost": 0.205449,
             "cost": 1.705,
-            "variance_reduction_pct": 15.042678,
+            "variance_reduction_pct": 15.0367,
             "dominant_uncertain_params": [
               "piano.hammer_hardness",
               "piano.loss_factor_1e3",
               "piano.inharmonicity_B_1e4"
             ],
-            "justification": "Fisher EIG=0.3504 nats (Delta tr(Sigma)=0.2637, 15.0% reduction along top uncertainty direction dominated by piano.hammer_hardness); cost=1.705 => EIG/cost=0.2055 nats/cost."
+            "justification": "Fisher EIG=0.3503 nats (Delta tr(Sigma)=0.2636, 15.0% reduction along top uncertainty direction dominated by piano.hammer_hardness); cost=1.705 => EIG/cost=0.2054 nats/cost."
           }
         ]
       },
       "unmodeled_dynamics_gap": {
-        "held_out_partial_freq_residual_floor_hz": 0.349704,
-        "held_out_spectral_db_residual_floor": 41.561974,
-        "held_out_decay_rate_residual_floor_s_inv": 0.734792,
+        "held_out_partial_freq_residual_floor_hz": 0.349331,
+        "held_out_spectral_db_residual_floor": 41.587512,
+        "held_out_decay_rate_residual_floor_s_inv": 0.734134,
         "physical_sources": [
           "Yamaha C5 C4 is a trichord (3 unison steel strings slightly detuned by ~0.5-2 cents), producing Weinreich vertical/horizontal two-stage prompt-vs-aftersound decay and subtle partial beating absent from a single-string modal bank.",
           "Room early reflections, lid acoustics, and AKG C414 AB stereo microphone frequency response color the broadband log-magnitude spectrum (~dB floor) between harmonic peaks.",

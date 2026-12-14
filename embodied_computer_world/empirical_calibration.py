@@ -10,11 +10,13 @@ directly executing upstream CommandAGI core modules (`importLeRobotEpisode`,
 real-world empirical datasets:
 
   1. Real SO-100 6-DoF Physical Robot Manipulator (`lerobot/svla_so100_pickplace`, Apache-2.0)
-  2. Real Recorded Acoustic Yamaha C5 Grand Piano (`sfzinstruments/SalamanderGrandPiano`, CC-BY-3.0)
+  2. Real Trossen ALOHA ViperX-300S 7-DoF Dynamixel Manipulator (`lerobot/aloha_static_coffee`, MIT)
+  3. Real Recorded Acoustic Yamaha C5 Grand Piano (`sfzinstruments/SalamanderGrandPiano`, CC-BY-3.0)
 
 All outputs carry `evaluation_kind: "empirical_calibration"` (distinct from synthetic recovery),
-explicit SHA-256 dataset provenance verification, anti-leakage guard verification, and honest
-`unmodeled_dynamics_gap` residual floors.
+explicit SHA-256 dataset provenance verification, anti-leakage guard verification, multi-chain
+parallel Bayesian MCMC diagnostics (split Gelman-Rubin R-hat & bulk ESS via `ParallelInversePool`),
+and honest cross-platform `unmodeled_dynamics_gap` residual floors.
 """
 
 from __future__ import annotations
@@ -31,6 +33,7 @@ from typing import Any
 
 EMPIRICAL_DATASET_KEYS: tuple[str, ...] = (
     "so100_robot_manipulator",
+    "aloha_viperx_manipulator",
     "salamander_yamaha_c5_piano",
 )
 
@@ -100,6 +103,20 @@ def verify_local_manifest_sha256(data_dir: Path | str | None = None) -> dict[str
         }
     )
 
+    if "aloha_viperx_manipulator" in manifest["datasets"]:
+        aloha = manifest["datasets"]["aloha_viperx_manipulator"]
+        aloha_path = root / aloha["local_file"]
+        actual_aloha = hashlib.sha256(aloha_path.read_bytes()).hexdigest()
+        checks.append(
+            {
+                "file": aloha["local_file"],
+                "expected_sha256": aloha["local_sha256"],
+                "actual_sha256": actual_aloha,
+                "matched": actual_aloha == aloha["local_sha256"],
+                "bytes": aloha_path.stat().st_size,
+            }
+        )
+
     piano = manifest["datasets"]["salamander_yamaha_c5_piano"]
     for sample in piano["samples"]:
         sp = root / sample["local_file"]
@@ -146,6 +163,8 @@ class So100CalibrationSummary:
     selected_next_experiment: str
     selected_next_eig_nats: float
     gripper_contact_residual_floor_rad: float
+    mcmc_max_split_rhat_identified: float | None = None
+    mcmc_min_bulk_ess_identified: float | None = None
 
     @property
     def held_out_improved(self) -> bool:
@@ -162,6 +181,14 @@ class So100CalibrationSummary:
         m = raw["metrics"]
         act = raw["active_next_experiment_proposals"]
         gap = raw["unmodeled_dynamics_gap"]
+        pjc = raw.get("per_joint_calibration", {})
+        mcs = [
+            pjc[j]["mcmc_posterior"]
+            for j in ("main_shoulder_pan", "main_shoulder_lift")
+            if j in pjc and pjc[j].get("mcmc_posterior") and "max_split_rhat_identified" in pjc[j]["mcmc_posterior"]
+        ]
+        max_rhat = max(float(mc["max_split_rhat_identified"]) for mc in mcs) if mcs else None
+        min_ess = min(float(mc["min_bulk_ess_identified"]) for mc in mcs) if mcs else None
         return cls(
             evaluation_kind=str(raw["evaluation_kind"]),
             dataset_id=str(prov["dataset_id"]),
@@ -181,6 +208,80 @@ class So100CalibrationSummary:
             selected_next_experiment=str(act["selected_experiment_id"]),
             selected_next_eig_nats=float(act["selected_eig_nats"]),
             gripper_contact_residual_floor_rad=float(gap["gripper_contact_residual_floor_rad"]),
+            mcmc_max_split_rhat_identified=max_rhat,
+            mcmc_min_bulk_ess_identified=min_ess,
+        )
+
+
+@dataclass(frozen=True)
+class AlohaCalibrationSummary:
+    """Compact typed summary for the real Trossen ALOHA ViperX-300S 7-DoF Dynamixel calibration."""
+
+    evaluation_kind: str
+    dataset_id: str
+    license: str
+    elapsed_ms: float
+    mcap_magic_valid: bool
+    mcap_messages_roundtripped: int
+    anti_leakage_refused: bool
+    held_out_arm_6dof_rmse_before_rad: float
+    held_out_arm_6dof_rmse_after_rad: float
+    held_out_arm_6dof_rmse_reduction_pct: float
+    held_out_all_7dof_rmse_before_rad: float
+    held_out_all_7dof_rmse_after_rad: float
+    held_out_all_7dof_rmse_reduction_pct: float
+    independent_evaluator_loss_before: float
+    independent_evaluator_loss_after: float
+    selected_next_experiment: str
+    selected_next_eig_nats: float
+    gripper_contact_residual_floor_rad: float
+    mcmc_max_split_rhat_identified: float | None = None
+    mcmc_min_bulk_ess_identified: float | None = None
+
+    @property
+    def held_out_improved(self) -> bool:
+        return (
+            self.held_out_arm_6dof_rmse_after_rad < self.held_out_arm_6dof_rmse_before_rad
+            and self.held_out_all_7dof_rmse_after_rad < self.held_out_all_7dof_rmse_before_rad
+            and self.independent_evaluator_loss_after < self.independent_evaluator_loss_before
+        )
+
+    @classmethod
+    def from_raw(cls, raw: dict[str, Any]) -> AlohaCalibrationSummary:
+        prov = raw["dataset_provenance"]
+        r2s = raw["real_to_sim_ingestion"]
+        m = raw["metrics"]
+        act = raw["active_next_experiment_proposals"]
+        gap = raw["unmodeled_dynamics_gap"]
+        pjc = raw.get("per_joint_calibration", {})
+        mcs = [
+            pjc[j]["mcmc_posterior"]
+            for j in ("right_waist", "right_shoulder")
+            if j in pjc and pjc[j].get("mcmc_posterior") and "max_split_rhat_identified" in pjc[j]["mcmc_posterior"]
+        ]
+        max_rhat = max(float(mc["max_split_rhat_identified"]) for mc in mcs) if mcs else None
+        min_ess = min(float(mc["min_bulk_ess_identified"]) for mc in mcs) if mcs else None
+        return cls(
+            evaluation_kind=str(raw["evaluation_kind"]),
+            dataset_id=str(prov["dataset_id"]),
+            license=str(prov["license"]),
+            elapsed_ms=float(raw["elapsed_ms"]),
+            mcap_magic_valid=bool(r2s["mcap_magic_valid"]),
+            mcap_messages_roundtripped=int(r2s["mcap_messages_roundtripped"]),
+            anti_leakage_refused=bool(raw["anti_leakage_refused"]),
+            held_out_arm_6dof_rmse_before_rad=float(m["held_out_arm_6dof_rmse_before_rad"]),
+            held_out_arm_6dof_rmse_after_rad=float(m["held_out_arm_6dof_rmse_after_rad"]),
+            held_out_arm_6dof_rmse_reduction_pct=float(m["held_out_arm_6dof_rmse_reduction_pct"]),
+            held_out_all_7dof_rmse_before_rad=float(m["held_out_all_7dof_rmse_before_rad"]),
+            held_out_all_7dof_rmse_after_rad=float(m["held_out_all_7dof_rmse_after_rad"]),
+            held_out_all_7dof_rmse_reduction_pct=float(m["held_out_all_7dof_rmse_reduction_pct"]),
+            independent_evaluator_loss_before=float(m["independent_evaluator_loss_before"]),
+            independent_evaluator_loss_after=float(m["independent_evaluator_loss_after"]),
+            selected_next_experiment=str(act["selected_experiment_id"]),
+            selected_next_eig_nats=float(act["selected_eig_nats"]),
+            gripper_contact_residual_floor_rad=float(gap["gripper_contact_residual_floor_rad"]),
+            mcmc_max_split_rhat_identified=max_rhat,
+            mcmc_min_bulk_ess_identified=min_ess,
         )
 
 
@@ -208,6 +309,8 @@ class PianoCalibrationSummary:
     independent_evaluator_loss_after: float
     selected_next_experiment: str
     selected_next_eig_nats: float
+    mcmc_max_split_rhat_identified: float | None = None
+    mcmc_min_bulk_ess_identified: float | None = None
 
     @property
     def held_out_improved(self) -> bool:
@@ -224,6 +327,9 @@ class PianoCalibrationSummary:
         dp = raw["derived_physical_quantities"]
         m = raw["metrics"]
         act = raw["active_next_experiment_proposals"]
+        mc = raw.get("mcmc_posterior") or {}
+        max_rhat = float(mc["max_split_rhat_identified"]) if "max_split_rhat_identified" in mc else None
+        min_ess = float(mc["min_bulk_ess_identified"]) if "min_bulk_ess_identified" in mc else None
         return cls(
             evaluation_kind=str(raw["evaluation_kind"]),
             dataset_id=str(prov["dataset_id"]),
@@ -245,30 +351,49 @@ class PianoCalibrationSummary:
             independent_evaluator_loss_after=float(m["independent_evaluator_loss_after"]),
             selected_next_experiment=str(act["selected_experiment_id"]),
             selected_next_eig_nats=float(act["selected_eig_nats"]),
+            mcmc_max_split_rhat_identified=max_rhat,
+            mcmc_min_bulk_ess_identified=min_ess,
         )
 
 
 @dataclass(frozen=True)
 class EmpiricalCalibrationSummary:
-    """Combined summary across both real-world empirical calibration datasets."""
+    """Combined summary across all 3 real-world empirical calibration datasets."""
 
     evaluation_kind: str
     integrity_verified: bool
     anti_leakage_refused: bool
     elapsed_ms: float
     so100: So100CalibrationSummary
+    aloha: AlohaCalibrationSummary
     piano: PianoCalibrationSummary
+    mcmc_max_split_rhat_identified: float | None = None
+    mcmc_min_bulk_ess_identified: float | None = None
 
     @classmethod
     def from_raw(cls, raw: dict[str, Any]) -> EmpiricalCalibrationSummary:
         ds = raw["datasets"]
+        conv = raw.get("mcmc_convergence_summary") or {}
+        max_rhat = (
+            float(conv["max_split_rhat_identified_across_all_models"])
+            if "max_split_rhat_identified_across_all_models" in conv
+            else None
+        )
+        min_ess = (
+            float(conv["min_bulk_ess_identified_across_all_models"])
+            if "min_bulk_ess_identified_across_all_models" in conv
+            else None
+        )
         return cls(
             evaluation_kind=str(raw["evaluation_kind"]),
             integrity_verified=bool(raw["integrity_verified"]),
             anti_leakage_refused=bool(raw["anti_leakage_refused"]),
             elapsed_ms=float(raw["elapsed_ms"]),
             so100=So100CalibrationSummary.from_raw(ds["so100_robot_manipulator"]),
+            aloha=AlohaCalibrationSummary.from_raw(ds["aloha_viperx_manipulator"]),
             piano=PianoCalibrationSummary.from_raw(ds["salamander_yamaha_c5_piano"]),
+            mcmc_max_split_rhat_identified=max_rhat,
+            mcmc_min_bulk_ess_identified=min_ess,
         )
 
 
@@ -389,51 +514,93 @@ def run_so100_empirical_calibration(
     *,
     data_dir: Path | str | None = None,
     run_mcmc: bool = True,
-    mcmc_samples: int = 180,
-    mcmc_burn_in: int = 80,
+    mcmc_chains: int = 4,
+    mcmc_samples: int = 250,
+    mcmc_burn_in: int = 250,
+    num_workers: int | None = None,
+    timeout: float = 300.0,
 ) -> dict[str, Any]:
     """Run empirical calibration on real SO-100 6-DoF physical manipulator telemetry."""
     payload: dict[str, Any] = {
         "runMcmc": run_mcmc,
+        "mcmcChains": mcmc_chains,
         "mcmcSamples": mcmc_samples,
         "mcmcBurnIn": mcmc_burn_in,
     }
     if data_dir is not None:
         payload["dataDir"] = str(data_dir)
-    return run_empirical_bridge("so100_calibration", payload)
+    if num_workers is not None:
+        payload["numWorkers"] = int(num_workers)
+    return run_empirical_bridge("so100_calibration", payload, timeout=timeout)
+
+
+def run_aloha_empirical_calibration(
+    *,
+    data_dir: Path | str | None = None,
+    run_mcmc: bool = True,
+    mcmc_chains: int = 4,
+    mcmc_samples: int = 250,
+    mcmc_burn_in: int = 250,
+    num_workers: int | None = None,
+    timeout: float = 300.0,
+) -> dict[str, Any]:
+    """Run empirical calibration on real Trossen ALOHA ViperX-300S 7-DoF Dynamixel telemetry."""
+    payload: dict[str, Any] = {
+        "runMcmc": run_mcmc,
+        "mcmcChains": mcmc_chains,
+        "mcmcSamples": mcmc_samples,
+        "mcmcBurnIn": mcmc_burn_in,
+    }
+    if data_dir is not None:
+        payload["dataDir"] = str(data_dir)
+    if num_workers is not None:
+        payload["numWorkers"] = int(num_workers)
+    return run_empirical_bridge("aloha_calibration", payload, timeout=timeout)
 
 
 def run_piano_empirical_calibration(
     *,
     data_dir: Path | str | None = None,
     run_mcmc: bool = True,
-    mcmc_samples: int = 180,
-    mcmc_burn_in: int = 80,
+    mcmc_chains: int = 4,
+    mcmc_samples: int = 250,
+    mcmc_burn_in: int = 250,
+    num_workers: int | None = None,
+    timeout: float = 300.0,
 ) -> dict[str, Any]:
     """Run empirical calibration on real Yamaha C5 grand piano acoustic recordings."""
     payload: dict[str, Any] = {
         "runMcmc": run_mcmc,
+        "mcmcChains": mcmc_chains,
         "mcmcSamples": mcmc_samples,
         "mcmcBurnIn": mcmc_burn_in,
     }
     if data_dir is not None:
         payload["dataDir"] = str(data_dir)
-    return run_empirical_bridge("piano_calibration", payload)
+    if num_workers is not None:
+        payload["numWorkers"] = int(num_workers)
+    return run_empirical_bridge("piano_calibration", payload, timeout=timeout)
 
 
 def run_full_empirical_calibration(
     *,
     data_dir: Path | str | None = None,
     run_mcmc: bool = True,
-    mcmc_samples: int = 180,
-    mcmc_burn_in: int = 80,
+    mcmc_chains: int = 4,
+    mcmc_samples: int = 250,
+    mcmc_burn_in: int = 250,
+    num_workers: int | None = None,
+    timeout: float = 600.0,
 ) -> dict[str, Any]:
-    """Run the complete offline-reproducible empirical calibration pipeline across all real datasets."""
+    """Run the complete offline-reproducible empirical calibration pipeline across all 3 real datasets."""
     payload: dict[str, Any] = {
         "runMcmc": run_mcmc,
+        "mcmcChains": mcmc_chains,
         "mcmcSamples": mcmc_samples,
         "mcmcBurnIn": mcmc_burn_in,
     }
     if data_dir is not None:
         payload["dataDir"] = str(data_dir)
-    return run_empirical_bridge("full_empirical_calibration", payload)
+    if num_workers is not None:
+        payload["numWorkers"] = int(num_workers)
+    return run_empirical_bridge("full_empirical_calibration", payload, timeout=timeout)

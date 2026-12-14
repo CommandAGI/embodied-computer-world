@@ -9,12 +9,14 @@
       "method": "type_and_drag",
       "robot": "franka-research-3",
       "frames": 130,
-      "audio_peak": 0.016506794840097427,
+      "audio_peak": 0.9381498098373413,
+      "causality_ok": true,
+      "unattributed": {},
       "keys": [
         "h",
         "i"
       ],
-      "drag_events": 47,
+      "drag_events": 57,
       "strikes": [],
       "notes": [],
       "ranges": {},
@@ -24,10 +26,11 @@
         "robot": "franka-research-3",
         "events": [],
         "ee": [
-          0.19704943053913698,
-          0.3960096751357187,
-          0.855458909391426
+          0.19208230393395667,
+          0.39602521149247477,
+          0.8554208209782281
         ],
+        "causality_ok": true,
         "linked": {
           "key_down": 2,
           "mouse_down": 1
@@ -39,29 +42,31 @@
       "preset": "office_1970s",
       "method": "computer",
       "robot": "unitree-g1",
-      "frames": 145,
-      "audio_peak": 0.7613438367843628,
+      "frames": 123,
+      "audio_peak": 0.8590035438537598,
+      "causality_ok": true,
+      "unattributed": {},
       "keys": [
-        "g",
         "h"
       ],
-      "drag_events": 8,
+      "drag_events": 11,
       "strikes": [],
       "notes": [],
       "ranges": {},
       "final": {
-        "time": 7.46,
+        "time": 6.36,
         "phase": "Mouse drag",
         "robot": "unitree-g1",
         "events": [],
         "ee": [
-          0.25167515762226367,
-          0.37628378299686505,
-          0.8672973792964422
+          0.22575061261661,
+          0.39023140999436157,
+          0.897455814537683
         ],
+        "causality_ok": true,
         "linked": {
-          "key_down": 2,
-          "mouse_down": 2
+          "key_down": 1,
+          "mouse_down": 1
         },
         "unattributed": {}
       }
@@ -70,74 +75,66 @@
       "preset": "warehouse_dispatch",
       "method": "computer",
       "robot": "unitree-g1",
-      "frames": 126,
-      "audio_peak": 0.9743484258651733,
+      "frames": 127,
+      "audio_peak": 0.9234063029289246,
+      "causality_ok": true,
+      "unattributed": {},
       "keys": [
-        "h",
-        "j"
+        "h"
       ],
-      "drag_events": 3,
+      "drag_events": 12,
       "strikes": [],
       "notes": [],
       "ranges": {},
       "final": {
-        "time": 6.51,
+        "time": 6.5600000000000005,
         "phase": "Mouse drag",
         "robot": "unitree-g1",
-        "events": [
-          {
-            "type": "mouse_up",
-            "button": "right"
-          },
-          {
-            "type": "mouse_up",
-            "button": "left"
-          }
-        ],
+        "events": [],
         "ee": [
-          0.12897115343914717,
-          0.41506742409539543,
-          0.9784161817472669
+          0.13101097213450147,
+          0.3929325311314942,
+          0.896985407536928
         ],
+        "causality_ok": true,
         "linked": {
-          "key_down": 2,
+          "key_down": 1,
           "mouse_down": 1
         },
-        "unattributed": {
-          "mouse_down": 1
-        }
+        "unattributed": {}
       }
     },
     {
       "preset": "datacenter_noc",
       "method": "computer",
       "robot": "unitree-g1",
-      "frames": 156,
-      "audio_peak": 0.9163285493850708,
+      "frames": 115,
+      "audio_peak": 0.967211127281189,
+      "causality_ok": true,
+      "unattributed": {},
       "keys": [
-        "h",
-        "j"
+        "h"
       ],
-      "drag_events": 16,
+      "drag_events": 13,
       "strikes": [],
       "notes": [],
       "ranges": {},
       "final": {
-        "time": 8.01,
+        "time": 5.96,
         "phase": "Mouse drag",
         "robot": "unitree-g1",
         "events": [],
         "ee": [
-          0.06935627339750783,
-          0.4306357381624345,
-          0.8916478850895011
+          0.12465887540270319,
+          0.389988145606241,
+          0.9021281753796097
         ],
+        "causality_ok": true,
         "linked": {
-          "key_down": 2
-        },
-        "unattributed": {
+          "key_down": 1,
           "mouse_down": 1
-        }
+        },
+        "unattributed": {}
       }
     },
     {
@@ -145,12 +142,14 @@
       "method": "type_and_drag",
       "robot": "franka-research-3",
       "frames": 129,
-      "audio_peak": 0.021544476971030235,
+      "audio_peak": 0.9516015648841858,
+      "causality_ok": true,
+      "unattributed": {},
       "keys": [
         "h",
         "i"
       ],
-      "drag_events": 50,
+      "drag_events": 57,
       "strikes": [],
       "notes": [],
       "ranges": {},
@@ -160,10 +159,11 @@
         "robot": "franka-research-3",
         "events": [],
         "ee": [
-          0.20690606065891762,
-          0.4009878798866476,
-          0.855443032689946
+          0.20193565817455258,
+          0.4009522241930839,
+          0.8553892032660383
         ],
+        "causality_ok": true,
         "linked": {
           "key_down": 2,
           "mouse_down": 1
@@ -176,12 +176,14 @@
       "method": "type_and_drag",
       "robot": "franka-research-3",
       "frames": 130,
-      "audio_peak": 0.014966772869229317,
+      "audio_peak": 0.9187591075897217,
+      "causality_ok": true,
+      "unattributed": {},
       "keys": [
         "h",
         "i"
       ],
-      "drag_events": 5,
+      "drag_events": 41,
       "strikes": [],
       "notes": [],
       "ranges": {},
@@ -191,10 +193,11 @@
         "robot": "franka-research-3",
         "events": [],
         "ee": [
-          0.6870760469230867,
-          0.3910239929767652,
-          0.8554840984674311
+          0.6821025242421135,
+          0.3910131330198132,
+          0.8554396594943878
         ],
+        "causality_ok": true,
         "linked": {
           "key_down": 2,
           "mouse_down": 1
@@ -208,6 +211,8 @@
       "robot": "franka-research-3",
       "frames": 297,
       "audio_peak": 0.9799976944923401,
+      "causality_ok": true,
+      "unattributed": {},
       "keys": [],
       "drag_events": 0,
       "strikes": [],
@@ -228,6 +233,7 @@
           0.5913463833153131,
           1.184861465003278
         ],
+        "causality_ok": true,
         "linked": {},
         "unattributed": {},
         "mg": 49999.97817820233,
@@ -235,16 +241,64 @@
       }
     },
     {
+      "preset": "wet_lab_clinic",
+      "method": "pipette_and_focus",
+      "robot": "franka-research-3",
+      "frames": 535,
+      "audio_peak": 0.9788185954093933,
+      "causality_ok": true,
+      "unattributed": {},
+      "keys": [],
+      "drag_events": 0,
+      "strikes": [],
+      "notes": [],
+      "ranges": {
+        "dest_ul": [
+          0.0,
+          177.7622904888605
+        ],
+        "tip_ul": [
+          0.11474570686851308,
+          200.00000000000003
+        ],
+        "focus": [
+          1.603810890548638e-28,
+          0.9870911811565924
+        ]
+      },
+      "final": {
+        "time": 26.9,
+        "phase": "Retract clear of microscope",
+        "robot": "franka-research-3",
+        "events": [],
+        "ee": [
+          -0.10088794548559213,
+          0.29962636450490854,
+          0.9955960330828697
+        ],
+        "causality_ok": true,
+        "linked": {},
+        "unattributed": {},
+        "dest_ul": 177.7622904888605,
+        "tip_ul": 0.16484901006902308,
+        "cons_err": 0.0,
+        "focus": 0.9870911811565924,
+        "in_focus": true
+      }
+    },
+    {
       "preset": "factory_cnc_cell",
       "method": "type_and_drag",
       "robot": "franka-research-3",
       "frames": 131,
-      "audio_peak": 0.02540718950331211,
+      "audio_peak": 0.9383973479270935,
+      "causality_ok": true,
+      "unattributed": {},
       "keys": [
         "h",
         "i"
       ],
-      "drag_events": 6,
+      "drag_events": 25,
       "strikes": [],
       "notes": [],
       "ranges": {},
@@ -254,10 +308,11 @@
         "robot": "franka-research-3",
         "events": [],
         "ee": [
-          0.2856123496122649,
-          0.3810092459860411,
-          0.8554597390837826
+          0.28066402200612134,
+          0.38096737472347064,
+          0.8554316175739353
         ],
+        "causality_ok": true,
         "linked": {
           "key_down": 2,
           "mouse_down": 1
@@ -270,12 +325,14 @@
       "method": "type_and_drag",
       "robot": "franka-research-3",
       "frames": 131,
-      "audio_peak": 0.020163467153906822,
+      "audio_peak": 0.9386034607887268,
+      "causality_ok": true,
+      "unattributed": {},
       "keys": [
         "h",
         "i"
       ],
-      "drag_events": 48,
+      "drag_events": 58,
       "strikes": [],
       "notes": [],
       "ranges": {},
@@ -285,10 +342,11 @@
         "robot": "franka-research-3",
         "events": [],
         "ee": [
-          0.20652074136853224,
-          0.38103350448724044,
-          0.8553484429968402
+          0.20152611565583547,
+          0.38099913315817435,
+          0.8552929250651033
         ],
+        "causality_ok": true,
         "linked": {
           "key_down": 2,
           "mouse_down": 1
@@ -300,116 +358,137 @@
       "preset": "social_coworking",
       "method": "computer",
       "robot": "unitree-g1",
-      "frames": 152,
-      "audio_peak": 0.6987360715866089,
+      "frames": 117,
+      "audio_peak": 0.8484980463981628,
+      "causality_ok": true,
+      "unattributed": {},
       "keys": [
         "h"
       ],
-      "drag_events": 30,
+      "drag_events": 9,
       "strikes": [],
       "notes": [],
       "ranges": {},
       "final": {
-        "time": 7.8100000000000005,
+        "time": 6.0600000000000005,
         "phase": "Mouse drag",
         "robot": "unitree-g1",
         "events": [],
         "ee": [
-          0.19967202750315255,
-          0.39261068873479943,
-          0.8989202642731301
+          0.18538968052830962,
+          0.4005272253387066,
+          0.901152260456455
         ],
+        "causality_ok": true,
         "linked": {
           "key_down": 1,
           "mouse_down": 1
         },
-        "unattributed": {
-          "mouse_down": 1
-        }
+        "unattributed": {}
       }
     },
     {
       "preset": "piano_conservatory",
       "method": "strike",
       "robot": "unitree-g1",
-      "frames": 60,
-      "audio_peak": 0.7663218975067139,
+      "frames": 197,
+      "audio_peak": 0.23045729100704193,
+      "causality_ok": true,
+      "unattributed": {},
       "keys": [],
       "drag_events": 0,
       "strikes": [
         [
           60,
-          1.0372034912109376,
-          0.006686462402343718
+          0.18398658752441407,
+          0.005220153808593753
         ]
       ],
       "notes": [
         60
       ],
-      "ranges": {},
+      "ranges": {
+        "sustain": [
+          0.0,
+          0.9504122052873879
+        ],
+        "pedal_mm": [
+          -1.5258789065608624e-05,
+          26.611541748046864
+        ],
+        "sympathetic": [
+          0.0,
+          3.388120287373419e-07
+        ]
+      },
       "final": {
-        "time": 3.21,
-        "phase": "Release",
+        "time": 10.06,
+        "phase": "Sustain resonance",
         "robot": "unitree-g1",
         "events": [],
         "ee": [
-          0.234158508936972,
-          -0.26629162538789913,
-          0.5249176268864887
+          -0.07952885487531447,
+          0.08838632123200163,
+          0.8549192379276455
         ],
+        "causality_ok": true,
         "linked": {
           "piano_note": 1
         },
         "unattributed": {},
         "strikes": [],
         "notes": [],
-        "pressed": []
+        "pressed": [],
+        "sustain": 0.9274218423025944,
+        "pedal_mm": 25.967811584472646,
+        "sympathetic": 4.5550914736715596e-11
       }
     },
     {
       "preset": "written_exam_hall",
       "method": "draw",
       "robot": "franka-research-3",
-      "frames": 302,
-      "audio_peak": 0.9799999594688416,
+      "frames": 436,
+      "audio_peak": 0.9500960111618042,
+      "causality_ok": true,
+      "unattributed": {},
       "keys": [],
       "drag_events": 0,
       "strikes": [],
       "notes": [],
       "ranges": {
-        "erasures": [
-          0,
-          1034
-        ],
-        "score": [
-          0.0,
-          0.8541666666666666
-        ],
         "ink": [
-          1,
-          134
+          0,
+          112
+        ],
+        "marks": [
+          0,
+          136
+        ],
+        "mass_ug": [
+          0.0,
+          4.2272812820536085
         ]
       },
       "final": {
-        "time": 15.25,
-        "phase": "Release eraser",
+        "time": 21.95,
+        "phase": "Retract arm",
         "robot": "franka-research-3",
         "events": [],
         "ee": [
-          -0.03516395341723983,
-          0.3770383788111026,
-          0.7965707452579194
+          0.14152856016440934,
+          0.3775218658729114,
+          0.8727994566657815
         ],
+        "causality_ok": true,
         "linked": {
-          "exam_writing": 458,
-          "exam_erasure": 1034
+          "exam_writing": 136
         },
-        "unattributed": {
-          "exam_writing": 2977
-        },
-        "erasures": 1034,
-        "score": 0.8284100614995773,
-        "ink": 132
+        "unattributed": {},
+        "freehand": true,
+        "ink": 112,
+        "marks": 136,
+        "mass_ug": 4.2272812820536085
       }
     },
     {
@@ -417,7 +496,9 @@
       "method": "press_switch",
       "robot": "franka-research-3",
       "frames": 219,
-      "audio_peak": 0.11895088106393814,
+      "audio_peak": 0.9379642605781555,
+      "causality_ok": true,
+      "unattributed": {},
       "keys": [],
       "drag_events": 0,
       "strikes": [],
@@ -442,6 +523,7 @@
           0.38005186305516975,
           0.9687812878420137
         ],
+        "causality_ok": true,
         "linked": {
           "electronics_circuit": 2
         },
@@ -455,7 +537,9 @@
       "method": "cabinet",
       "robot": "unitree-g1",
       "frames": 185,
-      "audio_peak": 0.6002697944641113,
+      "audio_peak": 0.6973807215690613,
+      "causality_ok": true,
+      "unattributed": {},
       "keys": [],
       "drag_events": 0,
       "strikes": [],
@@ -484,6 +568,7 @@
           -0.4196243347276418,
           0.8804205058175271
         ],
+        "causality_ok": true,
         "linked": {
           "wall_light_switch": 1
         },
