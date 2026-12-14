@@ -46,12 +46,12 @@ RESULT_JSON_PATH = REPO_ROOT / "benchmarks" / "results" / "empirical_calibration
 
 @pytest.fixture(scope="module")
 def full_empirical_report() -> dict:
-    """Run the full offline empirical calibration once per module (fast 4-chain x 250-sample mode)."""
+    """Run the full offline empirical calibration once per module (4-chain x 400-sample mode)."""
     return run_full_empirical_calibration(
         run_mcmc=True,
         mcmc_chains=4,
-        mcmc_samples=250,
-        mcmc_burn_in=250,
+        mcmc_samples=400,
+        mcmc_burn_in=300,
     )
 
 
@@ -149,8 +149,8 @@ def test_so100_held_out_real_robot_error_reduction(full_empirical_report: dict) 
 
     lift_mc = so["per_joint_calibration"]["main_shoulder_lift"]["mcmc_posterior"]
     assert lift_mc["num_chains"] == 4
-    assert lift_mc["samples_per_chain"] == 250
-    assert lift_mc["samples_kept"] == 1000
+    assert lift_mc["samples_per_chain"] == 400
+    assert lift_mc["samples_kept"] == 1600
     assert lift_mc["max_split_rhat_identified"] < 1.10
     assert lift_mc["min_bulk_ess_identified"] > 50.0
 
@@ -205,7 +205,7 @@ def test_aloha_viperx_dynamixel_empirical_calibration(full_empirical_report: dic
     for j_name in ("right_waist", "right_shoulder"):
         mc = al["per_joint_calibration"][j_name]["mcmc_posterior"]
         assert mc["num_chains"] == 4
-        assert mc["samples_kept"] == 1000
+        assert mc["samples_kept"] == 1600
         assert mc["max_split_rhat_identified"] < 1.10
         assert mc["min_bulk_ess_identified"] > 100.0
         assert mc["parallel_pool"]["total_chains_dispatched"] == 8
@@ -258,8 +258,8 @@ def test_piano_real_recording_acoustic_calibration(full_empirical_report: dict) 
     # 4-chain parallel MCMC diagnostics on real piano posterior
     mc = pi["mcmc_posterior"]
     assert mc["num_chains"] == 4
-    assert mc["samples_per_chain"] == 250
-    assert mc["samples_kept"] == 1000
+    assert mc["samples_per_chain"] == 400
+    assert mc["samples_kept"] == 1600
     assert mc["max_split_rhat_identified"] < 1.10
     assert mc["min_bulk_ess_identified"] > 40.0
 
