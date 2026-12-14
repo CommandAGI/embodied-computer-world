@@ -1,0 +1,4131 @@
+{
+  "schema_version": "ecw.inverse-multiphysics-report.v1",
+  "evaluation_kind": "synthetic_recovery",
+  "upstream_runtime": "CommandAGI core (Node.js ESM + Rapier3D WASM)",
+  "vertical_slice": {
+    "evaluation_kind": "synthetic_recovery",
+    "elapsed_ms": 704.913875,
+    "physics_engine": "CommandAGI SimEngine + @dimforge/rapier3d-compat WASM (240 Hz)",
+    "optimizer_selection": {
+      "optimizer": "bounded_lm",
+      "jacobianMode": "central_fd",
+      "autodiffSupported": false,
+      "fallbackOptimizers": [
+        "multi_start",
+        "nelder_mead"
+      ],
+      "rationale": "Bounded Levenberg-Marquardt with central finite-difference Jacobian selected for smooth black-box model."
+    },
+    "scene_parameterization": {
+      "param_ids": [
+        "bodies.carriage.mass",
+        "constraints.return-spring.spring.stiffness",
+        "constraints.return-spring.spring.damping",
+        "bodies.carriage.friction"
+      ],
+      "base_scene_mutated": false,
+      "extracted_total_params": 23,
+      "truth_params": {
+        "bodies.carriage.mass": 1.65,
+        "constraints.return-spring.spring.stiffness": 88,
+        "constraints.return-spring.spring.damping": 2.15,
+        "bodies.carriage.friction": 0.24
+      },
+      "prior_params": {
+        "bodies.carriage.mass": 1.15,
+        "constraints.return-spring.spring.stiffness": 60,
+        "constraints.return-spring.spring.damping": 1.35,
+        "bodies.carriage.friction": 0.14
+      }
+    },
+    "observation_store": {
+      "raw_fingerprint_before_annotation": "2984e460d270462a5e13c2c085fa3f711f827dd61e326b6113621c3cf6bf939b",
+      "raw_fingerprint_after_annotation": "2984e460d270462a5e13c2c085fa3f711f827dd61e326b6113621c3cf6bf939b",
+      "raw_immutable_under_annotation": true,
+      "final_fingerprint": "2603919e4626ce41fd3f0b538bb8d5dd1826c2c54b406a3240b70373e1eed60b",
+      "stream_count": 4
+    },
+    "authoritative_state_isolation": {
+      "hash_before": "0754e24a18ed4e757d35dd468b94b01de22c3302d8ec9ac160b38d127d7421cb",
+      "intact_after_passive": true,
+      "intact_after_active": true
+    },
+    "passive_stage": {
+      "protocol": "passive_free_release",
+      "estimated_params": {
+        "bodies.carriage.mass": 1.1383369550166154,
+        "constraints.return-spring.spring.stiffness": 60.926982712651416,
+        "constraints.return-spring.spring.damping": 1.496921953124532,
+        "bodies.carriage.friction": 0.24058770019086134
+      },
+      "recovery": {
+        "relative_rmse": 0.266028,
+        "max_relative_error": 0.310099,
+        "per_parameter": {
+          "bodies.carriage.mass": {
+            "truth": 1.65,
+            "estimated": 1.138337,
+            "abs_error": 0.511663,
+            "rel_error": 0.310099
+          },
+          "constraints.return-spring.spring.stiffness": {
+            "truth": 88,
+            "estimated": 60.926983,
+            "abs_error": 27.073017,
+            "rel_error": 0.307648
+          },
+          "constraints.return-spring.spring.damping": {
+            "truth": 2.15,
+            "estimated": 1.496922,
+            "abs_error": 0.653078,
+            "rel_error": 0.303757
+          },
+          "bodies.carriage.friction": {
+            "truth": 0.24,
+            "estimated": 0.240588,
+            "abs_error": 0.000588,
+            "rel_error": 0.002449
+          }
+        }
+      },
+      "identifiability": {
+        "is_full_rank": false,
+        "numerical_rank": 3,
+        "param_count": 4,
+        "condition_number": 2627890000000,
+        "condition_number_is_infinite": false,
+        "normalized_condition_number": 682225000,
+        "posterior_cov_trace": 810.846,
+        "posterior_std": {
+          "bodies.carriage.mass": 0.53117,
+          "constraints.return-spring.spring.stiffness": 28.461,
+          "constraints.return-spring.spring.damping": 0.72681,
+          "bodies.carriage.friction": 0.016195
+        },
+        "status_by_param": {
+          "bodies.carriage.mass": "degenerate",
+          "constraints.return-spring.spring.stiffness": "degenerate",
+          "constraints.return-spring.spring.damping": "identified",
+          "bodies.carriage.friction": "identified"
+        },
+        "degenerate_directions": [
+          {
+            "eigenvalue": 4.088e-07,
+            "relative_eigenvalue": 3.805e-13,
+            "scale_normalized": false,
+            "involved_params": [
+              {
+                "id": "constraints.return-spring.spring.stiffness",
+                "loading": 0.9995252106936592
+              }
+            ]
+          }
+        ]
+      },
+      "held_out_mean_loss": 2269.44133,
+      "held_out_max_loss": 3139.354879,
+      "negative_results": [
+        {
+          "kind": "identifiability_degeneracy",
+          "conditionNumber": 2627886318976.614,
+          "degenerateDirections": [
+            {
+              "index": 3,
+              "eigenvalue": 4.0875181225206145e-07,
+              "relativeEigenvalue": 3.8053396479853556e-13,
+              "eigenvector": [
+                0.018673977898054993,
+                0.9995252106936592,
+                0.024507870835428224,
+                2.0913780298998275e-06
+              ],
+              "involvedParams": [
+                {
+                  "id": "constraints.return-spring.spring.stiffness",
+                  "loading": 0.9995252106936592
+                }
+              ]
+            }
+          ],
+          "statusByParam": {
+            "bodies.carriage.mass": "degenerate",
+            "constraints.return-spring.spring.stiffness": "degenerate",
+            "constraints.return-spring.spring.damping": "identified",
+            "bodies.carriage.friction": "identified"
+          },
+          "message": "Identifiability analysis detected 1 degenerate direction(s)."
+        }
+      ]
+    },
+    "active_planning": {
+      "selected_experiment_id": "controlled_load_step_18N",
+      "selected_family": "controlled_load_stiffness",
+      "selected_eig_nats": 9.897062,
+      "selected_eig_per_cost": 4.458136,
+      "ranked_candidates": [
+        {
+          "rank": 1,
+          "id": "controlled_load_step_18N",
+          "family": "controlled_load_stiffness",
+          "eig_nats": 9.897062,
+          "eig_per_cost": 4.458136,
+          "cost": 2.22,
+          "variance_reduction": 810.839864
+        },
+        {
+          "rank": 2,
+          "id": "controlled_load_harmonic_14N",
+          "family": "controlled_load_stiffness",
+          "eig_nats": 9.041109,
+          "eig_per_cost": 3.252197,
+          "cost": 2.78,
+          "variance_reduction": 810.824717
+        },
+        {
+          "rank": 3,
+          "id": "redundant_free_release_2",
+          "family": "impact_modal_excitation",
+          "eig_nats": 0.997945,
+          "eig_per_cost": 0.532237,
+          "cost": 1.875,
+          "variance_reduction": 4.547218
+        }
+      ],
+      "execution_provenance": {
+        "mode": "simulated",
+        "evidenceKind": "synthetic_recovery",
+        "isSynthetic": true,
+        "isEmpirical": false,
+        "authorizedBy": null,
+        "safetyVerified": null
+      },
+      "safety_gate_refused_unauthorized_physical": true
+    },
+    "active_stage": {
+      "protocols": [
+        "passive_free_release",
+        "controlled_load_step_18N"
+      ],
+      "estimated_params": {
+        "bodies.carriage.mass": 1.6481409691604363,
+        "constraints.return-spring.spring.stiffness": 88.011264200976,
+        "constraints.return-spring.spring.damping": 2.1390273857614166,
+        "bodies.carriage.friction": 0.2409998620014047
+      },
+      "recovery": {
+        "relative_rmse": 0.003342,
+        "max_relative_error": 0.005104,
+        "per_parameter": {
+          "bodies.carriage.mass": {
+            "truth": 1.65,
+            "estimated": 1.648141,
+            "abs_error": 0.001859,
+            "rel_error": 0.001127
+          },
+          "constraints.return-spring.spring.stiffness": {
+            "truth": 88,
+            "estimated": 88.011264,
+            "abs_error": 0.011264,
+            "rel_error": 0.000128
+          },
+          "constraints.return-spring.spring.damping": {
+            "truth": 2.15,
+            "estimated": 2.139027,
+            "abs_error": 0.010973,
+            "rel_error": 0.005104
+          },
+          "bodies.carriage.friction": {
+            "truth": 0.24,
+            "estimated": 0.241,
+            "abs_error": 0.001,
+            "rel_error": 0.004166
+          }
+        }
+      },
+      "identifiability": {
+        "is_full_rank": true,
+        "numerical_rank": 4,
+        "param_count": 4,
+        "condition_number": 153039,
+        "condition_number_is_infinite": false,
+        "normalized_condition_number": 398.89,
+        "posterior_cov_trace": 0.0565534,
+        "posterior_std": {
+          "bodies.carriage.mass": 0.004879,
+          "constraints.return-spring.spring.stiffness": 0.19341,
+          "constraints.return-spring.spring.damping": 0.1382,
+          "bodies.carriage.friction": 0.0050051
+        },
+        "status_by_param": {
+          "bodies.carriage.mass": "identified",
+          "constraints.return-spring.spring.stiffness": "identified",
+          "constraints.return-spring.spring.damping": "identified",
+          "bodies.carriage.friction": "identified"
+        },
+        "degenerate_directions": []
+      },
+      "held_out_mean_loss": 0.165664,
+      "held_out_max_loss": 0.170699,
+      "negative_results": [],
+      "registry_provenance": {
+        "bodies.carriage.mass": "inferred",
+        "constraints.return-spring.spring.stiffness": "inferred",
+        "constraints.return-spring.spring.damping": "inferred",
+        "bodies.carriage.friction": "inferred"
+      }
+    },
+    "improvements": {
+      "condition_number_ratio": 1710300,
+      "posterior_trace_reduction_pct": 99.993025,
+      "recovery_rel_rmse_reduction_pct": 98.743566,
+      "held_out_loss_reduction_pct": 99.9927
+    },
+    "anti_leakage_guard": {
+      "refused": true,
+      "message": "Self-referential evaluation refused: validation case \"passive_free_release\" matches training case \"passive_free_release\" (SHA-256: cbdc11d8bf0a3a3aa6475c4d40fc1b03f9ed8fbb2fa22a98bd9111f0539ecc87)"
+    },
+    "workbench": {
+      "run_id": "cal-0003",
+      "authoritative_unchanged_before_approval": true,
+      "unapproved_excluded_pending_runs": [
+        "cal-0003"
+      ],
+      "unapproved_scene_still_has_prior_mass": true,
+      "approval_certificate_digest": "cc65c778b38a1230509d6cdf0202c0adfb221b7874a43590b897a30c98236ccc",
+      "approved_revision": 2,
+      "authoritative_changed_after_approval": true,
+      "replay_reproducible": true,
+      "replay_digest_match": true,
+      "replay_max_param_diff": 0,
+      "exported_world_digest": "492af0c476399655f91760e9aa88514c65613a4773593eae9cae5749fe916b29",
+      "exported_validation_verified": true,
+      "exported_approved_params": {
+        "bodies.carriage.mass": 1.648137,
+        "constraints.return-spring.spring.stiffness": 88.012111,
+        "constraints.return-spring.spring.damping": 2.138131,
+        "bodies.carriage.friction": 0.241034
+      },
+      "run_stream_length": 8
+    }
+  },
+  "benchmark_suite": {
+    "evaluation_kind": "synthetic_recovery",
+    "elapsed_ms": 2449.820375,
+    "benchmark_count": 5,
+    "benchmarks": {
+      "keyboard_mouse": {
+        "benchmark_id": "keyboard_mouse",
+        "suite_letter": "A",
+        "name": "Keyboard Switch & Mouse Stribeck Tribology + OS Events",
+        "evaluation_kind": "synthetic_recovery",
+        "elapsed_ms": 40.575209,
+        "clean_variant": {
+          "selected_experiment": "kb_active_fast_stribeck",
+          "selected_eig_nats": 6.46394,
+          "redundant_eig_nats": 0.695399,
+          "evidence_kind": "synthetic_recovery",
+          "anti_leakage_refused": true,
+          "passive_only": {
+            "recovery": {
+              "relative_rmse": 0.024392,
+              "max_relative_error": 0.054533,
+              "per_parameter": {
+                "key.stiffness": {
+                  "truth": 145,
+                  "estimated": 145.000179,
+                  "abs_error": 0.000179,
+                  "rel_error": 1e-06
+                },
+                "key.damping": {
+                  "truth": 0.85,
+                  "estimated": 0.849933,
+                  "abs_error": 6.7e-05,
+                  "rel_error": 7.9e-05
+                },
+                "key.actuation_travel": {
+                  "truth": 0.0021,
+                  "estimated": 0.002102,
+                  "abs_error": 2e-06,
+                  "rel_error": 0.000897
+                },
+                "mouse.mu_static": {
+                  "truth": 0.36,
+                  "estimated": 0.360125,
+                  "abs_error": 0.000125,
+                  "rel_error": 0.000347
+                },
+                "mouse.mu_dynamic": {
+                  "truth": 0.22,
+                  "estimated": 0.208003,
+                  "abs_error": 0.011997,
+                  "rel_error": 0.054533
+                }
+              }
+            },
+            "identifiability": {
+              "is_full_rank": false,
+              "numerical_rank": 2,
+              "param_count": 5,
+              "condition_number": 46666000,
+              "condition_number_is_infinite": false,
+              "normalized_condition_number": 28.6031,
+              "posterior_cov_trace": 0.406099,
+              "posterior_std": {
+                "key.stiffness": 0.60991,
+                "key.damping": 0.11049,
+                "key.actuation_travel": 0.000129,
+                "mouse.mu_static": 0.003937,
+                "mouse.mu_dynamic": 0.14794
+              },
+              "status_by_param": {
+                "key.stiffness": "degenerate",
+                "key.damping": "degenerate",
+                "key.actuation_travel": "identified",
+                "mouse.mu_static": "identified",
+                "mouse.mu_dynamic": "degenerate"
+              },
+              "degenerate_directions": [
+                {
+                  "eigenvalue": 128.4,
+                  "relative_eigenvalue": 2.211e-06,
+                  "scale_normalized": false,
+                  "involved_params": [
+                    {
+                      "id": "key.damping",
+                      "loading": 0.9934976952314857
+                    }
+                  ]
+                },
+                {
+                  "eigenvalue": 2.62,
+                  "relative_eigenvalue": 4.513e-08,
+                  "scale_normalized": false,
+                  "involved_params": [
+                    {
+                      "id": "key.stiffness",
+                      "loading": 0.9934976952314857
+                    }
+                  ]
+                },
+                {
+                  "eigenvalue": 1.244,
+                  "relative_eigenvalue": 2.143e-08,
+                  "scale_normalized": false,
+                  "involved_params": [
+                    {
+                      "id": "mouse.mu_dynamic",
+                      "loading": 0.9999456100264541
+                    }
+                  ]
+                }
+              ]
+            },
+            "held_out_loss": 6.885094
+          },
+          "active_eig": {
+            "recovery": {
+              "relative_rmse": 0.00036,
+              "max_relative_error": 0.000806,
+              "per_parameter": {
+                "key.stiffness": {
+                  "truth": 145,
+                  "estimated": 144.999992,
+                  "abs_error": 8e-06,
+                  "rel_error": 0
+                },
+                "key.damping": {
+                  "truth": 0.85,
+                  "estimated": 0.849999,
+                  "abs_error": 1e-06,
+                  "rel_error": 1e-06
+                },
+                "key.actuation_travel": {
+                  "truth": 0.0021,
+                  "estimated": 0.002098,
+                  "abs_error": 2e-06,
+                  "rel_error": 0.000806
+                },
+                "mouse.mu_static": {
+                  "truth": 0.36,
+                  "estimated": 0.36,
+                  "abs_error": 0,
+                  "rel_error": 0
+                },
+                "mouse.mu_dynamic": {
+                  "truth": 0.22,
+                  "estimated": 0.22,
+                  "abs_error": 0,
+                  "rel_error": 1e-06
+                }
+              }
+            },
+            "identifiability": {
+              "is_full_rank": false,
+              "numerical_rank": 4,
+              "param_count": 5,
+              "condition_number": 9451540,
+              "condition_number_is_infinite": false,
+              "normalized_condition_number": 1.77858,
+              "posterior_cov_trace": 0.161422,
+              "posterior_std": {
+                "key.stiffness": 0.40157,
+                "key.damping": 0.012294,
+                "key.actuation_travel": 0.00012841,
+                "mouse.mu_static": 0.0026836,
+                "mouse.mu_dynamic": 0.0026938
+              },
+              "status_by_param": {
+                "key.stiffness": "degenerate",
+                "key.damping": "identified",
+                "key.actuation_travel": "identified",
+                "mouse.mu_static": "identified",
+                "mouse.mu_dynamic": "identified"
+              },
+              "degenerate_directions": [
+                {
+                  "eigenvalue": 6.2,
+                  "relative_eigenvalue": 1.058e-07,
+                  "scale_normalized": false,
+                  "involved_params": [
+                    {
+                      "id": "key.stiffness",
+                      "loading": 0.9999631304525556
+                    }
+                  ]
+                }
+              ]
+            },
+            "held_out_loss": 0
+          },
+          "negative_results": [
+            {
+              "kind": "identifiability_degeneracy",
+              "conditionNumber": 46666015.420516446,
+              "degenerateDirections": [
+                {
+                  "index": 2,
+                  "eigenvalue": 128.36937217969637,
+                  "relativeEigenvalue": 2.211277701299589e-06,
+                  "eigenvector": [
+                    0.11385222689840534,
+                    0.9934976952314857,
+                    0,
+                    0,
+                    0
+                  ],
+                  "involvedParams": [
+                    {
+                      "id": "key.damping",
+                      "loading": 0.9934976952314857
+                    }
+                  ]
+                },
+                {
+                  "index": 3,
+                  "eigenvalue": 2.619813482254668,
+                  "relativeEigenvalue": 4.512863961634338e-08,
+                  "eigenvector": [
+                    0.9934976952314857,
+                    -0.11385222689840534,
+                    0,
+                    0,
+                    0
+                  ],
+                  "involvedParams": [
+                    {
+                      "id": "key.stiffness",
+                      "loading": 0.9934976952314857
+                    }
+                  ]
+                },
+                {
+                  "index": 4,
+                  "eigenvalue": 1.243991493105968,
+                  "relativeEigenvalue": 2.1428870474344285e-08,
+                  "eigenvector": [
+                    0,
+                    0,
+                    0,
+                    -0.01042962074204246,
+                    0.9999456100264541
+                  ],
+                  "involvedParams": [
+                    {
+                      "id": "mouse.mu_dynamic",
+                      "loading": 0.9999456100264541
+                    }
+                  ]
+                }
+              ],
+              "statusByParam": {
+                "key.stiffness": "degenerate",
+                "key.damping": "degenerate",
+                "key.actuation_travel": "identified",
+                "mouse.mu_static": "identified",
+                "mouse.mu_dynamic": "degenerate"
+              },
+              "message": "Identifiability analysis detected 3 degenerate direction(s)."
+            },
+            {
+              "kind": "identifiability_degeneracy",
+              "conditionNumber": 9451535.47516882,
+              "degenerateDirections": [
+                {
+                  "index": 4,
+                  "eigenvalue": 6.200137871695478,
+                  "relativeEigenvalue": 1.0580291452401688e-07,
+                  "eigenvector": [
+                    0.9999631304525556,
+                    -0.00858706792365218,
+                    0,
+                    0,
+                    0
+                  ],
+                  "involvedParams": [
+                    {
+                      "id": "key.stiffness",
+                      "loading": 0.9999631304525556
+                    }
+                  ]
+                }
+              ],
+              "statusByParam": {
+                "key.stiffness": "degenerate",
+                "key.damping": "identified",
+                "key.actuation_travel": "identified",
+                "mouse.mu_static": "identified",
+                "mouse.mu_dynamic": "identified"
+              },
+              "message": "Identifiability analysis detected 1 degenerate direction(s)."
+            }
+          ]
+        },
+        "noisy_incomplete_variant": {
+          "selected_experiment": "kb_active_fast_stribeck",
+          "selected_eig_nats": 6.645821,
+          "redundant_eig_nats": 0.732638,
+          "evidence_kind": "synthetic_recovery",
+          "anti_leakage_refused": true,
+          "passive_only": {
+            "recovery": {
+              "relative_rmse": 0.345713,
+              "max_relative_error": 0.772727,
+              "per_parameter": {
+                "key.stiffness": {
+                  "truth": 145,
+                  "estimated": 144.961399,
+                  "abs_error": 0.038601,
+                  "rel_error": 0.000266
+                },
+                "key.damping": {
+                  "truth": 0.85,
+                  "estimated": 0.831894,
+                  "abs_error": 0.018106,
+                  "rel_error": 0.021302
+                },
+                "key.actuation_travel": {
+                  "truth": 0.0021,
+                  "estimated": 0.002103,
+                  "abs_error": 3e-06,
+                  "rel_error": 0.001312
+                },
+                "mouse.mu_static": {
+                  "truth": 0.36,
+                  "estimated": 0.361765,
+                  "abs_error": 0.001765,
+                  "rel_error": 0.004902
+                },
+                "mouse.mu_dynamic": {
+                  "truth": 0.22,
+                  "estimated": 0.05,
+                  "abs_error": 0.17,
+                  "rel_error": 0.772727
+                }
+              }
+            },
+            "identifiability": {
+              "is_full_rank": false,
+              "numerical_rank": 2,
+              "param_count": 5,
+              "condition_number": 46666000,
+              "condition_number_is_infinite": false,
+              "normalized_condition_number": 28.6031,
+              "posterior_cov_trace": 0.438142,
+              "posterior_std": {
+                "key.stiffness": 0.63524,
+                "key.damping": 0.11274,
+                "key.actuation_travel": 0.000129,
+                "mouse.mu_static": 0.003937,
+                "mouse.mu_dynamic": 0.14794
+              },
+              "status_by_param": {
+                "key.stiffness": "degenerate",
+                "key.damping": "degenerate",
+                "key.actuation_travel": "identified",
+                "mouse.mu_static": "identified",
+                "mouse.mu_dynamic": "degenerate"
+              },
+              "degenerate_directions": [
+                {
+                  "eigenvalue": 108.3,
+                  "relative_eigenvalue": 1.866e-06,
+                  "scale_normalized": false,
+                  "involved_params": [
+                    {
+                      "id": "key.damping",
+                      "loading": 0.9950896292275275
+                    }
+                  ]
+                },
+                {
+                  "eigenvalue": 2.429,
+                  "relative_eigenvalue": 4.183e-08,
+                  "scale_normalized": false,
+                  "involved_params": [
+                    {
+                      "id": "key.stiffness",
+                      "loading": 0.9950896292275275
+                    }
+                  ]
+                },
+                {
+                  "eigenvalue": 1.244,
+                  "relative_eigenvalue": 2.143e-08,
+                  "scale_normalized": false,
+                  "involved_params": [
+                    {
+                      "id": "mouse.mu_dynamic",
+                      "loading": 0.9999456100264541
+                    }
+                  ]
+                }
+              ]
+            },
+            "held_out_loss": 1403.351138
+          },
+          "active_eig": {
+            "recovery": {
+              "relative_rmse": 0.004385,
+              "max_relative_error": 0.009384,
+              "per_parameter": {
+                "key.stiffness": {
+                  "truth": 145,
+                  "estimated": 144.792204,
+                  "abs_error": 0.207796,
+                  "rel_error": 0.001433
+                },
+                "key.damping": {
+                  "truth": 0.85,
+                  "estimated": 0.849261,
+                  "abs_error": 0.000739,
+                  "rel_error": 0.000869
+                },
+                "key.actuation_travel": {
+                  "truth": 0.0021,
+                  "estimated": 0.002103,
+                  "abs_error": 3e-06,
+                  "rel_error": 0.001429
+                },
+                "mouse.mu_static": {
+                  "truth": 0.36,
+                  "estimated": 0.360648,
+                  "abs_error": 0.000648,
+                  "rel_error": 0.001799
+                },
+                "mouse.mu_dynamic": {
+                  "truth": 0.22,
+                  "estimated": 0.222064,
+                  "abs_error": 0.002064,
+                  "rel_error": 0.009384
+                }
+              }
+            },
+            "identifiability": {
+              "is_full_rank": false,
+              "numerical_rank": 4,
+              "param_count": 5,
+              "condition_number": 12250600,
+              "condition_number_is_infinite": false,
+              "normalized_condition_number": 2.99176,
+              "posterior_cov_trace": 0.20914,
+              "posterior_std": {
+                "key.stiffness": 0.45713,
+                "key.damping": 0.012526,
+                "key.actuation_travel": 0.00012841,
+                "mouse.mu_static": 0.0026836,
+                "mouse.mu_dynamic": 0.0026938
+              },
+              "status_by_param": {
+                "key.stiffness": "degenerate",
+                "key.damping": "identified",
+                "key.actuation_travel": "identified",
+                "mouse.mu_static": "identified",
+                "mouse.mu_dynamic": "identified"
+              },
+              "degenerate_directions": [
+                {
+                  "eigenvalue": 4.784,
+                  "relative_eigenvalue": 8.163e-08,
+                  "scale_normalized": false,
+                  "involved_params": [
+                    {
+                      "id": "key.stiffness",
+                      "loading": 0.9999064155040869
+                    }
+                  ]
+                }
+              ]
+            },
+            "held_out_loss": 2.51257
+          },
+          "negative_results": [
+            {
+              "kind": "identifiability_degeneracy",
+              "conditionNumber": 46666015.420337796,
+              "degenerateDirections": [
+                {
+                  "index": 2,
+                  "eigenvalue": 108.30584104717524,
+                  "relativeEigenvalue": 1.8656653620839013e-06,
+                  "eigenvector": [
+                    0.09897792584117934,
+                    0.9950896292275275,
+                    0,
+                    0,
+                    0
+                  ],
+                  "involvedParams": [
+                    {
+                      "id": "key.damping",
+                      "loading": 0.9950896292275275
+                    }
+                  ]
+                },
+                {
+                  "index": 3,
+                  "eigenvalue": 2.428559081637866,
+                  "relativeEigenvalue": 4.183411083445188e-08,
+                  "eigenvector": [
+                    0.9950896292275275,
+                    -0.09897792584117934,
+                    0,
+                    0,
+                    0
+                  ],
+                  "involvedParams": [
+                    {
+                      "id": "key.stiffness",
+                      "loading": 0.9950896292275275
+                    }
+                  ]
+                },
+                {
+                  "index": 4,
+                  "eigenvalue": 1.2439914931107303,
+                  "relativeEigenvalue": 2.142887047442632e-08,
+                  "eigenvector": [
+                    0,
+                    0,
+                    0,
+                    -0.010429620742034688,
+                    0.9999456100264541
+                  ],
+                  "involvedParams": [
+                    {
+                      "id": "mouse.mu_dynamic",
+                      "loading": 0.9999456100264541
+                    }
+                  ]
+                }
+              ],
+              "statusByParam": {
+                "key.stiffness": "degenerate",
+                "key.damping": "degenerate",
+                "key.actuation_travel": "identified",
+                "mouse.mu_static": "identified",
+                "mouse.mu_dynamic": "degenerate"
+              },
+              "message": "Identifiability analysis detected 3 degenerate direction(s)."
+            },
+            {
+              "kind": "identifiability_degeneracy",
+              "conditionNumber": 12250615.644773016,
+              "degenerateDirections": [
+                {
+                  "index": 4,
+                  "eigenvalue": 4.783500253742007,
+                  "relativeEigenvalue": 8.162855067832212e-08,
+                  "eigenvector": [
+                    0.9999064155040869,
+                    -0.013680651803492514,
+                    0,
+                    0,
+                    0
+                  ],
+                  "involvedParams": [
+                    {
+                      "id": "key.stiffness",
+                      "loading": 0.9999064155040869
+                    }
+                  ]
+                }
+              ],
+              "statusByParam": {
+                "key.stiffness": "degenerate",
+                "key.damping": "identified",
+                "key.actuation_travel": "identified",
+                "mouse.mu_static": "identified",
+                "mouse.mu_dynamic": "identified"
+              },
+              "message": "Identifiability analysis detected 1 degenerate direction(s)."
+            }
+          ]
+        },
+        "identifiability_warnings": [
+          "Slow quasi-static single-velocity key/mouse observation confounds key damping and dynamic sliding friction (mouse.mu_dynamic) with static stiffness/friction.",
+          "Discrete actuation travel (key.actuation_travel) is observed through discrete OS event timestamps and therefore has finite temporal quantization sensitivity."
+        ],
+        "negative_results": [
+          {
+            "kind": "identifiability_degeneracy",
+            "conditionNumber": 46666015.420516446,
+            "degenerateDirections": [
+              {
+                "index": 2,
+                "eigenvalue": 128.36937217969637,
+                "relativeEigenvalue": 2.211277701299589e-06,
+                "eigenvector": [
+                  0.11385222689840534,
+                  0.9934976952314857,
+                  0,
+                  0,
+                  0
+                ],
+                "involvedParams": [
+                  {
+                    "id": "key.damping",
+                    "loading": 0.9934976952314857
+                  }
+                ]
+              },
+              {
+                "index": 3,
+                "eigenvalue": 2.619813482254668,
+                "relativeEigenvalue": 4.512863961634338e-08,
+                "eigenvector": [
+                  0.9934976952314857,
+                  -0.11385222689840534,
+                  0,
+                  0,
+                  0
+                ],
+                "involvedParams": [
+                  {
+                    "id": "key.stiffness",
+                    "loading": 0.9934976952314857
+                  }
+                ]
+              },
+              {
+                "index": 4,
+                "eigenvalue": 1.243991493105968,
+                "relativeEigenvalue": 2.1428870474344285e-08,
+                "eigenvector": [
+                  0,
+                  0,
+                  0,
+                  -0.01042962074204246,
+                  0.9999456100264541
+                ],
+                "involvedParams": [
+                  {
+                    "id": "mouse.mu_dynamic",
+                    "loading": 0.9999456100264541
+                  }
+                ]
+              }
+            ],
+            "statusByParam": {
+              "key.stiffness": "degenerate",
+              "key.damping": "degenerate",
+              "key.actuation_travel": "identified",
+              "mouse.mu_static": "identified",
+              "mouse.mu_dynamic": "degenerate"
+            },
+            "message": "Identifiability analysis detected 3 degenerate direction(s)."
+          },
+          {
+            "kind": "identifiability_degeneracy",
+            "conditionNumber": 9451535.47516882,
+            "degenerateDirections": [
+              {
+                "index": 4,
+                "eigenvalue": 6.200137871695478,
+                "relativeEigenvalue": 1.0580291452401688e-07,
+                "eigenvector": [
+                  0.9999631304525556,
+                  -0.00858706792365218,
+                  0,
+                  0,
+                  0
+                ],
+                "involvedParams": [
+                  {
+                    "id": "key.stiffness",
+                    "loading": 0.9999631304525556
+                  }
+                ]
+              }
+            ],
+            "statusByParam": {
+              "key.stiffness": "degenerate",
+              "key.damping": "identified",
+              "key.actuation_travel": "identified",
+              "mouse.mu_static": "identified",
+              "mouse.mu_dynamic": "identified"
+            },
+            "message": "Identifiability analysis detected 1 degenerate direction(s)."
+          },
+          {
+            "kind": "noisy_missing_modality_degradation",
+            "message": "30% occluded travel samples + sensor noise shifted active recovery rel-RMSE from 0.00036 to 0.004385."
+          }
+        ],
+        "empirical_calibration_protocol": {
+          "distinction_note": "Results above are synthetic_recovery on simulated physics; empirical calibration requires real hardware measurements below.",
+          "sensors": [
+            "1 kHz miniature load cell (0-5 N, +/-0.005 N)",
+            "Laser displacement micrometer (10 um resolution)",
+            "USB HID/evdev timestamped key-event logger",
+            "2-axis force plate for mouse Stribeck sweep"
+          ],
+          "safety_envelope": {
+            "max_force_n": 5,
+            "max_velocity_ms": 0.25,
+            "emergency_stop_required": true
+          },
+          "steps": [
+            "Run slow 5 mm/s and fast 120 mm/s key press sweeps while logging HID timestamps",
+            "Execute 4-velocity mouse Stribeck slides (2, 20, 80, 180 mm/s) under calibrated normal loads",
+            "Validate on unseen human typing + mouse drag trace"
+          ]
+        }
+      },
+      "piano_acoustics": {
+        "benchmark_id": "piano_acoustics",
+        "suite_letter": "B",
+        "name": "Coupled Acoustic Piano (Tuning, Damping, Hammer Felt, Sympathetic Bridge)",
+        "evaluation_kind": "synthetic_recovery",
+        "elapsed_ms": 244.167542,
+        "clean_variant": {
+          "selected_experiment": "piano_active_sympathetic_octave",
+          "selected_eig_nats": 2.682652,
+          "redundant_eig_nats": 0.665252,
+          "evidence_kind": "synthetic_recovery",
+          "anti_leakage_refused": true,
+          "passive_only": {
+            "recovery": {
+              "relative_rmse": 0.678159,
+              "max_relative_error": 1.068966,
+              "per_parameter": {
+                "piano.a4_hz": {
+                  "truth": 443,
+                  "estimated": 465,
+                  "abs_error": 22,
+                  "rel_error": 0.049661
+                },
+                "piano.loss_scale": {
+                  "truth": 1.45,
+                  "estimated": 3,
+                  "abs_error": 1.55,
+                  "rel_error": 1.068966
+                },
+                "piano.hammer_velocity_scale": {
+                  "truth": 0.9,
+                  "estimated": 1.35,
+                  "abs_error": 0.45,
+                  "rel_error": 0.5
+                },
+                "piano.sympathetic_coupling": {
+                  "truth": 7.5,
+                  "estimated": 2.5,
+                  "abs_error": 5,
+                  "rel_error": 0.666667
+                }
+              }
+            },
+            "identifiability": {
+              "is_full_rank": false,
+              "numerical_rank": 3,
+              "param_count": 4,
+              "condition_number": 1000000000000000,
+              "condition_number_is_infinite": true,
+              "normalized_condition_number": 1000000000000000,
+              "posterior_cov_trace": 20.2934,
+              "posterior_std": {
+                "piano.a4_hz": 0.0078371,
+                "piano.loss_scale": 0.20238,
+                "piano.hammer_velocity_scale": 0.049151,
+                "piano.sympathetic_coupling": 4.5
+              },
+              "status_by_param": {
+                "piano.a4_hz": "identified",
+                "piano.loss_scale": "identified",
+                "piano.hammer_velocity_scale": "identified",
+                "piano.sympathetic_coupling": "unidentified"
+              },
+              "degenerate_directions": [
+                {
+                  "eigenvalue": 0,
+                  "relative_eigenvalue": 0,
+                  "scale_normalized": false,
+                  "involved_params": [
+                    {
+                      "id": "piano.sympathetic_coupling",
+                      "loading": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            "held_out_loss": 10969.856302
+          },
+          "active_eig": {
+            "recovery": {
+              "relative_rmse": 0.010611,
+              "max_relative_error": 0.019472,
+              "per_parameter": {
+                "piano.a4_hz": {
+                  "truth": 443,
+                  "estimated": 444.411931,
+                  "abs_error": 1.411931,
+                  "rel_error": 0.003187
+                },
+                "piano.loss_scale": {
+                  "truth": 1.45,
+                  "estimated": 1.478234,
+                  "abs_error": 0.028234,
+                  "rel_error": 0.019472
+                },
+                "piano.hammer_velocity_scale": {
+                  "truth": 0.9,
+                  "estimated": 0.900759,
+                  "abs_error": 0.000759,
+                  "rel_error": 0.000843
+                },
+                "piano.sympathetic_coupling": {
+                  "truth": 7.5,
+                  "estimated": 7.441727,
+                  "abs_error": 0.058273,
+                  "rel_error": 0.00777
+                }
+              }
+            },
+            "identifiability": {
+              "is_full_rank": true,
+              "numerical_rank": 4,
+              "param_count": 4,
+              "condition_number": 6016.57,
+              "condition_number_is_infinite": false,
+              "normalized_condition_number": 17.0003,
+              "posterior_cov_trace": 1.15616,
+              "posterior_std": {
+                "piano.a4_hz": 0.015794,
+                "piano.loss_scale": 0.19414,
+                "piano.hammer_velocity_scale": 0.028695,
+                "piano.sympathetic_coupling": 1.0571
+              },
+              "status_by_param": {
+                "piano.a4_hz": "identified",
+                "piano.loss_scale": "identified",
+                "piano.hammer_velocity_scale": "identified",
+                "piano.sympathetic_coupling": "identified"
+              },
+              "degenerate_directions": []
+            },
+            "held_out_loss": 4.578633
+          },
+          "negative_results": [
+            {
+              "kind": "identifiability_degeneracy",
+              "conditionNumber": 1000000000000000,
+              "degenerateDirections": [
+                {
+                  "index": 3,
+                  "eigenvalue": 0,
+                  "relativeEigenvalue": 0,
+                  "eigenvector": [
+                    0,
+                    0,
+                    0,
+                    1
+                  ],
+                  "involvedParams": [
+                    {
+                      "id": "piano.sympathetic_coupling",
+                      "loading": 1
+                    }
+                  ]
+                }
+              ],
+              "statusByParam": {
+                "piano.a4_hz": "identified",
+                "piano.loss_scale": "identified",
+                "piano.hammer_velocity_scale": "identified",
+                "piano.sympathetic_coupling": "unidentified"
+              },
+              "message": "Identifiability analysis detected 1 degenerate direction(s)."
+            }
+          ]
+        },
+        "noisy_incomplete_variant": {
+          "selected_experiment": "piano_active_sympathetic_octave",
+          "selected_eig_nats": 2.76344,
+          "redundant_eig_nats": 0.780439,
+          "evidence_kind": "synthetic_recovery",
+          "anti_leakage_refused": true,
+          "passive_only": {
+            "recovery": {
+              "relative_rmse": 0.349006,
+              "max_relative_error": 0.666667,
+              "per_parameter": {
+                "piano.a4_hz": {
+                  "truth": 443,
+                  "estimated": 444.013484,
+                  "abs_error": 1.013484,
+                  "rel_error": 0.002288
+                },
+                "piano.loss_scale": {
+                  "truth": 1.45,
+                  "estimated": 1.734215,
+                  "abs_error": 0.284215,
+                  "rel_error": 0.19601
+                },
+                "piano.hammer_velocity_scale": {
+                  "truth": 0.9,
+                  "estimated": 0.959359,
+                  "abs_error": 0.059359,
+                  "rel_error": 0.065954
+                },
+                "piano.sympathetic_coupling": {
+                  "truth": 7.5,
+                  "estimated": 2.5,
+                  "abs_error": 5,
+                  "rel_error": 0.666667
+                }
+              }
+            },
+            "identifiability": {
+              "is_full_rank": false,
+              "numerical_rank": 3,
+              "param_count": 4,
+              "condition_number": 1000000000000000,
+              "condition_number_is_infinite": true,
+              "normalized_condition_number": 1000000000000000,
+              "posterior_cov_trace": 20.6803,
+              "posterior_std": {
+                "piano.a4_hz": 0.61774,
+                "piano.loss_scale": 0.21753,
+                "piano.hammer_velocity_scale": 0.037046,
+                "piano.sympathetic_coupling": 4.5
+              },
+              "status_by_param": {
+                "piano.a4_hz": "identified",
+                "piano.loss_scale": "identified",
+                "piano.hammer_velocity_scale": "identified",
+                "piano.sympathetic_coupling": "unidentified"
+              },
+              "degenerate_directions": [
+                {
+                  "eigenvalue": 0,
+                  "relative_eigenvalue": 0,
+                  "scale_normalized": false,
+                  "involved_params": [
+                    {
+                      "id": "piano.sympathetic_coupling",
+                      "loading": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            "held_out_loss": 69.146525
+          },
+          "active_eig": {
+            "recovery": {
+              "relative_rmse": 0.101983,
+              "max_relative_error": 0.14994,
+              "per_parameter": {
+                "piano.a4_hz": {
+                  "truth": 443,
+                  "estimated": 443.678675,
+                  "abs_error": 0.678675,
+                  "rel_error": 0.001532
+                },
+                "piano.loss_scale": {
+                  "truth": 1.45,
+                  "estimated": 1.639924,
+                  "abs_error": 0.189924,
+                  "rel_error": 0.130982
+                },
+                "piano.hammer_velocity_scale": {
+                  "truth": 0.9,
+                  "estimated": 0.93986,
+                  "abs_error": 0.03986,
+                  "rel_error": 0.044289
+                },
+                "piano.sympathetic_coupling": {
+                  "truth": 7.5,
+                  "estimated": 8.624549,
+                  "abs_error": 1.124549,
+                  "rel_error": 0.14994
+                }
+              }
+            },
+            "identifiability": {
+              "is_full_rank": true,
+              "numerical_rank": 4,
+              "param_count": 4,
+              "condition_number": 8302.57,
+              "condition_number_is_infinite": false,
+              "normalized_condition_number": 17.0181,
+              "posterior_cov_trace": 1.6289,
+              "posterior_std": {
+                "piano.a4_hz": 0.015183,
+                "piano.loss_scale": 0.19156,
+                "piano.hammer_velocity_scale": 0.029416,
+                "piano.sympathetic_coupling": 1.2614
+              },
+              "status_by_param": {
+                "piano.a4_hz": "identified",
+                "piano.loss_scale": "identified",
+                "piano.hammer_velocity_scale": "identified",
+                "piano.sympathetic_coupling": "identified"
+              },
+              "degenerate_directions": []
+            },
+            "held_out_loss": 26.253569
+          },
+          "negative_results": [
+            {
+              "kind": "identifiability_degeneracy",
+              "conditionNumber": 1000000000000000,
+              "degenerateDirections": [
+                {
+                  "index": 3,
+                  "eigenvalue": 0,
+                  "relativeEigenvalue": 0,
+                  "eigenvector": [
+                    0,
+                    0,
+                    0,
+                    1
+                  ],
+                  "involvedParams": [
+                    {
+                      "id": "piano.sympathetic_coupling",
+                      "loading": 1
+                    }
+                  ]
+                }
+              ],
+              "statusByParam": {
+                "piano.a4_hz": "identified",
+                "piano.loss_scale": "identified",
+                "piano.hammer_velocity_scale": "identified",
+                "piano.sympathetic_coupling": "unidentified"
+              },
+              "message": "Identifiability analysis detected 1 degenerate direction(s)."
+            }
+          ]
+        },
+        "identifiability_warnings": [
+          "A single dry key strike with all neighboring dampers down yields EXACT zero Fisher information for piano.sympathetic_coupling (strictly unidentified without undamped neighbor excitation).",
+          "Band-limited microphone capture (<1.2 kHz) reduces upper-partial visibility needed for hammer-felt hardness separation."
+        ],
+        "negative_results": [
+          {
+            "kind": "identifiability_degeneracy",
+            "conditionNumber": 1000000000000000,
+            "degenerateDirections": [
+              {
+                "index": 3,
+                "eigenvalue": 0,
+                "relativeEigenvalue": 0,
+                "eigenvector": [
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "involvedParams": [
+                  {
+                    "id": "piano.sympathetic_coupling",
+                    "loading": 1
+                  }
+                ]
+              }
+            ],
+            "statusByParam": {
+              "piano.a4_hz": "identified",
+              "piano.loss_scale": "identified",
+              "piano.hammer_velocity_scale": "identified",
+              "piano.sympathetic_coupling": "unidentified"
+            },
+            "message": "Identifiability analysis detected 1 degenerate direction(s)."
+          },
+          {
+            "kind": "noisy_bandlimited_degradation",
+            "message": "Noisy band-limited capture (1.2 kHz cutoff + mic noise) shifted active rel-RMSE from 0.010611 to 0.101983."
+          }
+        ],
+        "empirical_calibration_protocol": {
+          "distinction_note": "Results above are synthetic_recovery using CoupledPianoAcousticModel; empirical calibration requires physical acoustic recording below.",
+          "sensors": [
+            "Calibrated measurement microphone (48 kHz, flat 20 Hz-20 kHz, 0.5 m above soundboard)",
+            "Optical hammer-velocity sensor / MIDI velocity logger",
+            "Sustain pedal potentiometer"
+          ],
+          "safety_envelope": {
+            "max_force_n": 8,
+            "max_velocity_ms": 2,
+            "emergency_stop_required": true
+          },
+          "steps": [
+            "Record dry single-note strikes at 3 velocities (p, mf, f) across octaves",
+            "Hold C5 silently while striking and releasing C4 to isolate sympathetic bridge transfer",
+            "Validate spectral & decay match on held-out half-pedal chord"
+          ]
+        }
+      },
+      "articulated_cabinet_drawer": {
+        "benchmark_id": "articulated_cabinet_drawer",
+        "suite_letter": "C",
+        "name": "Articulated Rapier3D Drawer (Mass, Friction, Damping, Detent + SE(3) MCAP)",
+        "evaluation_kind": "synthetic_recovery",
+        "elapsed_ms": 848.850167,
+        "mcap_real_to_sim_articulation": {
+          "mcap_bytes": 4043,
+          "mcap_magic_valid": true,
+          "mcap_messages_roundtripped": 28,
+          "inferred_joint_type": "prismatic",
+          "inferred_axis": [
+            1,
+            -0.00022,
+            0.000273
+          ],
+          "axis_error_deg": 0.020077,
+          "inferred_travel_m": 0.38204
+        },
+        "clean_variant": {
+          "selected_experiment": "drawer_active_dynamic_pull_release",
+          "selected_eig_nats": 8.629323,
+          "redundant_eig_nats": 2.733784,
+          "evidence_kind": "synthetic_recovery",
+          "anti_leakage_refused": true,
+          "passive_only": {
+            "recovery": {
+              "relative_rmse": 0.041551,
+              "max_relative_error": 0.056047,
+              "per_parameter": {
+                "bodies.drawer.mass": {
+                  "truth": 2.4,
+                  "estimated": 2.31554,
+                  "abs_error": 0.08446,
+                  "rel_error": 0.035191
+                },
+                "bodies.drawer.friction": {
+                  "truth": 0.18,
+                  "estimated": 0.190088,
+                  "abs_error": 0.010088,
+                  "rel_error": 0.056047
+                },
+                "constraints.drawer-detent.spring.stiffness": {
+                  "truth": 32,
+                  "estimated": 30.875318,
+                  "abs_error": 1.124682,
+                  "rel_error": 0.035146
+                },
+                "constraints.drawer-detent.spring.damping": {
+                  "truth": 4.8,
+                  "estimated": 4.627532,
+                  "abs_error": 0.172468,
+                  "rel_error": 0.035931
+                }
+              }
+            },
+            "identifiability": {
+              "is_full_rank": false,
+              "numerical_rank": 2,
+              "param_count": 4,
+              "condition_number": 37247700000,
+              "condition_number_is_infinite": false,
+              "normalized_condition_number": 19125400,
+              "posterior_cov_trace": 82.0478,
+              "posterior_std": {
+                "bodies.drawer.mass": 0.66298,
+                "bodies.drawer.friction": 0.081917,
+                "constraints.drawer-detent.spring.stiffness": 8.9136,
+                "constraints.drawer-detent.spring.damping": 1.4662
+              },
+              "status_by_param": {
+                "bodies.drawer.mass": "degenerate",
+                "bodies.drawer.friction": "degenerate",
+                "constraints.drawer-detent.spring.stiffness": "degenerate",
+                "constraints.drawer-detent.spring.damping": "degenerate"
+              },
+              "degenerate_directions": [
+                {
+                  "eigenvalue": 1.585,
+                  "relative_eigenvalue": 2.559e-07,
+                  "scale_normalized": false,
+                  "involved_params": [
+                    {
+                      "id": "constraints.drawer-detent.spring.stiffness",
+                      "loading": -0.15460537944497496
+                    },
+                    {
+                      "id": "constraints.drawer-detent.spring.damping",
+                      "loading": 0.9863580458026981
+                    }
+                  ]
+                },
+                {
+                  "eigenvalue": 0.0001663,
+                  "relative_eigenvalue": 2.685e-11,
+                  "scale_normalized": false,
+                  "involved_params": [
+                    {
+                      "id": "constraints.drawer-detent.spring.stiffness",
+                      "loading": 0.9858324999208381
+                    },
+                    {
+                      "id": "constraints.drawer-detent.spring.damping",
+                      "loading": 0.1502607241254481
+                    }
+                  ]
+                }
+              ]
+            },
+            "held_out_loss": 619.06714
+          },
+          "active_eig": {
+            "recovery": {
+              "relative_rmse": 0.000439,
+              "max_relative_error": 0.000857,
+              "per_parameter": {
+                "bodies.drawer.mass": {
+                  "truth": 2.4,
+                  "estimated": 2.400424,
+                  "abs_error": 0.000424,
+                  "rel_error": 0.000177
+                },
+                "bodies.drawer.friction": {
+                  "truth": 0.18,
+                  "estimated": 0.179987,
+                  "abs_error": 1.3e-05,
+                  "rel_error": 7.4e-05
+                },
+                "constraints.drawer-detent.spring.stiffness": {
+                  "truth": 32,
+                  "estimated": 32.000276,
+                  "abs_error": 0.000276,
+                  "rel_error": 9e-06
+                },
+                "constraints.drawer-detent.spring.damping": {
+                  "truth": 4.8,
+                  "estimated": 4.795888,
+                  "abs_error": 0.004112,
+                  "rel_error": 0.000857
+                }
+              }
+            },
+            "identifiability": {
+              "is_full_rank": false,
+              "numerical_rank": 3,
+              "param_count": 4,
+              "condition_number": 257794,
+              "condition_number_is_infinite": false,
+              "normalized_condition_number": 111.983,
+              "posterior_cov_trace": 0.0216202,
+              "posterior_std": {
+                "bodies.drawer.mass": 0.0081535,
+                "bodies.drawer.friction": 0.00082636,
+                "constraints.drawer-detent.spring.stiffness": 0.1452,
+                "constraints.drawer-detent.spring.damping": 0.021671
+              },
+              "status_by_param": {
+                "bodies.drawer.mass": "identified",
+                "bodies.drawer.friction": "identified",
+                "constraints.drawer-detent.spring.stiffness": "degenerate",
+                "constraints.drawer-detent.spring.damping": "identified"
+              },
+              "degenerate_directions": [
+                {
+                  "eigenvalue": 47.26,
+                  "relative_eigenvalue": 3.879e-06,
+                  "scale_normalized": false,
+                  "involved_params": [
+                    {
+                      "id": "constraints.drawer-detent.spring.stiffness",
+                      "loading": 0.9981592569614322
+                    }
+                  ]
+                }
+              ]
+            },
+            "held_out_loss": 0.001776
+          },
+          "negative_results": [
+            {
+              "kind": "identifiability_degeneracy",
+              "conditionNumber": 37247733254.12331,
+              "degenerateDirections": [
+                {
+                  "index": 2,
+                  "eigenvalue": 1.5852488926012942,
+                  "relativeEigenvalue": 2.5586672785589287e-07,
+                  "eigenvector": [
+                    0.055518473056134554,
+                    -0.010615143733059903,
+                    -0.15460537944497496,
+                    0.9863580458026981
+                  ],
+                  "involvedParams": [
+                    {
+                      "id": "constraints.drawer-detent.spring.stiffness",
+                      "loading": -0.15460537944497496
+                    },
+                    {
+                      "id": "constraints.drawer-detent.spring.damping",
+                      "loading": 0.9863580458026981
+                    }
+                  ]
+                },
+                {
+                  "index": 3,
+                  "eigenvalue": 0.00016633505831350082,
+                  "relativeEigenvalue": 2.684727130044351e-11,
+                  "eigenvector": [
+                    0.07397364115561963,
+                    -0.009159546894200211,
+                    0.9858324999208381,
+                    0.1502607241254481
+                  ],
+                  "involvedParams": [
+                    {
+                      "id": "constraints.drawer-detent.spring.stiffness",
+                      "loading": 0.9858324999208381
+                    },
+                    {
+                      "id": "constraints.drawer-detent.spring.damping",
+                      "loading": 0.1502607241254481
+                    }
+                  ]
+                }
+              ],
+              "statusByParam": {
+                "bodies.drawer.mass": "degenerate",
+                "bodies.drawer.friction": "degenerate",
+                "constraints.drawer-detent.spring.stiffness": "degenerate",
+                "constraints.drawer-detent.spring.damping": "degenerate"
+              },
+              "message": "Identifiability analysis detected 2 degenerate direction(s)."
+            },
+            {
+              "kind": "identifiability_degeneracy",
+              "conditionNumber": 257794.2301656111,
+              "degenerateDirections": [
+                {
+                  "index": 3,
+                  "eigenvalue": 47.25677824899355,
+                  "relativeEigenvalue": 3.879062767842337e-06,
+                  "eigenvector": [
+                    0.005702270155169214,
+                    -0.0012042967659211107,
+                    0.9981592569614322,
+                    -0.060366642498806855
+                  ],
+                  "involvedParams": [
+                    {
+                      "id": "constraints.drawer-detent.spring.stiffness",
+                      "loading": 0.9981592569614322
+                    }
+                  ]
+                }
+              ],
+              "statusByParam": {
+                "bodies.drawer.mass": "identified",
+                "bodies.drawer.friction": "identified",
+                "constraints.drawer-detent.spring.stiffness": "degenerate",
+                "constraints.drawer-detent.spring.damping": "identified"
+              },
+              "message": "Identifiability analysis detected 1 degenerate direction(s)."
+            }
+          ]
+        },
+        "noisy_incomplete_variant": {
+          "selected_experiment": "drawer_active_dynamic_pull_release",
+          "selected_eig_nats": 8.236649,
+          "redundant_eig_nats": 2.663057,
+          "evidence_kind": "synthetic_recovery",
+          "anti_leakage_refused": true,
+          "passive_only": {
+            "recovery": {
+              "relative_rmse": 0.122922,
+              "max_relative_error": 0.14034,
+              "per_parameter": {
+                "bodies.drawer.mass": {
+                  "truth": 2.4,
+                  "estimated": 2.638902,
+                  "abs_error": 0.238902,
+                  "rel_error": 0.099542
+                },
+                "bodies.drawer.friction": {
+                  "truth": 0.18,
+                  "estimated": 0.159273,
+                  "abs_error": 0.020727,
+                  "rel_error": 0.11515
+                },
+                "constraints.drawer-detent.spring.stiffness": {
+                  "truth": 32,
+                  "estimated": 36.242286,
+                  "abs_error": 4.242286,
+                  "rel_error": 0.132571
+                },
+                "constraints.drawer-detent.spring.damping": {
+                  "truth": 4.8,
+                  "estimated": 4.126366,
+                  "abs_error": 0.673634,
+                  "rel_error": 0.14034
+                }
+              }
+            },
+            "identifiability": {
+              "is_full_rank": false,
+              "numerical_rank": 1,
+              "param_count": 4,
+              "condition_number": 97132300000,
+              "condition_number_is_infinite": false,
+              "normalized_condition_number": 27773400,
+              "posterior_cov_trace": 107.531,
+              "posterior_std": {
+                "bodies.drawer.mass": 0.74434,
+                "bodies.drawer.friction": 0.070326,
+                "constraints.drawer-detent.spring.stiffness": 10.26,
+                "constraints.drawer-detent.spring.damping": 1.3043
+              },
+              "status_by_param": {
+                "bodies.drawer.mass": "degenerate",
+                "bodies.drawer.friction": "degenerate",
+                "constraints.drawer-detent.spring.stiffness": "degenerate",
+                "constraints.drawer-detent.spring.damping": "degenerate"
+              },
+              "degenerate_directions": [
+                {
+                  "eigenvalue": 531.1,
+                  "relative_eigenvalue": 9.732e-05,
+                  "scale_normalized": false,
+                  "involved_params": [
+                    {
+                      "id": "bodies.drawer.mass",
+                      "loading": 0.993136849385807
+                    }
+                  ]
+                },
+                {
+                  "eigenvalue": 1.389,
+                  "relative_eigenvalue": 2.545e-07,
+                  "scale_normalized": false,
+                  "involved_params": [
+                    {
+                      "id": "constraints.drawer-detent.spring.damping",
+                      "loading": 0.9919300071929341
+                    }
+                  ]
+                },
+                {
+                  "eigenvalue": 5.618e-05,
+                  "relative_eigenvalue": 1.03e-11,
+                  "scale_normalized": false,
+                  "involved_params": [
+                    {
+                      "id": "constraints.drawer-detent.spring.stiffness",
+                      "loading": 0.9914687955603512
+                    }
+                  ]
+                }
+              ]
+            },
+            "held_out_loss": 1325.112187
+          },
+          "active_eig": {
+            "recovery": {
+              "relative_rmse": 0.00971,
+              "max_relative_error": 0.017457,
+              "per_parameter": {
+                "bodies.drawer.mass": {
+                  "truth": 2.4,
+                  "estimated": 2.414811,
+                  "abs_error": 0.014811,
+                  "rel_error": 0.006171
+                },
+                "bodies.drawer.friction": {
+                  "truth": 0.18,
+                  "estimated": 0.178946,
+                  "abs_error": 0.001054,
+                  "rel_error": 0.005857
+                },
+                "constraints.drawer-detent.spring.stiffness": {
+                  "truth": 32,
+                  "estimated": 31.996887,
+                  "abs_error": 0.003113,
+                  "rel_error": 9.7e-05
+                },
+                "constraints.drawer-detent.spring.damping": {
+                  "truth": 4.8,
+                  "estimated": 4.716205,
+                  "abs_error": 0.083795,
+                  "rel_error": 0.017457
+                }
+              }
+            },
+            "identifiability": {
+              "is_full_rank": false,
+              "numerical_rank": 2,
+              "param_count": 4,
+              "condition_number": 192141,
+              "condition_number_is_infinite": false,
+              "normalized_condition_number": 78.2872,
+              "posterior_cov_trace": 0.0243229,
+              "posterior_std": {
+                "bodies.drawer.mass": 0.008889,
+                "bodies.drawer.friction": 0.0008873,
+                "constraints.drawer-detent.spring.stiffness": 0.13773,
+                "constraints.drawer-detent.spring.damping": 0.072612
+              },
+              "status_by_param": {
+                "bodies.drawer.mass": "identified",
+                "bodies.drawer.friction": "identified",
+                "constraints.drawer-detent.spring.stiffness": "degenerate",
+                "constraints.drawer-detent.spring.damping": "degenerate"
+              },
+              "degenerate_directions": [
+                {
+                  "eigenvalue": 253.1,
+                  "relative_eigenvalue": 2.68e-05,
+                  "scale_normalized": false,
+                  "involved_params": [
+                    {
+                      "id": "constraints.drawer-detent.spring.stiffness",
+                      "loading": 0.28837478519144416
+                    },
+                    {
+                      "id": "constraints.drawer-detent.spring.damping",
+                      "loading": 0.9557316573173937
+                    }
+                  ]
+                },
+                {
+                  "eigenvalue": 49.14,
+                  "relative_eigenvalue": 5.205e-06,
+                  "scale_normalized": false,
+                  "involved_params": [
+                    {
+                      "id": "constraints.drawer-detent.spring.stiffness",
+                      "loading": 0.9571569661815151
+                    },
+                    {
+                      "id": "constraints.drawer-detent.spring.damping",
+                      "loading": -0.28606467168366706
+                    }
+                  ]
+                }
+              ]
+            },
+            "held_out_loss": 6.085695
+          },
+          "negative_results": [
+            {
+              "kind": "identifiability_degeneracy",
+              "conditionNumber": 97132280503.42917,
+              "degenerateDirections": [
+                {
+                  "index": 1,
+                  "eigenvalue": 531.0776015613576,
+                  "relativeEigenvalue": 9.732438910361241e-05,
+                  "eigenvector": [
+                    0.993136849385807,
+                    -0.07060534519547426,
+                    -0.0658600110460708,
+                    -0.06600411022711111
+                  ],
+                  "involvedParams": [
+                    {
+                      "id": "bodies.drawer.mass",
+                      "loading": 0.993136849385807
+                    }
+                  ]
+                },
+                {
+                  "index": 2,
+                  "eigenvalue": 1.3887258308028871,
+                  "relativeEigenvalue": 2.5449556282912143e-07,
+                  "eigenvector": [
+                    0.05783010273929347,
+                    -0.008931397932612285,
+                    -0.11247564260033292,
+                    0.9919300071929341
+                  ],
+                  "involvedParams": [
+                    {
+                      "id": "constraints.drawer-detent.spring.damping",
+                      "loading": 0.9919300071929341
+                    }
+                  ]
+                },
+                {
+                  "index": 3,
+                  "eigenvalue": 5.6178833015709156e-05,
+                  "relativeEigenvalue": 1.0295238563504084e-11,
+                  "eigenvector": [
+                    0.0724487384224436,
+                    -0.006857455991573681,
+                    0.9914687955603512,
+                    0.10813779648405863
+                  ],
+                  "involvedParams": [
+                    {
+                      "id": "constraints.drawer-detent.spring.stiffness",
+                      "loading": 0.9914687955603512
+                    }
+                  ]
+                }
+              ],
+              "statusByParam": {
+                "bodies.drawer.mass": "degenerate",
+                "bodies.drawer.friction": "degenerate",
+                "constraints.drawer-detent.spring.stiffness": "degenerate",
+                "constraints.drawer-detent.spring.damping": "degenerate"
+              },
+              "message": "Identifiability analysis detected 3 degenerate direction(s)."
+            },
+            {
+              "kind": "identifiability_degeneracy",
+              "conditionNumber": 192141.0773969273,
+              "degenerateDirections": [
+                {
+                  "index": 2,
+                  "eigenvalue": 253.06717746567648,
+                  "relativeEigenvalue": 2.680496241207947e-05,
+                  "eigenvector": [
+                    -0.05845368277806679,
+                    -0.0003865705852868319,
+                    0.28837478519144416,
+                    0.9557316573173937
+                  ],
+                  "involvedParams": [
+                    {
+                      "id": "constraints.drawer-detent.spring.stiffness",
+                      "loading": 0.28837478519144416
+                    },
+                    {
+                      "id": "constraints.drawer-detent.spring.damping",
+                      "loading": 0.9557316573173937
+                    }
+                  ]
+                },
+                {
+                  "index": 3,
+                  "eigenvalue": 49.13606766132584,
+                  "relativeEigenvalue": 5.204509173924263e-06,
+                  "eigenvector": [
+                    0.044821845763348425,
+                    -0.0029236701387924027,
+                    0.9571569661815151,
+                    -0.28606467168366706
+                  ],
+                  "involvedParams": [
+                    {
+                      "id": "constraints.drawer-detent.spring.stiffness",
+                      "loading": 0.9571569661815151
+                    },
+                    {
+                      "id": "constraints.drawer-detent.spring.damping",
+                      "loading": -0.28606467168366706
+                    }
+                  ]
+                }
+              ],
+              "statusByParam": {
+                "bodies.drawer.mass": "identified",
+                "bodies.drawer.friction": "identified",
+                "constraints.drawer-detent.spring.stiffness": "degenerate",
+                "constraints.drawer-detent.spring.damping": "degenerate"
+              },
+              "message": "Identifiability analysis detected 2 degenerate direction(s)."
+            }
+          ]
+        },
+        "identifiability_warnings": [
+          "Slow low-force drawer pulling operates near stiction/quasi-static balance where inertial mass and rail viscous damping are strongly confounded with static friction.",
+          "25% camera pose occlusion tests asynchronous masked time-series alignment (alignTimeSeries)."
+        ],
+        "negative_results": [
+          {
+            "kind": "identifiability_degeneracy",
+            "conditionNumber": 37247733254.12331,
+            "degenerateDirections": [
+              {
+                "index": 2,
+                "eigenvalue": 1.5852488926012942,
+                "relativeEigenvalue": 2.5586672785589287e-07,
+                "eigenvector": [
+                  0.055518473056134554,
+                  -0.010615143733059903,
+                  -0.15460537944497496,
+                  0.9863580458026981
+                ],
+                "involvedParams": [
+                  {
+                    "id": "constraints.drawer-detent.spring.stiffness",
+                    "loading": -0.15460537944497496
+                  },
+                  {
+                    "id": "constraints.drawer-detent.spring.damping",
+                    "loading": 0.9863580458026981
+                  }
+                ]
+              },
+              {
+                "index": 3,
+                "eigenvalue": 0.00016633505831350082,
+                "relativeEigenvalue": 2.684727130044351e-11,
+                "eigenvector": [
+                  0.07397364115561963,
+                  -0.009159546894200211,
+                  0.9858324999208381,
+                  0.1502607241254481
+                ],
+                "involvedParams": [
+                  {
+                    "id": "constraints.drawer-detent.spring.stiffness",
+                    "loading": 0.9858324999208381
+                  },
+                  {
+                    "id": "constraints.drawer-detent.spring.damping",
+                    "loading": 0.1502607241254481
+                  }
+                ]
+              }
+            ],
+            "statusByParam": {
+              "bodies.drawer.mass": "degenerate",
+              "bodies.drawer.friction": "degenerate",
+              "constraints.drawer-detent.spring.stiffness": "degenerate",
+              "constraints.drawer-detent.spring.damping": "degenerate"
+            },
+            "message": "Identifiability analysis detected 2 degenerate direction(s)."
+          },
+          {
+            "kind": "identifiability_degeneracy",
+            "conditionNumber": 257794.2301656111,
+            "degenerateDirections": [
+              {
+                "index": 3,
+                "eigenvalue": 47.25677824899355,
+                "relativeEigenvalue": 3.879062767842337e-06,
+                "eigenvector": [
+                  0.005702270155169214,
+                  -0.0012042967659211107,
+                  0.9981592569614322,
+                  -0.060366642498806855
+                ],
+                "involvedParams": [
+                  {
+                    "id": "constraints.drawer-detent.spring.stiffness",
+                    "loading": 0.9981592569614322
+                  }
+                ]
+              }
+            ],
+            "statusByParam": {
+              "bodies.drawer.mass": "identified",
+              "bodies.drawer.friction": "identified",
+              "constraints.drawer-detent.spring.stiffness": "degenerate",
+              "constraints.drawer-detent.spring.damping": "identified"
+            },
+            "message": "Identifiability analysis detected 1 degenerate direction(s)."
+          },
+          {
+            "kind": "noisy_occluded_degradation",
+            "message": "1.5 mm pose noise + 25% occluded frames shifted active rel-RMSE from 0.000439 to 0.00971."
+          }
+        ],
+        "empirical_calibration_protocol": {
+          "distinction_note": "Results above are synthetic_recovery on Rapier3D SimEngine; empirical calibration requires physical drawer pull trials below.",
+          "sensors": [
+            "Wrist 6-axis F/T sensor (250 Hz, +/-0.1 N)",
+            "RGB-D + AprilTag 6-DoF drawer pose tracker (60 Hz, +/-1 mm)",
+            "MCAP v0 synchronized logger"
+          ],
+          "safety_envelope": {
+            "max_force_n": 35,
+            "max_velocity_ms": 0.4,
+            "emergency_stop_required": true
+          },
+          "steps": [
+            "Execute slow 0.03 m/s pull to isolate Coulomb rail friction",
+            "Execute brisk 0.20 m/s pull-and-release sweep to excite inertia, viscous damping, and soft-close detent",
+            "Validate on unseen open/close velocity profiles"
+          ]
+        }
+      },
+      "robot_dynamics_vibration": {
+        "benchmark_id": "robot_dynamics_vibration",
+        "suite_letter": "D",
+        "name": "Coupled Robot Actuator PD/Latency/Torque-Limit & FEM Structural Vibration",
+        "evaluation_kind": "synthetic_recovery",
+        "elapsed_ms": 1307.367333,
+        "clean_variant": {
+          "selected_experiment": "robot_active_chirp_saturate_impact",
+          "selected_eig_nats": 7.050199,
+          "redundant_eig_nats": 0.489778,
+          "evidence_kind": "synthetic_recovery",
+          "anti_leakage_refused": true,
+          "passive_only": {
+            "recovery": {
+              "relative_rmse": 0.293002,
+              "max_relative_error": 0.655172,
+              "per_parameter": {
+                "actuator.kp": {
+                  "truth": 65,
+                  "estimated": 65.000584,
+                  "abs_error": 0.000584,
+                  "rel_error": 9e-06
+                },
+                "actuator.latency_s": {
+                  "truth": 0.018,
+                  "estimated": 0.018001,
+                  "abs_error": 1e-06,
+                  "rel_error": 6.9e-05
+                },
+                "actuator.torque_limit_nm": {
+                  "truth": 14.5,
+                  "estimated": 24,
+                  "abs_error": 9.5,
+                  "rel_error": 0.655172
+                },
+                "structure.youngs_modulus_gpa": {
+                  "truth": 70,
+                  "estimated": 69.999653,
+                  "abs_error": 0.000347,
+                  "rel_error": 5e-06
+                },
+                "structure.modal_damping": {
+                  "truth": 0.025,
+                  "estimated": 0.025,
+                  "abs_error": 0,
+                  "rel_error": 1.5e-05
+                }
+              }
+            },
+            "identifiability": {
+              "is_full_rank": false,
+              "numerical_rank": 2,
+              "param_count": 5,
+              "condition_number": 1000000000000000,
+              "condition_number_is_infinite": true,
+              "normalized_condition_number": 1000000000000000,
+              "posterior_cov_trace": 104.614,
+              "posterior_std": {
+                "actuator.kp": 0.56356,
+                "actuator.latency_s": 0.00020227,
+                "actuator.torque_limit_nm": 10,
+                "structure.youngs_modulus_gpa": 2.0728,
+                "structure.modal_damping": 0.0012072
+              },
+              "status_by_param": {
+                "actuator.kp": "degenerate",
+                "actuator.latency_s": "identified",
+                "actuator.torque_limit_nm": "unidentified",
+                "structure.youngs_modulus_gpa": "degenerate",
+                "structure.modal_damping": "identified"
+              },
+              "degenerate_directions": [
+                {
+                  "eigenvalue": 3.169,
+                  "relative_eigenvalue": 1.085e-07,
+                  "scale_normalized": false,
+                  "involved_params": [
+                    {
+                      "id": "actuator.kp",
+                      "loading": 0.9997245218567061
+                    }
+                  ]
+                },
+                {
+                  "eigenvalue": 0.2305,
+                  "relative_eigenvalue": 7.894e-09,
+                  "scale_normalized": false,
+                  "involved_params": [
+                    {
+                      "id": "structure.youngs_modulus_gpa",
+                      "loading": 0.9997244886333948
+                    }
+                  ]
+                },
+                {
+                  "eigenvalue": 0,
+                  "relative_eigenvalue": 0,
+                  "scale_normalized": false,
+                  "involved_params": [
+                    {
+                      "id": "actuator.torque_limit_nm",
+                      "loading": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            "held_out_loss": 5939.929457
+          },
+          "active_eig": {
+            "recovery": {
+              "relative_rmse": 0.000418,
+              "max_relative_error": 0.000885,
+              "per_parameter": {
+                "actuator.kp": {
+                  "truth": 65,
+                  "estimated": 64.984704,
+                  "abs_error": 0.015296,
+                  "rel_error": 0.000235
+                },
+                "actuator.latency_s": {
+                  "truth": 0.018,
+                  "estimated": 0.018002,
+                  "abs_error": 2e-06,
+                  "rel_error": 9.7e-05
+                },
+                "actuator.torque_limit_nm": {
+                  "truth": 14.5,
+                  "estimated": 14.502127,
+                  "abs_error": 0.002127,
+                  "rel_error": 0.000147
+                },
+                "structure.youngs_modulus_gpa": {
+                  "truth": 70,
+                  "estimated": 69.994391,
+                  "abs_error": 0.005609,
+                  "rel_error": 8e-05
+                },
+                "structure.modal_damping": {
+                  "truth": 0.025,
+                  "estimated": 0.024978,
+                  "abs_error": 2.2e-05,
+                  "rel_error": 0.000885
+                }
+              }
+            },
+            "identifiability": {
+              "is_full_rank": false,
+              "numerical_rank": 2,
+              "param_count": 5,
+              "condition_number": 2558650000,
+              "condition_number_is_infinite": false,
+              "normalized_condition_number": 3.29558,
+              "posterior_cov_trace": 2.29698,
+              "posterior_std": {
+                "actuator.kp": 0.018723,
+                "actuator.latency_s": 3.5432e-05,
+                "actuator.torque_limit_nm": 0.037846,
+                "structure.youngs_modulus_gpa": 1.515,
+                "structure.modal_damping": 0.00085873
+              },
+              "status_by_param": {
+                "actuator.kp": "degenerate",
+                "actuator.latency_s": "identified",
+                "actuator.torque_limit_nm": "degenerate",
+                "structure.youngs_modulus_gpa": "degenerate",
+                "structure.modal_damping": "identified"
+              },
+              "degenerate_directions": [
+                {
+                  "eigenvalue": 2880,
+                  "relative_eigenvalue": 2.596e-06,
+                  "scale_normalized": false,
+                  "involved_params": [
+                    {
+                      "id": "actuator.kp",
+                      "loading": 0.9986024902756303
+                    }
+                  ]
+                },
+                {
+                  "eigenvalue": 696.7,
+                  "relative_eigenvalue": 6.28e-07,
+                  "scale_normalized": false,
+                  "involved_params": [
+                    {
+                      "id": "actuator.torque_limit_nm",
+                      "loading": 0.9986024605850701
+                    }
+                  ]
+                },
+                {
+                  "eigenvalue": 0.4336,
+                  "relative_eigenvalue": 3.908e-10,
+                  "scale_normalized": false,
+                  "involved_params": [
+                    {
+                      "id": "structure.youngs_modulus_gpa",
+                      "loading": 0.9999998992668239
+                    }
+                  ]
+                }
+              ]
+            },
+            "held_out_loss": 0.083631
+          },
+          "negative_results": [
+            {
+              "kind": "identifiability_degeneracy",
+              "conditionNumber": 1000000000000000,
+              "degenerateDirections": [
+                {
+                  "index": 2,
+                  "eigenvalue": 3.1688368498677923,
+                  "relativeEigenvalue": 1.0852876515478157e-07,
+                  "eigenvector": [
+                    0.9997245218567061,
+                    0.000144948285654796,
+                    0,
+                    0.023470145476764317,
+                    -0.00010797997072763821
+                  ],
+                  "involvedParams": [
+                    {
+                      "id": "actuator.kp",
+                      "loading": 0.9997245218567061
+                    }
+                  ]
+                },
+                {
+                  "index": 3,
+                  "eigenvalue": 0.23049495332050898,
+                  "relativeEigenvalue": 7.8941686945251e-09,
+                  "eigenvector": [
+                    -0.023470177962411715,
+                    -3.2500821785579367e-06,
+                    0,
+                    0.9997244886333948,
+                    -0.00031235003941335195
+                  ],
+                  "involvedParams": [
+                    {
+                      "id": "structure.youngs_modulus_gpa",
+                      "loading": 0.9997244886333948
+                    }
+                  ]
+                },
+                {
+                  "index": 4,
+                  "eigenvalue": 0,
+                  "relativeEigenvalue": 0,
+                  "eigenvector": [
+                    0,
+                    0,
+                    1,
+                    0,
+                    0
+                  ],
+                  "involvedParams": [
+                    {
+                      "id": "actuator.torque_limit_nm",
+                      "loading": 1
+                    }
+                  ]
+                }
+              ],
+              "statusByParam": {
+                "actuator.kp": "degenerate",
+                "actuator.latency_s": "identified",
+                "actuator.torque_limit_nm": "unidentified",
+                "structure.youngs_modulus_gpa": "degenerate",
+                "structure.modal_damping": "identified"
+              },
+              "message": "Identifiability analysis detected 3 degenerate direction(s)."
+            },
+            {
+              "kind": "identifiability_degeneracy",
+              "conditionNumber": 2558649603.2572627,
+              "degenerateDirections": [
+                {
+                  "index": 2,
+                  "eigenvalue": 2879.727245992397,
+                  "relativeEigenvalue": 2.5958499042699235e-06,
+                  "eigenvector": [
+                    0.9986024902756303,
+                    2.8482468808831314e-05,
+                    0.05284768505843502,
+                    0.00033707319340950284,
+                    -0.0002723411208823307
+                  ],
+                  "involvedParams": [
+                    {
+                      "id": "actuator.kp",
+                      "loading": 0.9986024902756303
+                    }
+                  ]
+                },
+                {
+                  "index": 3,
+                  "eigenvalue": 696.6945714410264,
+                  "relativeEigenvalue": 6.28015913346447e-07,
+                  "eigenvector": [
+                    -0.05284767971223897,
+                    0.0004964257199879658,
+                    0.9986024605850701,
+                    -2.0974083445550152e-05,
+                    3.980036544301163e-05
+                  ],
+                  "involvedParams": [
+                    {
+                      "id": "actuator.torque_limit_nm",
+                      "loading": 0.9986024605850701
+                    }
+                  ]
+                },
+                {
+                  "index": 4,
+                  "eigenvalue": 0.43357173565900864,
+                  "relativeEigenvalue": 3.908311629411703e-10,
+                  "eigenvector": [
+                    -0.0003377915931130759,
+                    4.1293058843148325e-09,
+                    3.1387270908771555e-06,
+                    0.9999998992668239,
+                    -0.00029555596739721363
+                  ],
+                  "involvedParams": [
+                    {
+                      "id": "structure.youngs_modulus_gpa",
+                      "loading": 0.9999998992668239
+                    }
+                  ]
+                }
+              ],
+              "statusByParam": {
+                "actuator.kp": "degenerate",
+                "actuator.latency_s": "identified",
+                "actuator.torque_limit_nm": "degenerate",
+                "structure.youngs_modulus_gpa": "degenerate",
+                "structure.modal_damping": "identified"
+              },
+              "message": "Identifiability analysis detected 3 degenerate direction(s)."
+            }
+          ]
+        },
+        "noisy_incomplete_variant": {
+          "selected_experiment": "robot_active_chirp_saturate_impact",
+          "selected_eig_nats": 8.64194,
+          "redundant_eig_nats": 2.118968,
+          "evidence_kind": "synthetic_recovery",
+          "anti_leakage_refused": true,
+          "passive_only": {
+            "recovery": {
+              "relative_rmse": 0.293022,
+              "max_relative_error": 0.655172,
+              "per_parameter": {
+                "actuator.kp": {
+                  "truth": 65,
+                  "estimated": 64.982486,
+                  "abs_error": 0.017514,
+                  "rel_error": 0.000269
+                },
+                "actuator.latency_s": {
+                  "truth": 0.018,
+                  "estimated": 0.018053,
+                  "abs_error": 5.3e-05,
+                  "rel_error": 0.00293
+                },
+                "actuator.torque_limit_nm": {
+                  "truth": 14.5,
+                  "estimated": 24,
+                  "abs_error": 9.5,
+                  "rel_error": 0.655172
+                },
+                "structure.youngs_modulus_gpa": {
+                  "truth": 70,
+                  "estimated": 70.064937,
+                  "abs_error": 0.064937,
+                  "rel_error": 0.000928
+                },
+                "structure.modal_damping": {
+                  "truth": 0.025,
+                  "estimated": 0.024822,
+                  "abs_error": 0.000178,
+                  "rel_error": 0.007106
+                }
+              }
+            },
+            "identifiability": {
+              "is_full_rank": false,
+              "numerical_rank": 2,
+              "param_count": 5,
+              "condition_number": 1000000000000000,
+              "condition_number_is_infinite": true,
+              "normalized_condition_number": 1000000000000000,
+              "posterior_cov_trace": 161.024,
+              "posterior_std": {
+                "actuator.kp": 0.5381,
+                "actuator.latency_s": 0.00020066,
+                "actuator.torque_limit_nm": 10,
+                "structure.youngs_modulus_gpa": 7.7933,
+                "structure.modal_damping": 0.0075869
+              },
+              "status_by_param": {
+                "actuator.kp": "degenerate",
+                "actuator.latency_s": "identified",
+                "actuator.torque_limit_nm": "unidentified",
+                "structure.youngs_modulus_gpa": "degenerate",
+                "structure.modal_damping": "identified"
+              },
+              "degenerate_directions": [
+                {
+                  "eigenvalue": 3.463,
+                  "relative_eigenvalue": 1.185e-07,
+                  "scale_normalized": false,
+                  "involved_params": [
+                    {
+                      "id": "actuator.kp",
+                      "loading": 0.9999919504384375
+                    }
+                  ]
+                },
+                {
+                  "eigenvalue": 0.01395,
+                  "relative_eigenvalue": 4.772e-10,
+                  "scale_normalized": false,
+                  "involved_params": [
+                    {
+                      "id": "structure.youngs_modulus_gpa",
+                      "loading": 0.9999916765381686
+                    }
+                  ]
+                },
+                {
+                  "eigenvalue": 0,
+                  "relative_eigenvalue": 0,
+                  "scale_normalized": false,
+                  "involved_params": [
+                    {
+                      "id": "actuator.torque_limit_nm",
+                      "loading": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            "held_out_loss": 6135.770361
+          },
+          "active_eig": {
+            "recovery": {
+              "relative_rmse": 0.014772,
+              "max_relative_error": 0.031622,
+              "per_parameter": {
+                "actuator.kp": {
+                  "truth": 65,
+                  "estimated": 64.967757,
+                  "abs_error": 0.032243,
+                  "rel_error": 0.000496
+                },
+                "actuator.latency_s": {
+                  "truth": 0.018,
+                  "estimated": 0.018021,
+                  "abs_error": 2.1e-05,
+                  "rel_error": 0.001163
+                },
+                "actuator.torque_limit_nm": {
+                  "truth": 14.5,
+                  "estimated": 14.492895,
+                  "abs_error": 0.007105,
+                  "rel_error": 0.00049
+                },
+                "structure.youngs_modulus_gpa": {
+                  "truth": 70,
+                  "estimated": 70.66112,
+                  "abs_error": 0.66112,
+                  "rel_error": 0.009445
+                },
+                "structure.modal_damping": {
+                  "truth": 0.025,
+                  "estimated": 0.024209,
+                  "abs_error": 0.000791,
+                  "rel_error": 0.031622
+                }
+              }
+            },
+            "identifiability": {
+              "is_full_rank": false,
+              "numerical_rank": 1,
+              "param_count": 5,
+              "condition_number": 9367450000,
+              "condition_number_is_infinite": false,
+              "normalized_condition_number": 4.72108,
+              "posterior_cov_trace": 8.26261,
+              "posterior_std": {
+                "actuator.kp": 0.067784,
+                "actuator.latency_s": 3.5251e-05,
+                "actuator.torque_limit_nm": 0.037128,
+                "structure.youngs_modulus_gpa": 2.8734,
+                "structure.modal_damping": 0.0047942
+              },
+              "status_by_param": {
+                "actuator.kp": "degenerate",
+                "actuator.latency_s": "identified",
+                "actuator.torque_limit_nm": "degenerate",
+                "structure.youngs_modulus_gpa": "degenerate",
+                "structure.modal_damping": "degenerate"
+              },
+              "degenerate_directions": [
+                {
+                  "eigenvalue": 73200,
+                  "relative_eigenvalue": 6.604e-05,
+                  "scale_normalized": false,
+                  "involved_params": [
+                    {
+                      "id": "structure.modal_damping",
+                      "loading": 0.999998097749767
+                    }
+                  ]
+                },
+                {
+                  "eigenvalue": 729.5,
+                  "relative_eigenvalue": 6.581e-07,
+                  "scale_normalized": false,
+                  "involved_params": [
+                    {
+                      "id": "actuator.torque_limit_nm",
+                      "loading": 0.9995169997705935
+                    }
+                  ]
+                },
+                {
+                  "eigenvalue": 217.9,
+                  "relative_eigenvalue": 1.966e-07,
+                  "scale_normalized": false,
+                  "involved_params": [
+                    {
+                      "id": "actuator.kp",
+                      "loading": 0.9995181412708387
+                    }
+                  ]
+                },
+                {
+                  "eigenvalue": 0.1183,
+                  "relative_eigenvalue": 1.068e-10,
+                  "scale_normalized": false,
+                  "involved_params": [
+                    {
+                      "id": "structure.youngs_modulus_gpa",
+                      "loading": 0.9999985949665222
+                    }
+                  ]
+                }
+              ]
+            },
+            "held_out_loss": 229.805137
+          },
+          "negative_results": [
+            {
+              "kind": "identifiability_degeneracy",
+              "conditionNumber": 1000000000000000,
+              "degenerateDirections": [
+                {
+                  "index": 2,
+                  "eigenvalue": 3.4629594476504213,
+                  "relativeEigenvalue": 1.1848541645807337e-07,
+                  "eigenvector": [
+                    0.9999919504384375,
+                    0.00014461762956187368,
+                    0,
+                    0.003989953166679306,
+                    0.0003980173345463022
+                  ],
+                  "involvedParams": [
+                    {
+                      "id": "actuator.kp",
+                      "loading": 0.9999919504384375
+                    }
+                  ]
+                },
+                {
+                  "index": 3,
+                  "eigenvalue": 0.013946497430999847,
+                  "relativeEigenvalue": 4.771804525070718e-10,
+                  "eigenvector": [
+                    -0.003989611957071898,
+                    -5.71703642851588e-07,
+                    0,
+                    0.9999916765381686,
+                    -0.0008543128744367305
+                  ],
+                  "involvedParams": [
+                    {
+                      "id": "structure.youngs_modulus_gpa",
+                      "loading": 0.9999916765381686
+                    }
+                  ]
+                },
+                {
+                  "index": 4,
+                  "eigenvalue": 0,
+                  "relativeEigenvalue": 0,
+                  "eigenvector": [
+                    0,
+                    0,
+                    1,
+                    0,
+                    0
+                  ],
+                  "involvedParams": [
+                    {
+                      "id": "actuator.torque_limit_nm",
+                      "loading": 1
+                    }
+                  ]
+                }
+              ],
+              "statusByParam": {
+                "actuator.kp": "degenerate",
+                "actuator.latency_s": "identified",
+                "actuator.torque_limit_nm": "unidentified",
+                "structure.youngs_modulus_gpa": "degenerate",
+                "structure.modal_damping": "identified"
+              },
+              "message": "Identifiability analysis detected 3 degenerate direction(s)."
+            },
+            {
+              "kind": "identifiability_degeneracy",
+              "conditionNumber": 9367450758.906086,
+              "degenerateDirections": [
+                {
+                  "index": 1,
+                  "eigenvalue": 73204.22417841214,
+                  "relativeEigenvalue": 6.604299048706916e-05,
+                  "eigenvector": [
+                    -4.996836985239762e-05,
+                    8.339036530366486e-06,
+                    0.0016237998694884454,
+                    0.0010794463645389764,
+                    0.999998097749767
+                  ],
+                  "involvedParams": [
+                    {
+                      "id": "structure.modal_damping",
+                      "loading": 0.999998097749767
+                    }
+                  ]
+                },
+                {
+                  "index": 2,
+                  "eigenvalue": 729.4586052135995,
+                  "relativeEigenvalue": 6.580990136227608e-07,
+                  "eigenvector": [
+                    0.031022362228631955,
+                    0.000496962736887502,
+                    0.9995169997705935,
+                    0.0007082273505549676,
+                    -0.0016222371604396942
+                  ],
+                  "involvedParams": [
+                    {
+                      "id": "actuator.torque_limit_nm",
+                      "loading": 0.9995169997705935
+                    }
+                  ]
+                },
+                {
+                  "index": 3,
+                  "eigenvalue": 217.92713517095714,
+                  "relativeEigenvalue": 1.9660832249095958e-07,
+                  "eigenvector": [
+                    0.9995181412708387,
+                    -1.3113640355613837e-05,
+                    -0.031021468816283183,
+                    -0.0010692401730357072,
+                    0.00010147143896921962
+                  ],
+                  "involvedParams": [
+                    {
+                      "id": "actuator.kp",
+                      "loading": 0.9995181412708387
+                    }
+                  ]
+                },
+                {
+                  "index": 4,
+                  "eigenvalue": 0.11832812781736128,
+                  "relativeEigenvalue": 1.0675262947598117e-10,
+                  "eigenvector": [
+                    0.0010468094738633126,
+                    -3.620612769119407e-07,
+                    -0.0007428085322294184,
+                    0.9999985949665222,
+                    -0.001078188416084976
+                  ],
+                  "involvedParams": [
+                    {
+                      "id": "structure.youngs_modulus_gpa",
+                      "loading": 0.9999985949665222
+                    }
+                  ]
+                }
+              ],
+              "statusByParam": {
+                "actuator.kp": "degenerate",
+                "actuator.latency_s": "identified",
+                "actuator.torque_limit_nm": "degenerate",
+                "structure.youngs_modulus_gpa": "degenerate",
+                "structure.modal_damping": "degenerate"
+              },
+              "message": "Identifiability analysis detected 4 degenerate direction(s)."
+            }
+          ]
+        },
+        "identifiability_warnings": [
+          "Small-amplitude low-torque step excitation never reaches actuator torque saturation, leaving actuator.torque_limit_nm strictly unidentified.",
+          "Dropping the acoustic modality in the noisy/incomplete variant degrades structural damping recovery (relies solely on noisy tip IMU)."
+        ],
+        "negative_results": [
+          {
+            "kind": "identifiability_degeneracy",
+            "conditionNumber": 1000000000000000,
+            "degenerateDirections": [
+              {
+                "index": 2,
+                "eigenvalue": 3.1688368498677923,
+                "relativeEigenvalue": 1.0852876515478157e-07,
+                "eigenvector": [
+                  0.9997245218567061,
+                  0.000144948285654796,
+                  0,
+                  0.023470145476764317,
+                  -0.00010797997072763821
+                ],
+                "involvedParams": [
+                  {
+                    "id": "actuator.kp",
+                    "loading": 0.9997245218567061
+                  }
+                ]
+              },
+              {
+                "index": 3,
+                "eigenvalue": 0.23049495332050898,
+                "relativeEigenvalue": 7.8941686945251e-09,
+                "eigenvector": [
+                  -0.023470177962411715,
+                  -3.2500821785579367e-06,
+                  0,
+                  0.9997244886333948,
+                  -0.00031235003941335195
+                ],
+                "involvedParams": [
+                  {
+                    "id": "structure.youngs_modulus_gpa",
+                    "loading": 0.9997244886333948
+                  }
+                ]
+              },
+              {
+                "index": 4,
+                "eigenvalue": 0,
+                "relativeEigenvalue": 0,
+                "eigenvector": [
+                  0,
+                  0,
+                  1,
+                  0,
+                  0
+                ],
+                "involvedParams": [
+                  {
+                    "id": "actuator.torque_limit_nm",
+                    "loading": 1
+                  }
+                ]
+              }
+            ],
+            "statusByParam": {
+              "actuator.kp": "degenerate",
+              "actuator.latency_s": "identified",
+              "actuator.torque_limit_nm": "unidentified",
+              "structure.youngs_modulus_gpa": "degenerate",
+              "structure.modal_damping": "identified"
+            },
+            "message": "Identifiability analysis detected 3 degenerate direction(s)."
+          },
+          {
+            "kind": "identifiability_degeneracy",
+            "conditionNumber": 2558649603.2572627,
+            "degenerateDirections": [
+              {
+                "index": 2,
+                "eigenvalue": 2879.727245992397,
+                "relativeEigenvalue": 2.5958499042699235e-06,
+                "eigenvector": [
+                  0.9986024902756303,
+                  2.8482468808831314e-05,
+                  0.05284768505843502,
+                  0.00033707319340950284,
+                  -0.0002723411208823307
+                ],
+                "involvedParams": [
+                  {
+                    "id": "actuator.kp",
+                    "loading": 0.9986024902756303
+                  }
+                ]
+              },
+              {
+                "index": 3,
+                "eigenvalue": 696.6945714410264,
+                "relativeEigenvalue": 6.28015913346447e-07,
+                "eigenvector": [
+                  -0.05284767971223897,
+                  0.0004964257199879658,
+                  0.9986024605850701,
+                  -2.0974083445550152e-05,
+                  3.980036544301163e-05
+                ],
+                "involvedParams": [
+                  {
+                    "id": "actuator.torque_limit_nm",
+                    "loading": 0.9986024605850701
+                  }
+                ]
+              },
+              {
+                "index": 4,
+                "eigenvalue": 0.43357173565900864,
+                "relativeEigenvalue": 3.908311629411703e-10,
+                "eigenvector": [
+                  -0.0003377915931130759,
+                  4.1293058843148325e-09,
+                  3.1387270908771555e-06,
+                  0.9999998992668239,
+                  -0.00029555596739721363
+                ],
+                "involvedParams": [
+                  {
+                    "id": "structure.youngs_modulus_gpa",
+                    "loading": 0.9999998992668239
+                  }
+                ]
+              }
+            ],
+            "statusByParam": {
+              "actuator.kp": "degenerate",
+              "actuator.latency_s": "identified",
+              "actuator.torque_limit_nm": "degenerate",
+              "structure.youngs_modulus_gpa": "degenerate",
+              "structure.modal_damping": "identified"
+            },
+            "message": "Identifiability analysis detected 3 degenerate direction(s)."
+          },
+          {
+            "kind": "missing_acoustic_modality_degradation",
+            "message": "Dropping acoustic sensing + adding encoder/IMU noise shifted active rel-RMSE from 0.000418 to 0.014772."
+          }
+        ],
+        "empirical_calibration_protocol": {
+          "distinction_note": "Results above are synthetic_recovery using StructuralVibrationEngine + FEM beam; empirical calibration requires physical robot identification below.",
+          "sensors": [
+            "Joint optical encoder (1 kHz, 16-bit)",
+            "Phase current / torque sensor (1 kHz)",
+            "End-effector 3-axis MEMS IMU (1 kHz)",
+            "Near-field condenser mic (48 kHz)"
+          ],
+          "safety_envelope": {
+            "max_force_n": 40,
+            "max_velocity_ms": 1.2,
+            "emergency_stop_required": true
+          },
+          "steps": [
+            "Run low-amplitude step to estimate baseline kp and latency safely",
+            "Run bounded chirp + torque-limited ramp inside cleared workspace envelope",
+            "Apply soft rubber modal tap to arm link for structural frequency/damping verification"
+          ]
+        }
+      },
+      "scientific_industrial": {
+        "benchmark_id": "scientific_industrial",
+        "suite_letter": "E",
+        "name": "Scientific Lab Equipment (Pipette FluidTransfer + Breadboard MNA + Balance)",
+        "evaluation_kind": "synthetic_recovery",
+        "elapsed_ms": 8.094792,
+        "clean_variant": {
+          "selected_experiment": "sci_active_multi_voltage_meniscus_calweight",
+          "selected_eig_nats": 10.754877,
+          "redundant_eig_nats": 1.384782,
+          "evidence_kind": "synthetic_recovery",
+          "anti_leakage_refused": true,
+          "downstream_checks": {
+            "reverse_polarity_led_stays_off": true,
+            "pipette_exact_volume_conservation": true
+          },
+          "passive_only": {
+            "recovery": {
+              "relative_rmse": 0.26226,
+              "max_relative_error": 0.470588,
+              "per_parameter": {
+                "circuit.series_r_ohm": {
+                  "truth": 330,
+                  "estimated": 329.999431,
+                  "abs_error": 0.000569,
+                  "rel_error": 2e-06
+                },
+                "circuit.led_vf_v": {
+                  "truth": 2.05,
+                  "estimated": 2.049998,
+                  "abs_error": 2e-06,
+                  "rel_error": 1e-06
+                },
+                "pipette.meniscus_ul": {
+                  "truth": 3.4,
+                  "estimated": 1.8,
+                  "abs_error": 1.6,
+                  "rel_error": 0.470588
+                },
+                "pipette.fluid_resistance": {
+                  "truth": 1.85,
+                  "estimated": 1.849994,
+                  "abs_error": 6e-06,
+                  "rel_error": 3e-06
+                },
+                "balance.stiffness_n_m": {
+                  "truth": 420,
+                  "estimated": 290.129404,
+                  "abs_error": 129.870596,
+                  "rel_error": 0.309216
+                },
+                "balance.tare_mass_g": {
+                  "truth": 12.5,
+                  "estimated": 8.6348,
+                  "abs_error": 3.8652,
+                  "rel_error": 0.309216
+                }
+              }
+            },
+            "identifiability": {
+              "is_full_rank": false,
+              "numerical_rank": 3,
+              "param_count": 6,
+              "condition_number": 1000000000000000,
+              "condition_number_is_infinite": true,
+              "normalized_condition_number": 1000000000000000,
+              "posterior_cov_trace": 17564.6,
+              "posterior_std": {
+                "circuit.series_r_ohm": 6.1467,
+                "circuit.led_vf_v": 0.020038,
+                "pipette.meniscus_ul": 2,
+                "pipette.fluid_resistance": 0.049957,
+                "balance.stiffness_n_m": 132.32,
+                "balance.tare_mass_g": 3.9406
+              },
+              "status_by_param": {
+                "circuit.series_r_ohm": "degenerate",
+                "circuit.led_vf_v": "identified",
+                "pipette.meniscus_ul": "unidentified",
+                "pipette.fluid_resistance": "identified",
+                "balance.stiffness_n_m": "degenerate",
+                "balance.tare_mass_g": "degenerate"
+              },
+              "degenerate_directions": [
+                {
+                  "eigenvalue": 0.02641,
+                  "relative_eigenvalue": 9.641e-06,
+                  "scale_normalized": false,
+                  "involved_params": [
+                    {
+                      "id": "circuit.series_r_ohm",
+                      "loading": 0.999999508327937
+                    }
+                  ]
+                },
+                {
+                  "eigenvalue": 0,
+                  "relative_eigenvalue": 0,
+                  "scale_normalized": false,
+                  "involved_params": [
+                    {
+                      "id": "pipette.meniscus_ul",
+                      "loading": 1
+                    }
+                  ]
+                },
+                {
+                  "eigenvalue": 0,
+                  "relative_eigenvalue": 0,
+                  "scale_normalized": false,
+                  "involved_params": [
+                    {
+                      "id": "balance.stiffness_n_m",
+                      "loading": 0.999557405350116
+                    }
+                  ]
+                }
+              ]
+            },
+            "held_out_loss": 12331.292091
+          },
+          "active_eig": {
+            "recovery": {
+              "relative_rmse": 8e-06,
+              "max_relative_error": 1.8e-05,
+              "per_parameter": {
+                "circuit.series_r_ohm": {
+                  "truth": 330,
+                  "estimated": 329.999957,
+                  "abs_error": 4.3e-05,
+                  "rel_error": 0
+                },
+                "circuit.led_vf_v": {
+                  "truth": 2.05,
+                  "estimated": 2.049999,
+                  "abs_error": 1e-06,
+                  "rel_error": 0
+                },
+                "pipette.meniscus_ul": {
+                  "truth": 3.4,
+                  "estimated": 3.399938,
+                  "abs_error": 6.2e-05,
+                  "rel_error": 1.8e-05
+                },
+                "pipette.fluid_resistance": {
+                  "truth": 1.85,
+                  "estimated": 1.849999,
+                  "abs_error": 1e-06,
+                  "rel_error": 0
+                },
+                "balance.stiffness_n_m": {
+                  "truth": 420,
+                  "estimated": 419.99962,
+                  "abs_error": 0.00038,
+                  "rel_error": 1e-06
+                },
+                "balance.tare_mass_g": {
+                  "truth": 12.5,
+                  "estimated": 12.499925,
+                  "abs_error": 7.5e-05,
+                  "rel_error": 6e-06
+                }
+              }
+            },
+            "identifiability": {
+              "is_full_rank": false,
+              "numerical_rank": 4,
+              "param_count": 6,
+              "condition_number": 46398.5,
+              "condition_number_is_infinite": false,
+              "normalized_condition_number": 11.2864,
+              "posterior_cov_trace": 7.94522,
+              "posterior_std": {
+                "circuit.series_r_ohm": 1.9105,
+                "circuit.led_vf_v": 0.0099156,
+                "pipette.meniscus_ul": 0.17609,
+                "pipette.fluid_resistance": 0.018378,
+                "balance.stiffness_n_m": 2.033,
+                "balance.tare_mass_g": 0.36122
+              },
+              "status_by_param": {
+                "circuit.series_r_ohm": "degenerate",
+                "circuit.led_vf_v": "identified",
+                "pipette.meniscus_ul": "identified",
+                "pipette.fluid_resistance": "identified",
+                "balance.stiffness_n_m": "degenerate",
+                "balance.tare_mass_g": "identified"
+              },
+              "degenerate_directions": [
+                {
+                  "eigenvalue": 0.2739,
+                  "relative_eigenvalue": 2.499e-05,
+                  "scale_normalized": false,
+                  "involved_params": [
+                    {
+                      "id": "circuit.series_r_ohm",
+                      "loading": 0.9999990269478325
+                    }
+                  ]
+                },
+                {
+                  "eigenvalue": 0.2362,
+                  "relative_eigenvalue": 2.155e-05,
+                  "scale_normalized": false,
+                  "involved_params": [
+                    {
+                      "id": "balance.stiffness_n_m",
+                      "loading": 0.9889075852567933
+                    }
+                  ]
+                }
+              ]
+            },
+            "held_out_loss": 0
+          },
+          "negative_results": [
+            {
+              "kind": "identifiability_degeneracy",
+              "conditionNumber": 1000000000000000,
+              "degenerateDirections": [
+                {
+                  "index": 3,
+                  "eigenvalue": 0.02641250083441026,
+                  "relativeEigenvalue": 9.641094057208885e-06,
+                  "eigenvector": [
+                    0.999999508327937,
+                    -0.0009916369718513886,
+                    0,
+                    0,
+                    0,
+                    0
+                  ],
+                  "involvedParams": [
+                    {
+                      "id": "circuit.series_r_ohm",
+                      "loading": 0.999999508327937
+                    }
+                  ]
+                },
+                {
+                  "index": 4,
+                  "eigenvalue": 0,
+                  "relativeEigenvalue": 0,
+                  "eigenvector": [
+                    0,
+                    0,
+                    1,
+                    0,
+                    0,
+                    0
+                  ],
+                  "involvedParams": [
+                    {
+                      "id": "pipette.meniscus_ul",
+                      "loading": 1
+                    }
+                  ]
+                },
+                {
+                  "index": 5,
+                  "eigenvalue": 0,
+                  "relativeEigenvalue": 0,
+                  "eigenvector": [
+                    0,
+                    0,
+                    0,
+                    0,
+                    0.999557405350116,
+                    0.029748838796567294
+                  ],
+                  "involvedParams": [
+                    {
+                      "id": "balance.stiffness_n_m",
+                      "loading": 0.999557405350116
+                    }
+                  ]
+                }
+              ],
+              "statusByParam": {
+                "circuit.series_r_ohm": "degenerate",
+                "circuit.led_vf_v": "identified",
+                "pipette.meniscus_ul": "unidentified",
+                "pipette.fluid_resistance": "identified",
+                "balance.stiffness_n_m": "degenerate",
+                "balance.tare_mass_g": "degenerate"
+              },
+              "message": "Identifiability analysis detected 3 degenerate direction(s)."
+            },
+            {
+              "kind": "identifiability_degeneracy",
+              "conditionNumber": 46398.52987708754,
+              "degenerateDirections": [
+                {
+                  "index": 4,
+                  "eigenvalue": 0.27390053613747495,
+                  "relativeEigenvalue": 2.4994785982354998e-05,
+                  "eigenvector": [
+                    0.9999990269478325,
+                    -0.0013950280959065507,
+                    0,
+                    0,
+                    0,
+                    0
+                  ],
+                  "involvedParams": [
+                    {
+                      "id": "circuit.series_r_ohm",
+                      "loading": 0.9999990269478325
+                    }
+                  ]
+                },
+                {
+                  "index": 5,
+                  "eigenvalue": 0.23617789069510042,
+                  "relativeEigenvalue": 2.155240699757211e-05,
+                  "eigenvector": [
+                    0,
+                    0,
+                    0,
+                    0,
+                    0.9889075852567933,
+                    0.14853211040572395
+                  ],
+                  "involvedParams": [
+                    {
+                      "id": "balance.stiffness_n_m",
+                      "loading": 0.9889075852567933
+                    }
+                  ]
+                }
+              ],
+              "statusByParam": {
+                "circuit.series_r_ohm": "degenerate",
+                "circuit.led_vf_v": "identified",
+                "pipette.meniscus_ul": "identified",
+                "pipette.fluid_resistance": "identified",
+                "balance.stiffness_n_m": "degenerate",
+                "balance.tare_mass_g": "identified"
+              },
+              "message": "Identifiability analysis detected 2 degenerate direction(s)."
+            }
+          ]
+        },
+        "noisy_incomplete_variant": {
+          "selected_experiment": "sci_active_multi_voltage_meniscus_calweight",
+          "selected_eig_nats": 9.751053,
+          "redundant_eig_nats": 1.038643,
+          "evidence_kind": "synthetic_recovery",
+          "anti_leakage_refused": true,
+          "downstream_checks": {
+            "reverse_polarity_led_stays_off": true,
+            "pipette_exact_volume_conservation": true
+          },
+          "passive_only": {
+            "recovery": {
+              "relative_rmse": 0.304684,
+              "max_relative_error": 0.470588,
+              "per_parameter": {
+                "circuit.series_r_ohm": {
+                  "truth": 330,
+                  "estimated": 329.723341,
+                  "abs_error": 0.276659,
+                  "rel_error": 0.000838
+                },
+                "circuit.led_vf_v": {
+                  "truth": 2.05,
+                  "estimated": 2.043764,
+                  "abs_error": 0.006236,
+                  "rel_error": 0.003042
+                },
+                "pipette.meniscus_ul": {
+                  "truth": 3.4,
+                  "estimated": 1.8,
+                  "abs_error": 1.6,
+                  "rel_error": 0.470588
+                },
+                "pipette.fluid_resistance": {
+                  "truth": 1.85,
+                  "estimated": 1.15,
+                  "abs_error": 0.7,
+                  "rel_error": 0.378378
+                },
+                "balance.stiffness_n_m": {
+                  "truth": 420,
+                  "estimated": 290.918424,
+                  "abs_error": 129.081576,
+                  "rel_error": 0.307337
+                },
+                "balance.tare_mass_g": {
+                  "truth": 12.5,
+                  "estimated": 8.588783,
+                  "abs_error": 3.911217,
+                  "rel_error": 0.312897
+                }
+              }
+            },
+            "identifiability": {
+              "is_full_rank": false,
+              "numerical_rank": 2,
+              "param_count": 6,
+              "condition_number": 1000000000000000,
+              "condition_number_is_infinite": true,
+              "normalized_condition_number": 1000000000000000,
+              "posterior_cov_trace": 17654.6,
+              "posterior_std": {
+                "circuit.series_r_ohm": 6.1244,
+                "circuit.led_vf_v": 0.020038,
+                "pipette.meniscus_ul": 2,
+                "pipette.fluid_resistance": 1.2,
+                "balance.stiffness_n_m": 132.65,
+                "balance.tare_mass_g": 3.919
+              },
+              "status_by_param": {
+                "circuit.series_r_ohm": "degenerate",
+                "circuit.led_vf_v": "identified",
+                "pipette.meniscus_ul": "unidentified",
+                "pipette.fluid_resistance": "unidentified",
+                "balance.stiffness_n_m": "degenerate",
+                "balance.tare_mass_g": "degenerate"
+              },
+              "degenerate_directions": [
+                {
+                  "eigenvalue": 0.02661,
+                  "relative_eigenvalue": 9.71e-06,
+                  "scale_normalized": false,
+                  "involved_params": [
+                    {
+                      "id": "circuit.series_r_ohm",
+                      "loading": 0.9999995038305655
+                    }
+                  ]
+                },
+                {
+                  "eigenvalue": 0,
+                  "relative_eigenvalue": 0,
+                  "scale_normalized": false,
+                  "involved_params": [
+                    {
+                      "id": "pipette.meniscus_ul",
+                      "loading": 1
+                    }
+                  ]
+                },
+                {
+                  "eigenvalue": 0,
+                  "relative_eigenvalue": 0,
+                  "scale_normalized": false,
+                  "involved_params": [
+                    {
+                      "id": "pipette.fluid_resistance",
+                      "loading": 1
+                    }
+                  ]
+                },
+                {
+                  "eigenvalue": 0,
+                  "relative_eigenvalue": 0,
+                  "scale_normalized": false,
+                  "involved_params": [
+                    {
+                      "id": "balance.stiffness_n_m",
+                      "loading": 0.9995644776358589
+                    }
+                  ]
+                }
+              ]
+            },
+            "held_out_loss": 12429.865629
+          },
+          "active_eig": {
+            "recovery": {
+              "relative_rmse": 0.154885,
+              "max_relative_error": 0.378378,
+              "per_parameter": {
+                "circuit.series_r_ohm": {
+                  "truth": 330,
+                  "estimated": 329.960688,
+                  "abs_error": 0.039312,
+                  "rel_error": 0.000119
+                },
+                "circuit.led_vf_v": {
+                  "truth": 2.05,
+                  "estimated": 2.047263,
+                  "abs_error": 0.002737,
+                  "rel_error": 0.001335
+                },
+                "pipette.meniscus_ul": {
+                  "truth": 3.4,
+                  "estimated": 3.46457,
+                  "abs_error": 0.06457,
+                  "rel_error": 0.018991
+                },
+                "pipette.fluid_resistance": {
+                  "truth": 1.85,
+                  "estimated": 1.15,
+                  "abs_error": 0.7,
+                  "rel_error": 0.378378
+                },
+                "balance.stiffness_n_m": {
+                  "truth": 420,
+                  "estimated": 417.858878,
+                  "abs_error": 2.141122,
+                  "rel_error": 0.005098
+                },
+                "balance.tare_mass_g": {
+                  "truth": 12.5,
+                  "estimated": 12.257359,
+                  "abs_error": 0.242641,
+                  "rel_error": 0.019411
+                }
+              }
+            },
+            "identifiability": {
+              "is_full_rank": false,
+              "numerical_rank": 3,
+              "param_count": 6,
+              "condition_number": 1000000000000000,
+              "condition_number_is_infinite": true,
+              "normalized_condition_number": 1000000000000000,
+              "posterior_cov_trace": 9.2941,
+              "posterior_std": {
+                "circuit.series_r_ohm": 1.9092,
+                "circuit.led_vf_v": 0.0099157,
+                "pipette.meniscus_ul": 0.17609,
+                "pipette.fluid_resistance": 1.2,
+                "balance.stiffness_n_m": 2.0124,
+                "balance.tare_mass_g": 0.35841
+              },
+              "status_by_param": {
+                "circuit.series_r_ohm": "degenerate",
+                "circuit.led_vf_v": "identified",
+                "pipette.meniscus_ul": "identified",
+                "pipette.fluid_resistance": "unidentified",
+                "balance.stiffness_n_m": "degenerate",
+                "balance.tare_mass_g": "identified"
+              },
+              "degenerate_directions": [
+                {
+                  "eigenvalue": 0.2743,
+                  "relative_eigenvalue": 2.503e-05,
+                  "scale_normalized": false,
+                  "involved_params": [
+                    {
+                      "id": "circuit.series_r_ohm",
+                      "loading": 0.9999990249871723
+                    }
+                  ]
+                },
+                {
+                  "eigenvalue": 0.241,
+                  "relative_eigenvalue": 2.2e-05,
+                  "scale_normalized": false,
+                  "involved_params": [
+                    {
+                      "id": "balance.stiffness_n_m",
+                      "loading": 0.9888788214682251
+                    }
+                  ]
+                },
+                {
+                  "eigenvalue": 0,
+                  "relative_eigenvalue": 0,
+                  "scale_normalized": false,
+                  "involved_params": [
+                    {
+                      "id": "pipette.fluid_resistance",
+                      "loading": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            "held_out_loss": 387.237955
+          },
+          "negative_results": [
+            {
+              "kind": "identifiability_degeneracy",
+              "conditionNumber": 1000000000000000,
+              "degenerateDirections": [
+                {
+                  "index": 2,
+                  "eigenvalue": 0.026605621959429747,
+                  "relativeEigenvalue": 9.709782445848393e-06,
+                  "eigenvector": [
+                    0.9999995038305655,
+                    -0.000996161946033695,
+                    0,
+                    0,
+                    0,
+                    0
+                  ],
+                  "involvedParams": [
+                    {
+                      "id": "circuit.series_r_ohm",
+                      "loading": 0.9999995038305655
+                    }
+                  ]
+                },
+                {
+                  "index": 3,
+                  "eigenvalue": 0,
+                  "relativeEigenvalue": 0,
+                  "eigenvector": [
+                    0,
+                    0,
+                    1,
+                    0,
+                    0,
+                    0
+                  ],
+                  "involvedParams": [
+                    {
+                      "id": "pipette.meniscus_ul",
+                      "loading": 1
+                    }
+                  ]
+                },
+                {
+                  "index": 4,
+                  "eigenvalue": 0,
+                  "relativeEigenvalue": 0,
+                  "eigenvector": [
+                    0,
+                    0,
+                    0,
+                    1,
+                    0,
+                    0
+                  ],
+                  "involvedParams": [
+                    {
+                      "id": "pipette.fluid_resistance",
+                      "loading": 1
+                    }
+                  ]
+                },
+                {
+                  "index": 5,
+                  "eigenvalue": 0,
+                  "relativeEigenvalue": 0,
+                  "eigenvector": [
+                    0,
+                    0,
+                    0,
+                    0,
+                    0.9995644776358589,
+                    0.029510253278357015
+                  ],
+                  "involvedParams": [
+                    {
+                      "id": "balance.stiffness_n_m",
+                      "loading": 0.9995644776358589
+                    }
+                  ]
+                }
+              ],
+              "statusByParam": {
+                "circuit.series_r_ohm": "degenerate",
+                "circuit.led_vf_v": "identified",
+                "pipette.meniscus_ul": "unidentified",
+                "pipette.fluid_resistance": "unidentified",
+                "balance.stiffness_n_m": "degenerate",
+                "balance.tare_mass_g": "degenerate"
+              },
+              "message": "Identifiability analysis detected 4 degenerate direction(s)."
+            },
+            {
+              "kind": "identifiability_degeneracy",
+              "conditionNumber": 1000000000000000,
+              "degenerateDirections": [
+                {
+                  "index": 3,
+                  "eigenvalue": 0.27429754474203466,
+                  "relativeEigenvalue": 2.5030353974305748e-05,
+                  "eigenvector": [
+                    0.9999990249871723,
+                    -0.0013964328501250441,
+                    0,
+                    0,
+                    0,
+                    0
+                  ],
+                  "involvedParams": [
+                    {
+                      "id": "circuit.series_r_ohm",
+                      "loading": 0.9999990249871723
+                    }
+                  ]
+                },
+                {
+                  "index": 4,
+                  "eigenvalue": 0.241041691670709,
+                  "relativeEigenvalue": 2.1995672147767242e-05,
+                  "eigenvector": [
+                    0,
+                    0,
+                    0,
+                    0,
+                    0.9888788214682251,
+                    0.14872348991203072
+                  ],
+                  "involvedParams": [
+                    {
+                      "id": "balance.stiffness_n_m",
+                      "loading": 0.9888788214682251
+                    }
+                  ]
+                },
+                {
+                  "index": 5,
+                  "eigenvalue": 0,
+                  "relativeEigenvalue": 0,
+                  "eigenvector": [
+                    0,
+                    0,
+                    0,
+                    1,
+                    0,
+                    0
+                  ],
+                  "involvedParams": [
+                    {
+                      "id": "pipette.fluid_resistance",
+                      "loading": 1
+                    }
+                  ]
+                }
+              ],
+              "statusByParam": {
+                "circuit.series_r_ohm": "degenerate",
+                "circuit.led_vf_v": "identified",
+                "pipette.meniscus_ul": "identified",
+                "pipette.fluid_resistance": "unidentified",
+                "balance.stiffness_n_m": "degenerate",
+                "balance.tare_mass_g": "identified"
+              },
+              "message": "Identifiability analysis detected 3 degenerate direction(s)."
+            }
+          ]
+        },
+        "identifiability_warnings": [
+          "Passive single-point blowout dispense leaves pipette.meniscus_ul strictly unidentified (blowout expels meniscus), and empty-pan balance reading confounds balance.stiffness_n_m with balance.tare_mass_g.",
+          "Dropping the pipette differential pressure sensor in the noisy/incomplete variant leaves pipette.fluid_resistance strictly unidentifiable from volume readings alone (honest negative result)."
+        ],
+        "negative_results": [
+          {
+            "kind": "identifiability_degeneracy",
+            "conditionNumber": 1000000000000000,
+            "degenerateDirections": [
+              {
+                "index": 3,
+                "eigenvalue": 0.02641250083441026,
+                "relativeEigenvalue": 9.641094057208885e-06,
+                "eigenvector": [
+                  0.999999508327937,
+                  -0.0009916369718513886,
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "involvedParams": [
+                  {
+                    "id": "circuit.series_r_ohm",
+                    "loading": 0.999999508327937
+                  }
+                ]
+              },
+              {
+                "index": 4,
+                "eigenvalue": 0,
+                "relativeEigenvalue": 0,
+                "eigenvector": [
+                  0,
+                  0,
+                  1,
+                  0,
+                  0,
+                  0
+                ],
+                "involvedParams": [
+                  {
+                    "id": "pipette.meniscus_ul",
+                    "loading": 1
+                  }
+                ]
+              },
+              {
+                "index": 5,
+                "eigenvalue": 0,
+                "relativeEigenvalue": 0,
+                "eigenvector": [
+                  0,
+                  0,
+                  0,
+                  0,
+                  0.999557405350116,
+                  0.029748838796567294
+                ],
+                "involvedParams": [
+                  {
+                    "id": "balance.stiffness_n_m",
+                    "loading": 0.999557405350116
+                  }
+                ]
+              }
+            ],
+            "statusByParam": {
+              "circuit.series_r_ohm": "degenerate",
+              "circuit.led_vf_v": "identified",
+              "pipette.meniscus_ul": "unidentified",
+              "pipette.fluid_resistance": "identified",
+              "balance.stiffness_n_m": "degenerate",
+              "balance.tare_mass_g": "degenerate"
+            },
+            "message": "Identifiability analysis detected 3 degenerate direction(s)."
+          },
+          {
+            "kind": "identifiability_degeneracy",
+            "conditionNumber": 46398.52987708754,
+            "degenerateDirections": [
+              {
+                "index": 4,
+                "eigenvalue": 0.27390053613747495,
+                "relativeEigenvalue": 2.4994785982354998e-05,
+                "eigenvector": [
+                  0.9999990269478325,
+                  -0.0013950280959065507,
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "involvedParams": [
+                  {
+                    "id": "circuit.series_r_ohm",
+                    "loading": 0.9999990269478325
+                  }
+                ]
+              },
+              {
+                "index": 5,
+                "eigenvalue": 0.23617789069510042,
+                "relativeEigenvalue": 2.155240699757211e-05,
+                "eigenvector": [
+                  0,
+                  0,
+                  0,
+                  0,
+                  0.9889075852567933,
+                  0.14853211040572395
+                ],
+                "involvedParams": [
+                  {
+                    "id": "balance.stiffness_n_m",
+                    "loading": 0.9889075852567933
+                  }
+                ]
+              }
+            ],
+            "statusByParam": {
+              "circuit.series_r_ohm": "degenerate",
+              "circuit.led_vf_v": "identified",
+              "pipette.meniscus_ul": "identified",
+              "pipette.fluid_resistance": "identified",
+              "balance.stiffness_n_m": "degenerate",
+              "balance.tare_mass_g": "identified"
+            },
+            "message": "Identifiability analysis detected 2 degenerate direction(s)."
+          },
+          {
+            "kind": "missing_pressure_modality_non_identifiability",
+            "parameter": "pipette.fluid_resistance",
+            "message": "Without pressure sensing, pipette.fluid_resistance is unidentifiable from delivered volume alone (active noisy/incomplete rel-RMSE=0.154885 vs clean=0.000008)."
+          }
+        ],
+        "empirical_calibration_protocol": {
+          "distinction_note": "Results above are synthetic_recovery using FluidTransferModel & solveDcCircuit; empirical calibration requires physical bench measurements below.",
+          "sensors": [
+            "4.5-digit bench DMM (current & node voltage)",
+            "0.1 mg gravimetric analytical balance + NIST Class E2 calibration weights",
+            "Inline differential pressure transducer (0-10 kPa)"
+          ],
+          "safety_envelope": {
+            "max_force_n": 15,
+            "max_velocity_ms": 0.15,
+            "emergency_stop_required": true
+          },
+          "steps": [
+            "Sweep breadboard supply at 3.3, 5.0, 7.5, 9.0 V (current-limited < 30 mA)",
+            "Run gravimetric blowout and non-blowout pipette dispenses at 40 and 120 uL/s",
+            "Place 50 g and 100 g calibration weights on analytical balance and validate on unseen 25 g / 75 g assay"
+          ]
+        }
+      }
+    }
+  },
+  "real_to_sim_demo": {
+    "elapsed_ms": 7.8525,
+    "mcap": {
+      "byte_length": 3527,
+      "magic_valid": true,
+      "schema_count": 1,
+      "channel_count": 1,
+      "message_count": 24
+    },
+    "lerobot": {
+      "format": "lerobot-v2",
+      "episode_index": 7,
+      "frame_count": 24,
+      "state_dim": 6,
+      "provenance_evidence_kind": "empirical_calibration"
+    },
+    "articulation_recovery": {
+      "inferred_type": "prismatic",
+      "inferred_axis": [
+        -0.000933,
+        0.999999,
+        0.00099
+      ],
+      "true_axis": [
+        0,
+        1,
+        0
+      ],
+      "axis_error_deg": 0.077953,
+      "inferred_travel_m": 0.279783,
+      "true_travel_m": 0.28,
+      "travel_error_m": 0.000217
+    },
+    "scene_validation": {
+      "scene_name": "reconstructed-lab-desk",
+      "body_count": 4,
+      "constraint_count": 1,
+      "physical_integrity_passed": true
+    },
+    "visual_collision_separation": {
+      "visual_only_warning": true,
+      "warning_count": 2,
+      "warnings": [
+        {
+          "code": "visual_collision_integrity_warning",
+          "severity": "warning",
+          "bodyId": "desk-drawer",
+          "visualKind": "mesh",
+          "mechanicallyValidated": false,
+          "collisionValidated": true,
+          "materialProvenance": "assumed",
+          "message": "Body \"desk-drawer\" visual mesh is not mechanically validated (collisionValidated=true, materialProvenance=assumed)."
+        },
+        {
+          "code": "visual_collision_integrity_warning",
+          "severity": "warning",
+          "bodyId": "plant-splat-prop",
+          "visualKind": "gaussian_splat",
+          "mechanicallyValidated": false,
+          "collisionValidated": false,
+          "materialProvenance": "assumed",
+          "message": "Body \"plant-splat-prop\" uses a raw Gaussian splat visual representation without verified collision approximation or physical parameter identification (mechanicallyValidated=false, collisionValidated=false, materialProvenance=assumed). A Gaussian splat is visual-only and must NOT be treated as a mechanically validated collider."
+        }
+      ],
+      "splat_mechanically_validated": false,
+      "splat_collision_proxy_kind": "box",
+      "splat_collision_validated": false
+    },
+    "active_acquisition_proposals": {
+      "count": 15,
+      "top_proposal": {
+        "id": "multiview_camera_capture:desk-cabinet:az0_el28",
+        "family": "multiview_camera_capture",
+        "eig_nats": 2.528918,
+        "eig_per_cost": 2.479332
+      }
+    }
+  },
+  "digital_sysid_demo": {
+    "elapsed_ms": 4.342208,
+    "digital_sysid": {
+      "uncertainty_before": {
+        "mean_epistemic": 0.818182,
+        "unexplored_edges": 6
+      },
+      "active_queries_proposed": 3,
+      "top_query_rationale": "unexplored_transition",
+      "counterexamples_found": 2,
+      "hidden_error_discovered": true,
+      "uncertainty_after": {
+        "mean_epistemic": 0.766667,
+        "unexplored_edges": 6
+      },
+      "contract_id": "computaco-app-contract-v1",
+      "contract_rule_count": 7,
+      "contract_digest": "4e7ba9db07191645f73a4e6f1d6043187737b8c4bdd30df8acfd833757ce75ff",
+      "contract_verification_passed": true,
+      "independent_validation": {
+        "passed": true,
+        "accuracy": 1,
+        "coverage": 1,
+        "calibration_error": 0.297222,
+        "leakage_checked": true
+      },
+      "anti_leakage_refused": true
+    },
+    "physical_sysid": {
+      "posterior_mean": {
+        "m": 0.1,
+        "k": 40,
+        "c": 1.2
+      },
+      "posterior_std": {
+        "m": 0,
+        "k": 3.7e-05,
+        "c": 1e-06
+      },
+      "truth_params": {
+        "m": 0.1,
+        "k": 40,
+        "c": 1.2
+      },
+      "independent_validation_passed": true,
+      "independent_physical_rmse": 0
+    },
+    "coupled_bridge": {
+      "domain": "coupled",
+      "induced_digital_action": {
+        "type": "click",
+        "target": "btn_export"
+      },
+      "predicted_digital_screen": "error_modal"
+    },
+    "domain_separation": {
+      "digital_rejected_numeric_vector": true,
+      "physical_rejected_gui_state": true
+    }
+  },
+  "coupling_and_fem_audit": {
+    "elapsed_ms": 32.740209,
+    "coupling_graph_audit": {
+      "valid": true,
+      "edgeCount": 8,
+      "nodeCount": 12,
+      "nodes": [
+        "DeviceLifecycleAndBatteries",
+        "HumanBiomechanics",
+        "ModalAcousticEngine",
+        "NeDODeformableSolver",
+        "PhysicalMechanics",
+        "RapierRigidArticulated",
+        "SimEngineActuators",
+        "SimEngineHillMuscle",
+        "SocialCognitionEngine",
+        "SpatialSpeechBus",
+        "StructuralVibrationEngine",
+        "SurfaceWritingEngine"
+      ],
+      "countsByMode": {
+        "one_way_observation": 3,
+        "staggered_bidirectional": 4,
+        "iteratively_converged": 0,
+        "monolithic": 1
+      },
+      "invalidEdges": [],
+      "unverifiedBidirectionalEdges": [],
+      "unitViolations": [],
+      "passivityViolations": [],
+      "warnings": [],
+      "errors": []
+    },
+    "beam_fem": {
+      "segments": 12,
+      "n_free_dofs": 24,
+      "converged": true,
+      "orthogonality_error_m": 5.533767888366015e-16,
+      "eigen_residual_max": 9.831579780512285e-11,
+      "max_rel_error_pct": 0.012422,
+      "modes": [
+        {
+          "mode": 1,
+          "fem_hz": 32.615242,
+          "analytical_hz": 32.615228,
+          "rel_error_pct": 4.1e-05
+        },
+        {
+          "mode": 2,
+          "fem_hz": 204.399427,
+          "analytical_hz": 204.396146,
+          "rel_error_pct": 0.001605
+        },
+        {
+          "mode": 3,
+          "fem_hz": 572.386219,
+          "analytical_hz": 572.315128,
+          "rel_error_pct": 0.012422
+        }
+      ]
+    },
+    "tet_3d_fem": {
+      "longitudinal_bar": {
+        "n_tets": 72,
+        "fem_mode1_hz": 2525.465086,
+        "analytical_mode1_hz": 2523.772326,
+        "rel_error_pct": 0.067073,
+        "orthogonality_error_m": 2.220446049250313e-16,
+        "eigen_residual_max": 4.0785958376313525e-13
+      },
+      "cantilever_prism_3d": {
+        "n_tets": 120,
+        "n_free_dofs": 135,
+        "volume_rel_error": 1.9199413471097473e-15,
+        "orthogonality_error_m": 8.881784197001252e-16,
+        "eigen_residual_max": 6.785303717454403e-11,
+        "mode_frequencies_hz": [
+          493.774721,
+          577.67526,
+          2799.328947,
+          3063.788613,
+          3287.056083,
+          4805.802956
+        ],
+        "physical_bending_order_ok": true
+      }
+    },
+    "modal_passivity": {
+      "undamped_energy_conservation": {
+        "passed": true,
+        "max_relative_energy_drift": 4.0101270432464885e-15,
+        "max_violation_j": 6.505213034913027e-19
+      },
+      "damped_forced_newmark_passivity": {
+        "passed": true,
+        "total_external_work_j": 4.895198514890791e-05,
+        "total_dissipated_j": 1.796829771320156e-05,
+        "max_violation_j": 0,
+        "net_balance_error_j": 6.776263578034403e-21
+      }
+    }
+  },
+  "safety_gate_check": {
+    "refused_missing_authorization": {
+      "refused": true,
+      "error": "Physical device execution refused: explicit authorization object { safetyEnvelope, authorizationToken, authorizedBy } is required"
+    },
+    "refused_unverified_estop": {
+      "refused": true,
+      "error": "Physical device execution refused: safetyEnvelope.emergencyStopVerified must be strictly true"
+    },
+    "refused_force_exceeded": {
+      "refused": true,
+      "error": "Physical device execution refused: experiment peak force 45 N exceeds safetyEnvelope.maxForceN (25 N)"
+    },
+    "refused_workspace_violation": {
+      "refused": true,
+      "error": "Physical device execution refused: target position [2, 0, 0.5] violates safetyEnvelope.workspaceBounds on axis 0 ([-0.5, 0.5])"
+    },
+    "authorized_physical_execution": {
+      "status": "executed",
+      "evidence_kind": "empirical_calibration",
+      "safety_verified": true,
+      "authorized_by": "person:safety-officer"
+    },
+    "simulated_execution": {
+      "status": "executed",
+      "evidence_kind": "synthetic_recovery",
+      "is_synthetic": true,
+      "is_empirical": false
+    }
+  },
+  "total_wall_seconds": 3.2904
+}
