@@ -461,7 +461,36 @@ class WorkplaceController:
             yield from self.move(label, point, n, grip=closed, speed=0.36, axis=[0, 0, 1])
 
     def weigh(self):
-        yield from self.grasp_transfer([-0.56, 0.32, 0.814], [-0.56, 0.592, 0.935])
+        # Respect the real borosilicate glass draft-shield walls (z = 0.888 .. 1.113 m):
+        # lift cleanly above z > 1.16 m BEFORE translating horizontally over the open top
+        # aperture, lower vertically inside the chamber onto `lab-balance-pan`, release,
+        # and retract vertically back out through the open top doorway.
+        x, y, z = -0.56, 0.32, 0.814
+        u, v, w = -0.56, 0.592, 0.935
+        clearance = 1.195
+        for label, point, n, closed in [
+            ("Approach", [x, y, z + 0.106], 25, False),
+            ("Lower", [x, y, z], 25, False),
+            ("Close jaws", [x, y, z], 18, True),
+        ]:
+            yield from self.move(label, point, n, grip=closed, speed=0.36, axis=[0, 0, 1])
+        for _ in range(85):
+            yield from self.move("Lift", [x, y, clearance], 1, grip=True, speed=0.36, axis=[0, 0, 1])
+            if float(self.obs["ee_pos"][2]) >= 1.165:
+                break
+        for _ in range(65):
+            yield from self.move("Transfer", [u, v, clearance], 1, grip=True, speed=0.36, axis=[0, 0, 1])
+            if (
+                np.linalg.norm(self.obs["ee_pos"][:2] - np.array([u, v])) < 0.004
+                and float(self.obs["ee_pos"][2]) >= 1.15
+            ):
+                break
+        for label, point, n, closed in [
+            ("Lower", [u, v, w], 40, True),
+            ("Release", [u, v, w], 35, False),
+            ("Retract", [u, v, clearance], 30, False),
+        ]:
+            yield from self.move(label, point, n, grip=closed, speed=0.36, axis=[0, 0, 1])
 
     def erase(self):
         from .tool_policy import erase
@@ -585,8 +614,8 @@ class WorkplaceController:
                         break
         x, y, z = self.env.get_key_positions()["mouse"]["lmb"]
         for j in range(55):
-            height = 0.08 if j < 18 or j > 43 else -0.004
-            dx = -0.04 * np.clip((j - 26) / 16, 0, 1)
+            height = 0.08 if j < 18 or j > 43 else -0.0055
+            dx = -0.045 * np.clip((j - 26) / 14, 0, 1)
             yield from self.move("Mouse drag", [x + dx, y, z + height], 1, axis=[0, 0, 1])
 
     def keyboard_mouse(self):

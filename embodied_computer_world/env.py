@@ -17,7 +17,7 @@ Embodies ANY of the 591 articulated robots in the CommandAGI Assets Library (def
 from __future__ import annotations
 
 import base64
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 import gymnasium as gym
@@ -137,7 +137,7 @@ class EmbodiedComputerEnv(gym.Env):
                 manufacturer="MakeHuman CC0",
                 model_number="MakeHuman-CC0-1.0",
                 category="human",
-                dof=17,
+                dof=0,
                 floating="humanoid",
                 fidelity="skinned-glb",
                 dimensions_mm=(480.0, 320.0, 1720.0),
@@ -236,9 +236,25 @@ class EmbodiedComputerEnv(gym.Env):
             self.close()
             raise
 
-        self.n_joints: int = int(init_res["n_joints"])
-        self.joint_names: list[str] = list(init_res["joint_names"])
-        self.joint_limits: np.ndarray = np.asarray(init_res["joint_limits"], dtype=np.float32)
+        self.embodiment_capabilities: dict[str, Any] | None = init_res.get("embodiment_capabilities")
+        self.physical_integrity: dict[str, Any] = dict(
+            init_res.get("physical_integrity") or {"ok": True, "violations": []}
+        )
+        cap_joints = (self.embodiment_capabilities or {}).get("joints") or []
+        raw_joint_names = init_res.get("joint_names") or [
+            str(j.get("name", f"joint_{i}")) for i, j in enumerate(cap_joints)
+        ]
+        raw_joint_limits = init_res.get("joint_limits") or [
+            [float(j.get("lo", -np.pi)), float(j.get("hi", np.pi))] for j in cap_joints
+        ]
+        self.joint_names: list[str] = [str(n) for n in raw_joint_names]
+        self.n_joints: int = int(init_res.get("n_joints") or len(self.joint_names))
+        if len(raw_joint_limits) == self.n_joints and self.n_joints > 0:
+            self.joint_limits: np.ndarray = np.asarray(raw_joint_limits, dtype=np.float32)
+        else:
+            self.joint_limits = np.tile(np.asarray([-np.pi, np.pi], dtype=np.float32), (self.n_joints, 1))
+        if self.n_joints > 0 and (self.robot_spec.dof <= 0 or self.robot_spec.category == "human"):
+            self.robot_spec = replace(self.robot_spec, dof=self.n_joints)
         self.robot_type: str = str(init_res.get("robot_type", self.robot_spec.category))
         self.real_body_robot: bool = bool(init_res.get("real_body_robot", False))
         self.grounding_ok: bool = bool(init_res.get("grounding_ok", True))
@@ -389,6 +405,10 @@ class EmbodiedComputerEnv(gym.Env):
         reset_res = self._sim.reset(seed=self.seed_val)
         self.has_computer = bool(reset_res.get("has_computer", self.has_computer))
         self.furniture_spec = reset_res.get("furniture_spec", self.furniture_spec)
+        if reset_res.get("physical_integrity") is not None:
+            self.physical_integrity = dict(reset_res["physical_integrity"])
+        if reset_res.get("embodiment_capabilities") is not None:
+            self.embodiment_capabilities = reset_res["embodiment_capabilities"]
         # Render initial frame WITH the live OS desktop projected onto the 3D monitor (when computer is present)
         res = self._sim.step(
             action=[0.0] * self.n_joints,
@@ -519,6 +539,10 @@ class EmbodiedComputerEnv(gym.Env):
         task_done: bool,
         task_info: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
+        if res.get("physical_integrity") is not None:
+            self.physical_integrity = dict(res["physical_integrity"])
+        if res.get("embodiment_capabilities") is not None:
+            self.embodiment_capabilities = res["embodiment_capabilities"]
         return {
             "engine": "commandagi-sim-engine",
             "robot": self.robot_spec.slug,
@@ -533,6 +557,10 @@ class EmbodiedComputerEnv(gym.Env):
             "hardware": res.get("hardware", {}),
             "domain_telemetry": res.get("domain_telemetry"),
             "causality_report": res.get("causality_report") or {"ok": True, "violations": []},
+            "physical_integrity": self.physical_integrity,
+            "vibration": dict(res.get("vibration") or {"rms_disp_um": 0.0, "peak_freq_hz": 0.0}),
+            "actuator_accounting": dict(res.get("actuator_accounting") or {}),
+            "embodiment_capabilities": self.embodiment_capabilities,
             "humans_count": int(res.get("humans_count", self.humans_count)),
             "self_collision_count": int(res.get("self_collision_count", 0)),
             "fat_finger_events": int(res.get("fat_finger_events", 0)),

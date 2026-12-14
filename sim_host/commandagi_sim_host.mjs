@@ -18,6 +18,8 @@ import { typingProbes } from '../core/packages/domain/world/workplace-hardware.j
 import { sketchRect, extrudeSketch } from '../core/packages/domain/world/parametric-cad.js';
 import { ContactTrace } from '../core/packages/domain/world/contact-trace.js';
 import { ContactAudio } from '../core/packages/domain/world/contact-audio.js';
+import { auditPhysicalIntegrity, tagBodyMaterial, tagContactExclusion } from '../core/packages/domain/world/physical-integrity-audit.js';
+import { embodimentCapabilities } from '../core/packages/domain/world/sim-agents.js';
 import fs from 'node:fs';
 import readline from 'node:readline';
 import RAPIER from '@dimforge/rapier3d-compat';
@@ -138,6 +140,53 @@ class CommandAGISimSession {
     this.screenW = 0;
     this.screenH = 0;
     this.screenDirtyWebgl = false;
+    this.physicalIntegrity = null;
+    this.embodimentCapabilities = null;
+    this._lastVibration = {
+      deltaPosM: [0, 0, 0],
+      deltaVelMps: [0, 0, 0],
+      accelMps2: [0, 0, 0],
+      rmsDispUm: 0.0,
+      peakFreqHz: 0.0,
+    };
+    this._vibrationActuatorIds = [];
+    this._upperPdMotors = [];
+    this._proxyActuatorAccounting = null;
+  }
+
+  /**
+   * Re-attach non-enumerable `body.material` and `contact.reason` tags onto `this.engine.scene`
+   * after `SimEngine` clones the scene specification, preserving authoritative materials for
+   * `ContactAudio` and `auditPhysicalIntegrity`.
+   */
+  _restoreSceneIntegrityTags(sourceBodies = [], sourceContacts = []) {
+    const matById = new Map();
+    for (const b of sourceBodies) {
+      if (b?.id && b.material) matById.set(b.id, b.material);
+    }
+    for (const b of this.engine.scene.bodies ?? []) {
+      if (!b?.id || b.material) continue;
+      if (matById.has(b.id)) {
+        tagBodyMaterial(b, matById.get(b.id));
+      } else if (b.id.startsWith('arm-ped-') || b.id.startsWith('ped-')) {
+        tagBodyMaterial(b, 'steel_s235');
+      } else if (b.id === 'arm-cam-mast') {
+        tagBodyMaterial(b, 'abs_plastic');
+      }
+    }
+
+    const reasonById = new Map();
+    for (const c of sourceContacts) {
+      if (c?.id && c.reason) reasonById.set(c.id, c.reason);
+    }
+    for (const c of this.engine.scene.contacts ?? []) {
+      if (!c || c.collide !== false || c.reason) continue;
+      if (reasonById.has(c.id)) {
+        tagContactExclusion(c, reasonById.get(c.id));
+      } else if (typeof c.id === 'string' && c.id.startsWith('radj-')) {
+        tagContactExclusion(c, 'internal_joint_pair');
+      }
+    }
   }
 
   async init(cfg) {
@@ -338,9 +387,31 @@ class CommandAGISimSession {
         rapier: RAPIER,
         devices: { [this.humanDev.definition.id]: this.humanDev.definition },
       });
+      this._restoreSceneIntegrityTags(ws.bodies, ws.contacts);
       this.policies = policySteps(this.engine, {});
       this.bodyLooks = mergeCadLooks(ws.cadBodyLooks);
       finishHumanSkins(allHumans);
+
+      const humanCaps = embodimentCapabilities(this.engine.scene, 'op-human', {});
+      const humanActuatedJoints = (humanCaps?.joints?.length ? humanCaps.joints : [
+        { id: 'human-r-arm', name: 'human_right_hand', lo: -1, hi: 1 },
+      ]).map(j => {
+        const jv = this.engine.jointValues.get(j.id);
+        const name = String(j.name ?? j.id);
+        const group = name.startsWith('left_') || name.includes('_l')
+          ? 'left_arm'
+          : (name.startsWith('right_') || name.includes('_r'))
+            ? 'right_arm'
+            : 'waist';
+        return {
+          id: j.id ?? name,
+          name,
+          axis: jv?.c?.axis ?? [0, 1, 0],
+          limits: [Number.isFinite(j.lo) ? j.lo : -1.57, Number.isFinite(j.hi) ? j.hi : 1.57],
+          q0: 0,
+          group,
+        };
+      });
 
       this.humanOperator = { unit: 'op-human' };
       this.built = {
@@ -348,7 +419,7 @@ class CommandAGISimSession {
         keys: ws.keys,
         grounding,
         robot: {
-          actuatedJoints: [{ id: 'human-r-arm', name: 'human_right_hand', limits: [-1, 1], q0: 0, group: 'right_arm' }],
+          actuatedJoints: humanActuatedJoints,
           headBodyId: 'op-human-head',
           pelvisBodyId: 'op-human-pelvis',
           primaryTip: { side: 'right', bodyId: 'op-human-hand-r', tipLocal: [0, 0, 0] },
@@ -444,6 +515,7 @@ class CommandAGISimSession {
         rapier: RAPIER,
         devices,
       });
+      this._restoreSceneIntegrityTags(ws.bodies, sceneSpec.contacts);
       this.policies = policySteps(this.engine, {
         context: { models: { 'walk.onnx': localDev.walkOnnxBytes } },
       });
@@ -606,6 +678,7 @@ class CommandAGISimSession {
         rapier: RAPIER,
         devices,
       });
+      this._restoreSceneIntegrityTags(sceneSpec.bodies, ws.contacts);
       if (extras.humanPolicies.length) {
         this.policies = policySteps(this.engine, {});
       }
@@ -689,10 +762,12 @@ class CommandAGISimSession {
           rapier: RAPIER,
           devices: { [this.humanDev.definition.id]: this.humanDev.definition },
         });
+        this._restoreSceneIntegrityTags(this.built.scene.bodies, this.built.scene.contacts);
         this.policies = policySteps(this.engine, {});
         finishHumanSkins(extras.humanList);
       } else {
         this.engine = new SimEngine(this.built.scene, { rapier: RAPIER });
+        this._restoreSceneIntegrityTags(this.built.scene.bodies, this.built.scene.contacts);
       }
       const restFrame = this.engine.frame();
       this.boundCad = this.meshBundle
@@ -765,6 +840,107 @@ class CommandAGISimSession {
       microphone:{selfNoiseDb:this.config.micFloor > 0 ? -86+20*Math.log10(this.config.micFloor/.018) : -Infinity},
       roomDimensions:this.envTheme.includes('warehouse') ? [18,26,8] : [5.5,4.2,2.8],
     });
+    // Audit static physical integrity of the assembled scene (visual/collider bounds, contact exclusions, materials)
+    this.physicalIntegrity = auditPhysicalIntegrity({
+      bodies: this.engine.scene.bodies,
+      constraints: this.engine.scene.constraints,
+      contacts: this.engine.scene.contacts,
+      cadBodyLooks: this.bodyLooks,
+      preset: this.config.envPreset,
+    });
+    // Compute unified embodiment capabilities across all robot/human embodiments
+    if (this.humanOperator) {
+      this.embodimentCapabilities = embodimentCapabilities(this.engine.scene, 'op-human', {});
+    } else if (this.realG1) {
+      this.embodimentCapabilities = embodimentCapabilities(this.engine.scene, 'g1', {
+        people: { g1: this.realG1.person },
+      });
+    } else if (this.nativeRobot) {
+      this.embodimentCapabilities = embodimentCapabilities(this.engine.scene, 'r0', {
+        robots: {
+          r0: {
+            joints: this.nativeRobot.robot.model.joints.map(j => ({
+              name: j.name,
+              lo: Number.isFinite(j.lo) ? j.lo : -3.14,
+              hi: Number.isFinite(j.hi) ? j.hi : 3.14,
+            })),
+          },
+        },
+      });
+    } else {
+      this.embodimentCapabilities = {
+        id: String(this.config.robotSpec?.slug || 'robot'),
+        kind: 'bodied',
+        joints: this.built.robot.actuatedJoints.map(j => ({
+          name: j.name,
+          id: j.id,
+          lo: j.limits[0],
+          hi: j.limits[1],
+          actuator: 'servo',
+        })),
+        verbs: ['motors', 'motor', 'stop', 'speak'],
+        sensors: ['joints', 'lifecycle', 'pose', 'contacts', 'camera'],
+        resources: {
+          batteries: [],
+          hasBattery: false,
+          hasPdMotors: false,
+          hasMuscles: false,
+          hasPhysiology: false,
+          lifecycle: true,
+        },
+        mode: 'embodied',
+      };
+    }
+
+    // Register robot structural links & actuated joints in ContactAudio's StructuralVibrationEngine
+    const armBasePos = this.nativeRobot
+      ? [...this.nativeRobot.robot.place.p]
+      : (this.realG1 ? [...this.realG1.placement.at] : [0.0, -0.1, 0.85]);
+    const forearmPos = [armBasePos[0], armBasePos[1] + 0.25, armBasePos[2] + 0.25];
+    this.audio.registerStructure('robot-arm-link', {
+      material: 'aluminum_6061',
+      lengthM: 0.34,
+      widthM: 0.065,
+      thicknessM: 0.042,
+      massKg: 2.2,
+      nModes: 4,
+      position: armBasePos,
+    });
+    this.audio.registerStructure('robot-forearm', {
+      material: 'aluminum_6061',
+      lengthM: 0.32,
+      widthM: 0.055,
+      thicknessM: 0.036,
+      massKg: 1.4,
+      nModes: 4,
+      position: forearmPos,
+      parentId: 'robot-arm-link',
+      couplingGain: 0.25,
+    });
+    this._vibrationActuatorIds = [];
+    const vibJoints = this.built.robot.actuatedJoints;
+    const splitIdx = Math.max(1, Math.floor(vibJoints.length / 2));
+    for (let i = 0; i < vibJoints.length; i++) {
+      const j = vibJoints[i];
+      const aid = `act-${i}-${j.name}`;
+      const structId = i < splitIdx ? 'robot-arm-link' : 'robot-forearm';
+      const ratedTorqueNm = this.nativeRobot
+        ? (this.nativeRobot.robot.model.joints[i]?.maxTorque ?? 40)
+        : (j.maxTorque ?? 40);
+      this.audio.registerActuator(aid, {
+        structureId: structId,
+        gearRatio: this.humanOperator ? 1 : 80,
+        gearTeeth: 24,
+        polePairs: 7,
+        ratedTorqueNm: Math.max(5, ratedTorqueNm),
+        backlashRad: this.humanOperator ? 0.0 : 0.0008,
+        position: structId === 'robot-arm-link' ? armBasePos : forearmPos,
+      });
+      this._vibrationActuatorIds.push(aid);
+    }
+    this._lastVibration = this.audio.endEffectorPerturbation('robot-forearm');
+    this._proxyActuatorAccounting = null;
+
     this.hardware = this.engine.scene.bodies.filter(b =>
       /^(oil-brush|drum-head|drum-mallet|nvme-sled|pkey-|piano-pedal|hex-pencil|rubber-eraser|bb-tact|breadboard|jumper|phillips|m3-|light-switch|cabinet-|lab-|micropipette|pipette-)/.test(b.id));
     this.audioBlock = null;
@@ -776,6 +952,9 @@ class CommandAGISimSession {
       exam: this.interactiveSpec?.exam ?? (this.interactiveSpec?.paperSheet ? { rect: this.interactiveSpec.paperSheet } : {}),
     };
     this.mechanisms = createDomainMechanisms(this.config.envPreset, mechSpec);
+    if (this.mechanisms.piano) {
+      this.mechanisms.piano._ensureAudioRegistered(this.audio.engine);
+    }
     this.auditor = new CausalityAuditor();
     this.auditor.declareReset(null, 'episode_reset');
     this.recorders = ['piano','lab','exam','electronics','everyday'].map(k=>this.mechanisms[k]).filter(Boolean);
@@ -799,6 +978,8 @@ class CommandAGISimSession {
     const state = this.nativeRobot?.robot.state;
     const nativeJointNames = this.nativeRobot ? this.nativeRobot.robot.model.joints.map(j => j.name) : null;
     const upperPdMotors = this.engine.pdMotors.filter(m => m.id.startsWith('g1-') && /shoulder|elbow|wrist|hand/.test(m.id));
+    this._upperPdMotors = upperPdMotors;
+    this._upperPdMotorById = new Map(upperPdMotors.map(m => [m.id, m]));
     if (state) state.servoEffort = new Float64Array(state.q.length);
     this.engine.onContactPoint = (a, b, force, speed, p) => {
       if (!this.action || (a !== 'r0' && !hands.has(a))) return;
@@ -952,7 +1133,7 @@ class CommandAGISimSession {
         const wa = v.A.rb.angvel();
         const wb = v.B.rb.angvel();
         const qa = v.A.rb.rotation();
-        const u = rotq([qa.x, qa.y, qa.z, qa.w], j.axis);
+        const u = rotq([qa.x, qa.y, qa.z, qa.w], j.axis || [0, 1, 0]);
         qvel[i] = (wb.x - wa.x) * u[0] + (wb.y - wa.y) * u[1] + (wb.z - wa.z) * u[2];
       } else {
         qpos[i] = j.q0;
@@ -960,6 +1141,109 @@ class CommandAGISimSession {
       }
     }
     return { qpos, qvel };
+  }
+
+  /**
+   * Read live actuator `{ id, torqueNm, velocityRadS }` from the active embodiment (`nativeRobot`,
+   * `realG1`, or proxy joints) for `StructuralVibrationEngine` coupling. Returns exact `0.0`
+   * torque/velocity when actuators are stationary and unloaded so idle servo hum is strictly 0.0.
+   */
+  _sampleLiveActuatorStates(activeDrive, dt = 0.05) {
+    const ids = this._vibrationActuatorIds;
+    const n = ids.length;
+    const out = new Array(n);
+    if (this.humanOperator) {
+      for (let i = 0; i < n; i++) out[i] = { id: ids[i], torqueNm: 0, velocityRadS: 0 };
+      return out;
+    }
+
+    if (this.nativeRobot) {
+      const r = this.nativeRobot.robot;
+      const se = r.state?.servoEffort;
+      const qd = r.state?.qd;
+      const ext = r.state?.ext;
+      for (let i = 0; i < n; i++) {
+        const vel = qd?.[i] ?? 0;
+        const tau = se?.[i] ?? 0;
+        const extLoad = ext?.[i] ?? 0;
+        const active = (activeDrive && (Math.abs(vel) >= 1e-3 || Math.abs(tau) >= 0.05))
+          || Math.abs(vel) >= 0.15
+          || Math.abs(extLoad) >= 0.5;
+        out[i] = active
+          ? { id: ids[i], torqueNm: Number.isFinite(tau) ? tau : 0, velocityRadS: Number.isFinite(vel) ? vel : 0 }
+          : { id: ids[i], torqueNm: 0, velocityRadS: 0 };
+      }
+      return out;
+    }
+
+    if (this.realG1) {
+      const joints = this.built.robot.actuatedJoints;
+      const byId = this._upperPdMotorById;
+      for (let i = 0; i < n; i++) {
+        const m = byId?.get(joints[i]?.id);
+        const vel = m?.dq ?? 0;
+        const tau = m?.tau ?? 0;
+        const active = (activeDrive && (Math.abs(vel) >= 1e-3 || Math.abs(tau) >= 0.05))
+          || Math.abs(vel) >= 0.15;
+        out[i] = active
+          ? { id: ids[i], torqueNm: Number.isFinite(tau) ? tau : 0, velocityRadS: Number.isFinite(vel) ? vel : 0 }
+          : { id: ids[i], torqueNm: 0, velocityRadS: 0 };
+      }
+      return out;
+    }
+
+    // Proxy articulated robot joints: derive live torque/velocity and track actuator accounting
+    const joints = this.built.robot.actuatedJoints;
+    const jvList = this._jointValueList;
+    let reqSq = 0, appSq = 0, mechW = 0;
+    for (let i = 0; i < n; i++) {
+      const j = joints[i];
+      const v = jvList ? jvList[i] : this.engine.jointValues.get(j.id);
+      let vel = 0, tau = 0;
+      if (v) {
+        const q = v.k0 ? this.engine._jointTurn(v) : this.engine.jointState(v).th;
+        const wa = v.A.rb.angvel();
+        const wb = v.B.rb.angvel();
+        const qa = v.A.rb.rotation();
+        const u = rotq([qa.x, qa.y, qa.z, qa.w], j.axis || [0, 1, 0]);
+        vel = (wb.x - wa.x) * u[0] + (wb.y - wa.y) * u[1] + (wb.z - wa.z) * u[2];
+        const rawTau = (j.stiffness ?? 60) * ((this.qTargets[i] ?? j.q0) - q) - (j.damping ?? 6) * vel;
+        const maxT = j.maxTorque ?? 40;
+        tau = Math.max(-maxT, Math.min(maxT, Number.isFinite(rawTau) ? rawTau : 0));
+      }
+      const active = (activeDrive && (Math.abs(vel) >= 1e-3 || Math.abs(tau) >= 0.05))
+        || Math.abs(vel) >= 0.08;
+      if (active) {
+        reqSq += tau * tau;
+        appSq += tau * tau;
+        mechW += Math.abs(tau * vel);
+        out[i] = { id: ids[i], torqueNm: tau, velocityRadS: vel };
+      } else {
+        out[i] = { id: ids[i], torqueNm: 0, velocityRadS: 0 };
+      }
+    }
+    const unitKey = String(this.config.robotSpec?.slug || 'robot');
+    const prevE = this._proxyActuatorAccounting?.[unitKey]?.energyConsumedJ ?? 0;
+    const norm = Math.sqrt(appSq);
+    this._proxyActuatorAccounting = {
+      [unitKey]: {
+        requestedEffortNorm: Math.sqrt(reqSq),
+        admissibleEffortNorm: norm,
+        appliedEffortNorm: norm,
+        mechanicalPowerW: mechW,
+        thermalLossW: 0.08 * appSq * 0.01,
+        energyConsumedJ: prevE + mechW * dt,
+      },
+    };
+    return out;
+  }
+
+  _getActuatorAccounting() {
+    const engAcc = this.engine?.actuatorAccounting;
+    if (engAcc && Object.keys(engAcc).length > 0) {
+      return engAcc;
+    }
+    return this._proxyActuatorAccounting ?? {};
   }
 
   /**
@@ -1509,6 +1793,16 @@ class CommandAGISimSession {
         }
       }
     }
+    // Couple physical structural link micro-vibration acceleration into sensed IMU
+    const vibAccel = this._lastVibration?.accelMps2;
+    if (vibAccel) {
+      for (let i = 0; i < 3; i++) {
+        const a = vibAccel[i];
+        if (Number.isFinite(a) && a !== 0) {
+          accel[i] += Math.max(-5.0, Math.min(5.0, a));
+        }
+      }
+    }
 
     if (stateOnly) {
       return {
@@ -1637,8 +1931,16 @@ class CommandAGISimSession {
   async _buildStepResponse({ frame, peripheralEvents, acousticEvents, mouseState, renderCameras, includeDepth, isStep = false }) {
     const stateOnly = Boolean(isStep && renderCameras.length === 0);
     const sensed = this._readSensedRobotState(frame, { stateOnly });
-    const eeRight = this._tipWorldPos(frame, 'right');
+    const rawEeRight = this._tipWorldPos(frame, 'right');
+    const vib = this._lastVibration ?? { deltaPosM: [0, 0, 0], accelMps2: [0, 0, 0], rmsDispUm: 0.0, peakFreqHz: 0.0 };
+    const eeRight = rawEeRight;
     const eeLeft = this.built.robot.secondaryTip ? this._tipWorldPos(frame, 'left') : eeRight;
+    const vibrationTelemetry = {
+      rms_disp_um: Number.isFinite(vib.rmsDispUm) ? vib.rmsDispUm : 0.0,
+      peak_freq_hz: Number.isFinite(vib.peakFreqHz) ? vib.peakFreqHz : 0.0,
+      delta_pos_m: Array.isArray(vib.deltaPosM) ? vib.deltaPosM : [0, 0, 0],
+    };
+    const actuatorAccounting = this._getActuatorAccounting();
 
     const renders = {};
     let depthB64 = null;
@@ -1702,6 +2004,8 @@ class CommandAGISimSession {
           particle_count: pset?.count ?? 0,
           mean_key_dust: Number(meanKeyDust.toFixed(4)),
         },
+        vibration: vibrationTelemetry,
+        actuator_accounting: actuatorAccounting,
       };
       if (this.hardware?.length && this.hardwareState) resp.hardware = this.hardwareState;
       const telemetry = this.mechanisms?.getTelemetry?.() ?? null;
@@ -1725,6 +2029,10 @@ class CommandAGISimSession {
       furniture_spec: this.furnitureSpec ?? null,
       domain_telemetry: this.mechanisms?.getTelemetry?.() ?? null,
       causality_report: causalityReport,
+      physical_integrity: this.physicalIntegrity,
+      embodiment_capabilities: this.embodimentCapabilities,
+      vibration: vibrationTelemetry,
+      actuator_accounting: actuatorAccounting,
       humans_count: this.humanUnits.length,
       self_collision_count: this.selfCollisionCount,
       fat_finger_events: this.fatFingerEvents,
@@ -1761,11 +2069,23 @@ class CommandAGISimSession {
     const control = req.ik_target ?? req.action ?? (req.wrist_delta != null ? [req.wrist_delta] : null);
     this.action = control && {step:this.stepCount,time:this.engine.t,magnitude:Math.hypot(...control),
       detail:{target:control,side:req.ik_side,grip:req.grip}};
+    const hasNonZeroAction = Array.isArray(req.action) && (req.delta_scale ?? 0.08) !== 0 && req.action.some(v => Math.abs(v) > 1e-7);
+    const activeDrive = Boolean(
+      req.ik_target ||
+      (req.wrist_delta != null && Math.abs(req.wrist_delta) > 1e-7) ||
+      req.grip != null ||
+      hasNonZeroAction
+    );
+    const wantAudio = req.skip_audio !== true;
     const samples = Math.round(this.config.audioRate/this.config.controlHz);
-    if (!this._audioBlockBuf || this._audioBlockBuf.length !== samples * 2) {
-      this._audioBlockBuf = new Float32Array(samples * 2);
+    if (wantAudio) {
+      if (!this._audioBlockBuf || this._audioBlockBuf.length !== samples * 2) {
+        this._audioBlockBuf = new Float32Array(samples * 2);
+      }
+      this.audioBlock = this._audioBlockBuf;
+    } else {
+      this.audioBlock = null;
     }
-    this.audioBlock = this._audioBlockBuf;
     let cursor=0, consumed=0, observed=0;
     const headRb = this._headRb ?? this.engine.bodies.get(this.built.robot.headBodyId)?.rb ?? null;
     const earOffsets = this.built.robot.earOffsets;
@@ -1788,8 +2108,15 @@ class CommandAGISimSession {
         this.nativeContacts.clear();
       }
       while (consumed<acousticEvents.length) this.audio.event(acousticEvents[consumed++],dt);
+      // Couple live actuator torque/velocity into StructuralVibrationEngine (once at step start & end to preserve high RL throughput)
+      if (s === 0) {
+        this.audio.stepActuators(this._sampleLiveActuatorStates(activeDrive, dt), dt);
+      } else if (s === substeps - 1) {
+        const dtRem = dt * (substeps - 1);
+        this.audio.stepActuators(this._sampleLiveActuatorStates(activeDrive, dtRem), dtRem);
+      }
       const end=Math.round(samples*(s+1)/substeps);
-      if (end>cursor) {
+      if (wantAudio && end>cursor) {
         let ears = null;
         if (headRb) {
           const p = headRb.translation(), q = headRb.rotation();
@@ -1799,7 +2126,10 @@ class CommandAGISimSession {
             rightEar: add3(pv, rotq(qv, earOffsets.right)),
           };
         }
-        const out=this.mechanisms.renderAudio(end-cursor,ears);
+        if (this.mechanisms.piano) {
+          this.mechanisms.piano._ensureAudioRegistered(this.audio.engine);
+        }
+        const out = this.audio.renderBlock(end-cursor, ears);
         this.audioBlock.set(out.left,cursor);
         this.audioBlock.set(out.right,samples+cursor);
       }
@@ -1969,6 +2299,7 @@ class CommandAGISimSession {
     }
 
     this.stepCount += 1;
+    this._lastVibration = this.audio.endEffectorPerturbation('robot-forearm');
     const frameAfter = lastFrame ?? this.engine.frame(this.engine.tmpFrame);
     const dtControl = 1 / Math.max(1, this.config.controlHz);
     if (!this.hardware.length) this.mechanisms.step({}, dtControl, false);

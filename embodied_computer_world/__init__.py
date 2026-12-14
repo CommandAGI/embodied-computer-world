@@ -38,6 +38,13 @@ from .computer_backend import (
 )
 from .demo_policy import ControllerStepTrace, HumanoidCoordinateFrameController, WorkplaceController
 from .env import WORKPLACE_PRESETS, EmbodiedComputerEnv, RealismConfig
+from .extension_policies import (
+    pipette_and_focus,
+    run_robot_drum_rollout,
+    run_robot_nvme_hotswap_rollout,
+    run_robot_painting_rollout,
+    run_wet_lab_pipette_and_focus,
+)
 from .multiscale import (
     FIDELITY_PROFILES,
     FidelityProfile,
@@ -46,8 +53,21 @@ from .multiscale import (
     get_fidelity_profile,
     make_env_for_profile,
 )
+from .occupational_workflows import (
+    SoftwareEngineeringCollabEvaluator,
+    WarehouseInventoryLedger,
+    WarehouseLogisticsEvaluator,
+    run_software_engineering_collab_workflow,
+    run_warehouse_logistics_workflow,
+)
 from .real_os_backend import DockerLinuxDesktopBackend, is_docker_linux_desktop_available
 from .robot_meshes import compile_real_robot_meshes
+from .safety_benchmarks import (
+    HRI_SAFETY_THRESHOLDS,
+    CounterfactualSafetyComparison,
+    HRISafetyBenchmarkSuite,
+    HRISafetyThresholds,
+)
 from .sim_client import CommandAGISimClient
 from .tasks import (
     CalculatorTask,
@@ -81,6 +101,7 @@ __all__ = [
     "ComputerTask",
     "ComputerWorkflowEvaluator",
     "ControllerStepTrace",
+    "CounterfactualSafetyComparison",
     "DockerLinuxDesktopBackend",
     "DomainRandomizer",
     "ElectronicsAssemblyEvaluator",
@@ -89,6 +110,9 @@ __all__ = [
     "FIDELITY_PROFILES",
     "FidelityProfile",
     "FormFillTask",
+    "HRI_SAFETY_THRESHOLDS",
+    "HRISafetyBenchmarkSuite",
+    "HRISafetyThresholds",
     "HumanoidCoordinateFrameController",
     "WorkplaceController",
     "MultiStepDesktopTask",
@@ -101,9 +125,12 @@ __all__ = [
     "RobotSpec",
     "ScientificExperimentEvaluator",
     "ShellCommandTask",
+    "SoftwareEngineeringCollabEvaluator",
     "TypeTextTask",
     "UnifiedEmbodiedBenchmarkSuite",
     "WORKPLACE_PRESETS",
+    "WarehouseInventoryLedger",
+    "WarehouseLogisticsEvaluator",
     "WrittenExamEvaluator",
     "benchmark_pareto_curve",
     "compile_real_robot_meshes",
@@ -111,10 +138,17 @@ __all__ = [
     "fetch_upstream_mjcf",
     "get_fidelity_profile",
     "get_robot",
+    "run_software_engineering_collab_workflow",
+    "run_warehouse_logistics_workflow",
     "is_docker_linux_desktop_available",
     "list_robots",
     "load_catalog",
     "make_env_for_profile",
+    "pipette_and_focus",
+    "run_robot_drum_rollout",
+    "run_robot_nvme_hotswap_rollout",
+    "run_robot_painting_rollout",
+    "run_wet_lab_pipette_and_focus",
     "search_robots",
     "write_stereo_wav",
 ]
