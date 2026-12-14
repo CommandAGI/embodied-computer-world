@@ -111,6 +111,21 @@ function finish(geometry, material, id, maps, surface) {
     /mousepad|carpet/.test(id) ? 'weave' : /paper|notebook/.test(id) ? 'paper' :
     /screen|monitor/.test(id) ? 'glass' : /floor|wall/.test(id) ? 'stone' : null;
   if (!kind) return;
+  const tiles = id === 'floor' && !maps.diff && tileSurfaces.get(material.map);
+  if (tiles) {
+    // Each texture carries four panels per side. Keep the joint spacing in
+    // metres, independent of the hall footprint and the primitive's UVs.
+    const p=geometry.attributes.position;
+    const uv=new Float32Array(2*p.count);
+    for (let i=0;i<p.count;i++) {
+      uv[2*i]=p.getX(i)/(4*tiles.pitch);
+      uv[2*i+1]=p.getY(i)/(4*tiles.pitch);
+    }
+    geometry.setAttribute('uv',new THREE.BufferAttribute(uv,2));
+    material.bumpMap=material.roughnessMap=tiles.relief;
+    material.bumpScale=tiles.depth;
+    return;
+  }
   if (!geometry.attributes.uv || (!material.map && !geometry.index && !id.startsWith('key-'))) {
     const p=geometry.attributes.position, n=geometry.attributes.normal;
     const uv=new Float32Array(p.count*2);
@@ -143,9 +158,9 @@ function finish(geometry, material, id, maps, surface) {
         kind==='stone'?cross*.17+noise:
         kind==='glass'?Math.sin(Math.hypot(x-196,y-398)*1.42)*Math.exp(-((x-196)**2+(y-398)**2)/3800):noise;
       const i=4*(x+y*size);
-      values.set([128+v*65,224+v*24,128,255],i);
+      values.set([128+v*65,Math.min(255,224+v*24),128,255],i);
       const luma=kind==='wood'?226+13*v+10*Math.cos(w*7+cross)+5*cross:241+11*v;
-      albedo.set([luma,luma,luma,255],i);
+      albedo.set([Math.min(255,luma),Math.min(255,luma),Math.min(255,luma),255],i);
     }
     const diffuse=new THREE.DataTexture(albedo,size,size);
     diffuse.wrapS=diffuse.wrapT=THREE.RepeatWrapping;
@@ -618,7 +633,8 @@ function qmat3([x, y, z, w]) {
   ];
 }
 
-function makeTileFloorTexture(baseHex, seamHex, speckleAlpha = 0.06, grates = false) {
+const tileSurfaces = new Map();
+function makeTileFloorTexture(baseHex, seamHex, speckleAlpha = 0.06, grates = false, pitch = .6) {
   const c = document.createElement('canvas');
   c.width = 512; c.height = 512;
   const ctx = c.getContext('2d');
@@ -647,10 +663,33 @@ function makeTileFloorTexture(baseHex, seamHex, speckleAlpha = 0.06, grates = fa
       for (let gy = oy + 4; gy < oy + 96; gy += 10) ctx.fillRect(ox + 4, gy, 92, 4);
     }
   }
+  // Red drives relief, green drives roughness. The slots of the raised
+  // floor grates and the joints occupy the same texels as the colour map.
+  const data=new Uint8Array(512*512*4);
+  for(let y=0;y<512;y++) for(let x=0;x<512;x++){
+    const u=x%128,v=y%128;
+    const seam=Math.min(u,v,128-u,128-v);
+    const gx=u-14,gy=v-14;
+    const grille=grates && x%256<128 && y>=128 && y<256 && gx>=0 && gx<100 && gy>=0 && gy<100;
+    const slot=grille && (gx%10<4 || gx%10>=8) && (gy%10<4 || gy%10>=8);
+    const aggregate=20*(rnd()-.5)+4*Math.sin(x*Math.PI/32)*Math.sin(y*Math.PI/64);
+    const h=seam<2?38+seam*55:slot?25:grille?219:172+aggregate;
+    const rough=seam<2||slot?252:grille?168:219+aggregate;
+    data.set([h,rough,128,255],4*(x+y*512));
+  }
+  const relief=new THREE.DataTexture(data,512,512);
+  relief.flipY=true;
+  relief.wrapS=relief.wrapT=THREE.RepeatWrapping;
+  relief.minFilter=THREE.LinearMipmapLinearFilter;
+  relief.magFilter=THREE.LinearFilter;
+  relief.generateMipmaps=true;
+  relief.anisotropy=8;
+  relief.needsUpdate=true;
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
+  tileSurfaces.set(tex,{relief,pitch,depth:grates?.004:.002});
   return tex;
 }
 
@@ -1191,17 +1230,14 @@ function buildJointZoneTopology(restMm, index, weight, roles) {
   return { nLW, localW2V, adj, lwTag: Uint8Array.from(lwTag), lwMask: maskArr, activeTriStarts: Int32Array.from(activeTriStarts), v2lw };
 }
 
-const concreteFloorTex = makeTileFloorTexture('#76797c', 'rgba(35,38,42,0.45)', 0.08, false);
-concreteFloorTex.repeat.set(3, 3);
+const concreteFloorTex = makeTileFloorTexture('#76797c', 'rgba(35,38,42,0.45)', 0.08, false, 3);
 const esdConcreteFloorTex = makeTileFloorTexture('#686d74', 'rgba(42,46,52,0.42)', 0.05, false);
-esdConcreteFloorTex.repeat.set(4, 4);
 const dcFloorTex = makeTileFloorTexture('#4b525e', 'rgba(18,22,30,0.72)', 0.05, true);
-dcFloorTex.repeat.set(4, 4);
 const labFloorTex = makeTileFloorTexture('#cbd6df', 'rgba(130,148,162,0.42)', 0.025, false);
-labFloorTex.repeat.set(4, 4);
 const footShadowTex = makeFootShadowTex();
 const sharedTextures = new Set([
   oakDeskTex, oakFloorTex, lightOakFloorTex, mapleFloorTex, fabricTex, carpet70sTex,
+  ...Array.from(tileSurfaces.values(), surface=>surface.relief),
   parquetFloorTex, concreteFloorTex, esdConcreteFloorTex, dcFloorTex, labFloorTex, footShadowTex,
   skinMicroTex.normalTex, skinMicroTex.roughTex, browAlphaTex, hairMicroNormalTex,
 ]);

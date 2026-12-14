@@ -47,7 +47,7 @@ export function monitorQuad(pose,spec={}){
     monitorUV:corners.flatMap(([u,v])=>[u,v,0])};
 }
 
-export function capture(session,file,camera='social_cam',options={}){
+export function filmScene(session,camera='social_cam',options={}){
   const {engine,bodyLooks,skinnedLooks,robotLooks,cache}=session;
   const frame=engine.frame(),{layout,scene,devices}=engine;
   const {poseOf,clothAt,faceOf}=framePoser(layout,frame);
@@ -58,13 +58,14 @@ export function capture(session,file,camera='social_cam',options={}){
   for(const r of scene.robots??[])if(robotLooks?.has(r.id))looks[r.device]=robotLooks.get(r.id);
   const meshes=sceneMeshes({scene,layout,frame,devices,bodyLooks,looks,cache})
     .filter(m=>!skip.has(m.id?.split(':')[1]) && !m.lines);
+  const people=[];
   for(const skin of skinnedLooks??[]) {
     if(!skin.meshes.some(m=>m.name.startsWith('outfit:'))) throw Error('Film capture requires dressed avatars');
     const posed=poseSkinned(skin,poseOf,clothAt,faceOf);
     const body=posed.find(m=>m.name==='skin');
     const visual=session.liveBodies.get(skin.unit)?.visual;
     if(body && visual)body.liveState=visual.tissueStateWelded;
-    meshes.push(...posed);
+    people.push({id:skin.unit,parts:posed});
   }
   const screen=session.hasComputer && session.screenRgb && poseOf('monitor');
   if(screen){
@@ -101,6 +102,15 @@ export function capture(session,file,camera='social_cam',options={}){
       [0,-1.82,1.71,1.7,0,0,0,0,.8,1.5,1.9,2.6]]:
       [[side-.105,.35,1.50, 0,2.04,0, 0,0,1.7, 4.9,5.8,7.4]]),
   ]);
+  return {meshes,people,view,lights,screen,windowLights};
+}
+
+export function capture(session,file,camera='social_cam',options={}){
+  const {engine}=session;
+  const {meshes,people,view,lights,screen,windowLights}=filmScene(session,camera,options);
+  const monitor=screen ? meshes.pop() : null;
+  for(const p of people)meshes.push(...p.parts);
+  if(monitor)meshes.push(monitor);
   const fd=fs.openSync(file,'w');
   const floats=a=>fs.writeFileSync(fd,Float32Array.from(a));
   const count=n=>fs.writeFileSync(fd,Uint32Array.of(n));

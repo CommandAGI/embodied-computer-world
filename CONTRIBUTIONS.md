@@ -153,3 +153,10 @@ Design references include [task arithmetic](https://arxiv.org/abs/2212.04089) an
   - `factory-design.js` & `factory-video.js`: live discrete-event `sim-ops.js` scheduling, parametric CAD fixture/buffer-rack generation with BOM & orthographic SVG drawings, plant-agnostic cross-plant adapter, `factory-event/v1` abstention/evidence-promotion contract, versioned operator review transitions, and reviewed VTT/SRT/JSONL export.
 - **Verification:** Core world test suite stands at **`99` tests total** (`93/93` executed passing in standalone core with `6` optional external-weight benchmark tests cleanly skipped and `0` failures; `99/99` with external weight artifacts present), plus `24/24` factory bridge/design/video integration tests passing.
 
+
+## 2026-12-14 — Codex
+
+- Shared the film scene between the CPU renderer and a Blender export path. The export carries posed skin and clothing, surface normals, static room meshes and optional display pixels in metric coordinates. Tests cover motion and display data in the office scene.
+- Scaled floor seams, surface relief and roughness to world dimensions in the WebGL studio. Corrected color overflow in brushed surfaces.
+- Updated the shared core to resolve assets inside a host checkout and retain elapsed time when platform process measurements are unavailable.
+- Verified 99 core world tests, 115 Python tests and both the WebGL studio and film export test suites. The Blender reader decoded the exported geometry and normals offline. Rendering in Blender and visual GPU review remain open.

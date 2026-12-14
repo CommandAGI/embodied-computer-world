@@ -91,3 +91,18 @@ for (const preset of WORKPLACE_PRESETS) {
     await assert.rejects(studio.updateScreenRgbBase64(image, 3, 1), /Invalid RGB/);
   }
 }
+
+// The same square-metre floor sample must keep its pitch in different rooms.
+for (const [map, pitch] of [['concreteFloorTex',3],['dcFloorTex',.6],['labFloorTex',.6]]) {
+  const sample=studio._eval(`(()=>{
+    const g=new THREE.BoxGeometry(18,7,.1);
+    const mat=new THREE.MeshStandardMaterial({map:${map}});
+    finish(g,mat,'floor',{},null);
+    const {uv,position}=g.attributes;
+    const data=mat.bumpMap.image.data;
+    return [uv.getX(0)*4*${pitch}-position.getX(0),uv.getY(0)*4*${pitch}-position.getY(0),
+      mat.bumpMap===mat.roughnessMap, data[0],data[(64+64*512)*4],sharedTextures.has(mat.bumpMap)];
+  })()`);
+  assert.ok(Math.abs(sample[0])<1e-5 && Math.abs(sample[1])<1e-5);
+  assert.ok(sample[2] && sample[3]<sample[4] && sample[5]);
+}
