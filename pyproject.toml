@@ -50,5 +50,6 @@ include = ["worldsim*", "embodied_computer_world*"]
 embodied_computer_world = ["data/*.json.gz"]
 
 [tool.pytest.ini_options]
+pythonpath = ["."]
 testpaths = ["tests"]
 addopts = "-ra"
