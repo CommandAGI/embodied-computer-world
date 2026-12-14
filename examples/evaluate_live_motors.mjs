@@ -10,6 +10,7 @@ const [file,ticks='200',...subset]=process.argv.slice(2);
 if(!file || !(Number(ticks)>0))throw Error('Expected results.jsonl [ticks] [presets...]');
 await RAPIER.init();
 const output=fs.openSync(file,'wx');
+const failures=[];
 const presets=subset.length ? subset : [...WORKPLACE_PRESETS,...Object.keys(FLAGSHIPS)];
 try{
   for(const preset of presets)for(const edited of [false,true]){
@@ -23,10 +24,12 @@ try{
       for(const [id,agent] of organicRuntime.agents){
         const policy=agent.motor.policyWeights;
         if(!policy?.deltas)throw Error('Missing motor edits');
-        if(!edited)policy.deltas=null;
+        // Exercise the public motor settings path with identical weights in
+        // both trials. Never mutate the checkpoint between runs.
+        agent.motor.programMotor({strength:edited?1:0});
         stats[id]={minHeadM:Infinity,maxHeadSpeed:0,meanFootN:0,maxPressureKPa:0,
           maxSeatN:0,loadedSeatTicks:0,maxIndentMm:0,meanTrackerMm:0,walkingTicks:0,
-          actions:{},upperSpeedSq:0,upperSamples:0,displacementM:0};
+          lowestHeadTick:null,nonFloorN:0,strongestContact:null,actions:{},upperSpeedSq:0,upperSamples:0,displacementM:0};
       }
       for(let i=0;i<Number(ticks);i++){
         const result=await session.step({skip_render:true,action:[]});
@@ -37,7 +40,15 @@ try{
           if(a.motor.pelvisAssist)throw Error('Unexpected pelvis assist');
           const head=engine.bodies.get(id+'-head').rb;
           const v=head.linvel(),p=live.root.rb.translation();
-          s.minHeadM=Math.min(s.minHeadM,head.translation().z);
+          const z=head.translation().z;
+          if(!Number.isFinite(z))throw Error('Non-finite head position '+id);
+          if(z<s.minHeadM){s.minHeadM=z;s.lowestHeadTick=i;}
+          for(const w of t.contactWrenches){
+            if(w.other!=='floor' && w.forceN>s.nonFloorN){
+              s.nonFloorN=w.forceN;
+              s.strongestContact={body:w.body,other:w.other,tick:i};
+            }
+          }
           s.maxHeadSpeed=Math.max(s.maxHeadSpeed,Math.hypot(v.x,v.y,v.z));
           s.meanFootN+=t.supportN/Number(ticks);
           s.maxSeatN=Math.max(s.maxSeatN,t.seatN);
@@ -65,9 +76,16 @@ try{
         s.rmsUpperRadPerSec=Math.sqrt(s.upperSpeedSq/Math.max(1,s.upperSamples));
         delete s.last;delete s.upperSpeedSq;delete s.upperSamples;
       }
-      const record={preset,edited,ticks:Number(ticks),causal,unattributed,integrity:session.physicalIntegrity.ok,stats};
+      // These workplace goals are standing, sitting and walking. A head
+      // below 60 cm indicates a collapse worth inspecting even if the
+      // transition itself was entirely physical and passed causality.
+      const collapsed=Object.keys(stats).filter(id=>stats[id].minHeadM<.60);
+      const record={preset,edited,ticks:Number(ticks),causal,unattributed,integrity:session.physicalIntegrity.ok,collapsed,stats};
+      if(!causal||unattributed||!record.integrity||collapsed.length)
+        failures.push({preset,edited,causal,unattributed,integrity:record.integrity,collapsed});
       fs.writeSync(output,JSON.stringify(record,(_,v)=>typeof v==='number'?Number(v.toFixed(5)):v)+'\n');
       console.log(preset,edited,causal,unattributed,Math.min(...Object.values(stats).map(s=>s.minHeadM)));
     }finally{await session.close();}
   }
 }finally{fs.closeSync(output);}
+if(failures.length)throw Error('Inspect workplace rollouts '+JSON.stringify(failures));

@@ -52,3 +52,16 @@ test('each office binds all archived identities to live tissue, MASS and autonom
     }finally{await session.close();}
   }
 });
+
+test('the 1970s filing aisle leaves room to pivot between chair and cabinet',()=>{
+    const s=buildWorkplaceEnvironment({preset:'office-1970s',includeHumans:true});
+    const eli=s.humans.find(h=>h.id==='eli');
+    for(const id of ['chair-hall-chair-10','file-cab-1']){
+        const b=s.bodies.find(b=>b.id===id);
+        const dx=eli.at[0]-b.at[0],dy=eli.at[1]-b.at[1];
+        const a=b.rot?2*Math.atan2(b.rot[2],b.rot[3]):0;
+        const u=Math.abs(dx*Math.cos(a)+dy*Math.sin(a))-b.shape.hx;
+        const v=Math.abs(dy*Math.cos(a)-dx*Math.sin(a))-b.shape.hy;
+        assert.ok(Math.hypot(Math.max(u,0),Math.max(v,0))>=.41,id);
+    }
+});
