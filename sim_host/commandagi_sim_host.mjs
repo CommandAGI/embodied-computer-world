@@ -342,6 +342,14 @@ export class CommandAGISimSession {
     if (wantHumanAvatar && !this.humanDev) {
       this.humanDev = loadLocalCommandAGIDevice('human-avatar');
       if (!this.humanDev && hasCustomChar) {
+        const boxBody = (node, mass_kg, com_mm, hx_mm, hy_mm, hz_mm) => {
+          const [cx, cy, cz] = com_mm;
+          const pts = [];
+          for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) {
+            pts.push([cx + sx * hx_mm, cy + sy * hy_mm, cz + sz * hz_mm]);
+          }
+          return { node, mass_kg, com_mm, hulls_mm: [pts] };
+        };
         this.humanDev = {
           definition: {
             id: 'universal-human-avatar',
@@ -375,23 +383,23 @@ export class CommandAGISimSession {
                   defaults: { body: 'feminine', height_m: 1.72, muscle: 0.5, weight: 0.5, proportions: 0.5 },
                 },
                 bodies: [
-                  { node: 'pelvis', mass_kg: 11.1, shape: { type: 'box', hx: 0.11, hy: 0.16, hz: 0.10 }, center_mm: [0, 0, 960] },
-                  { node: 'abdomen', mass_kg: 10.5, shape: { type: 'box', hx: 0.10, hy: 0.14, hz: 0.08 }, center_mm: [0, 0, 1105] },
-                  { node: 'chest', mass_kg: 16.5, shape: { type: 'box', hx: 0.11, hy: 0.17, hz: 0.16 }, center_mm: [0, 0, 1340] },
-                  { node: 'neck', mass_kg: 1.5, shape: { type: 'cylinder', r: 0.055, half: 0.05 }, center_mm: [0, 0, 1560] },
-                  { node: 'head', mass_kg: 5.0, shape: { type: 'sphere', r: 0.10 }, center_mm: [0, 0, 1680] },
-                  { node: 'upper_arm_l', mass_kg: 2.1, shape: { type: 'cylinder', r: 0.045, half: 0.125 }, center_mm: [0, 208, 1284] },
-                  { node: 'forearm_l', mass_kg: 1.2, shape: { type: 'cylinder', r: 0.038, half: 0.125 }, center_mm: [0, 253, 1031] },
-                  { node: 'hand_l', mass_kg: 0.45, shape: { type: 'box', hx: 0.04, hy: 0.02, hz: 0.08 }, center_mm: [0, 280, 822] },
-                  { node: 'upper_arm_r', mass_kg: 2.1, shape: { type: 'cylinder', r: 0.045, half: 0.125 }, center_mm: [0, -208, 1284] },
-                  { node: 'forearm_r', mass_kg: 1.2, shape: { type: 'cylinder', r: 0.038, half: 0.125 }, center_mm: [0, -253, 1031] },
-                  { node: 'hand_r', mass_kg: 0.45, shape: { type: 'box', hx: 0.04, hy: 0.02, hz: 0.08 }, center_mm: [0, -280, 822] },
-                  { node: 'thigh_l', mass_kg: 7.5, shape: { type: 'cylinder', r: 0.075, half: 0.21 }, center_mm: [0, 108, 726] },
-                  { node: 'shin_l', mass_kg: 3.4, shape: { type: 'cylinder', r: 0.052, half: 0.205 }, center_mm: [0, 108, 288] },
-                  { node: 'foot_l', mass_kg: 1.0, shape: { type: 'box', hx: 0.12, hy: 0.05, hz: 0.036 }, center_mm: [40, 108, 36] },
-                  { node: 'thigh_r', mass_kg: 7.5, shape: { type: 'cylinder', r: 0.075, half: 0.21 }, center_mm: [0, -108, 726] },
-                  { node: 'shin_r', mass_kg: 3.4, shape: { type: 'cylinder', r: 0.052, half: 0.205 }, center_mm: [0, -108, 288] },
-                  { node: 'foot_r', mass_kg: 1.0, shape: { type: 'box', hx: 0.12, hy: 0.05, hz: 0.036 }, center_mm: [40, -108, 36] },
+                  boxBody('pelvis', 11.1, [0, 0, 960], 110, 160, 100),
+                  boxBody('abdomen', 10.5, [0, 0, 1105], 100, 140, 80),
+                  boxBody('chest', 16.5, [0, 0, 1340], 110, 170, 160),
+                  boxBody('neck', 1.5, [0, 0, 1560], 55, 55, 50),
+                  boxBody('head', 5.0, [0, 0, 1680], 95, 85, 105),
+                  boxBody('upper_arm_l', 2.1, [0, 208, 1284], 45, 45, 125),
+                  boxBody('forearm_l', 1.2, [0, 253, 1031], 38, 38, 125),
+                  boxBody('hand_l', 0.45, [0, 280, 822], 40, 20, 80),
+                  boxBody('upper_arm_r', 2.1, [0, -208, 1284], 45, 45, 125),
+                  boxBody('forearm_r', 1.2, [0, -253, 1031], 38, 38, 125),
+                  boxBody('hand_r', 0.45, [0, -280, 822], 40, 20, 80),
+                  boxBody('thigh_l', 7.5, [0, 108, 726], 75, 75, 210),
+                  boxBody('shin_l', 3.4, [0, 108, 288], 52, 52, 205),
+                  boxBody('foot_l', 1.0, [40, 108, 36], 120, 50, 36),
+                  boxBody('thigh_r', 7.5, [0, -108, 726], 75, 75, 210),
+                  boxBody('shin_r', 3.4, [0, -108, 288], 52, 52, 205),
+                  boxBody('foot_r', 1.0, [40, -108, 36], 120, 50, 36),
                 ],
                 motors: { kp: 180, kd: 18, max_torque: 160 },
               },
