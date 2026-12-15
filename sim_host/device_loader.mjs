@@ -14,6 +14,7 @@ const DEFAULT_DEVICES_DIRS = [
 ].filter(Boolean);
 
 export function findDevicesRoot() {
+  if (process.env.WORLDSIM_DISABLE_LOCAL_DEVICES === '1') return null;
   for (const dir of DEFAULT_DEVICES_DIRS) {
     if (fs.existsSync(dir) && fs.statSync(dir).isDirectory()) return dir;
   }

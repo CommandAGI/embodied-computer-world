@@ -350,38 +350,56 @@ export class CommandAGISimSession {
           }
           return { node, mass_kg, com_mm, hulls_mm: [pts] };
         };
+        const links = [
+          { node: 'pelvis' },
+          { node: 'abdomen', parent: 'pelvis', joint: { channel: 'joints', name: 'spine_lower', type: 'revolute', axis: [0, 1, 0], origin_mm: [0, 0, 1040], home: 0, units: 'rad', dofs: [{ name: 'spine_lower_lean', axis: [-1, 0, 0] }, { name: 'spine_lower_twist', axis: [0, 0, 1] }] } },
+          { node: 'chest', parent: 'abdomen', joint: { channel: 'joints', name: 'spine_upper', type: 'revolute', axis: [0, 1, 0], origin_mm: [0, 0, 1170], home: 0, units: 'rad', dofs: [{ name: 'spine_upper_lean', axis: [-1, 0, 0] }, { name: 'spine_upper_twist', axis: [0, 0, 1] }] } },
+          { node: 'neck', parent: 'chest', joint: { channel: 'joints', name: 'neck_base', type: 'revolute', axis: [0, 0, 1], origin_mm: [0, 0, 1512], home: 0, units: 'rad' } },
+          { node: 'head', parent: 'neck', joint: { channel: 'joints', name: 'neck_turn', type: 'revolute', axis: [0, 0, 1], origin_mm: [0, 0, 1609], home: 0, units: 'rad', dofs: [{ name: 'neck_nod', axis: [0, 1, 0] }, { name: 'neck_lean', axis: [-1, 0, 0] }] } },
+          { node: 'upper_arm_l', parent: 'chest', joint: { channel: 'joints', name: 'shoulder_l', type: 'revolute', axis: [0, -1, 0], origin_mm: [0, 186, 1408], home: 0, units: 'rad', dofs: [{ name: 'shoulder_l_abduct', axis: [1, 0, 0] }, { name: 'shoulder_l_twist', axis: [0, 0, -1] }] } },
+          { node: 'forearm_l', parent: 'upper_arm_l', joint: { channel: 'joints', name: 'elbow_l', type: 'revolute', axis: [0, -1, 0], origin_mm: [0, 229, 1160], home: 0, units: 'rad' } },
+          { node: 'hand_l', parent: 'forearm_l', joint: { channel: 'joints', name: 'wrist_l', type: 'revolute', axis: [0, -1, 0], origin_mm: [0, 278, 902], home: 0, units: 'rad', dofs: [{ name: 'wrist_l_deviate', axis: [1, 0, 0] }] } },
+          { node: 'upper_arm_r', parent: 'chest', joint: { channel: 'joints', name: 'shoulder_r', type: 'revolute', axis: [0, -1, 0], origin_mm: [0, -186, 1408], home: 0, units: 'rad', dofs: [{ name: 'shoulder_r_abduct', axis: [-1, 0, 0] }, { name: 'shoulder_r_twist', axis: [0, 0, 1] }] } },
+          { node: 'forearm_r', parent: 'upper_arm_r', joint: { channel: 'joints', name: 'elbow_r', type: 'revolute', axis: [0, -1, 0], origin_mm: [0, -229, 1160], home: 0, units: 'rad' } },
+          { node: 'hand_r', parent: 'forearm_r', joint: { channel: 'joints', name: 'wrist_r', type: 'revolute', axis: [0, -1, 0], origin_mm: [0, -278, 902], home: 0, units: 'rad', dofs: [{ name: 'wrist_r_deviate', axis: [-1, 0, 0] }] } },
+          { node: 'thigh_l', parent: 'pelvis', joint: { channel: 'joints', name: 'hip_l', type: 'revolute', axis: [0, -1, 0], origin_mm: [0, 108, 948], home: 0, units: 'rad', dofs: [{ name: 'hip_l_abduct', axis: [1, 0, 0] }, { name: 'hip_l_twist', axis: [0, 0, -1] }] } },
+          { node: 'shin_l', parent: 'thigh_l', joint: { channel: 'joints', name: 'knee_l', type: 'revolute', axis: [0, 1, 0], origin_mm: [0, 108, 505], home: 0, units: 'rad' } },
+          { node: 'foot_l', parent: 'shin_l', joint: { channel: 'joints', name: 'ankle_l', type: 'revolute', axis: [0, -1, 0], origin_mm: [0, 108, 72], home: 0, units: 'rad', dofs: [{ name: 'ankle_l_roll', axis: [1, 0, 0] }] } },
+          { node: 'thigh_r', parent: 'pelvis', joint: { channel: 'joints', name: 'hip_r', type: 'revolute', axis: [0, -1, 0], origin_mm: [0, -108, 948], home: 0, units: 'rad', dofs: [{ name: 'hip_r_abduct', axis: [-1, 0, 0] }, { name: 'hip_r_twist', axis: [0, 0, 1] }] } },
+          { node: 'shin_r', parent: 'thigh_r', joint: { channel: 'joints', name: 'knee_r', type: 'revolute', axis: [0, 1, 0], origin_mm: [0, -108, 505], home: 0, units: 'rad' } },
+          { node: 'foot_r', parent: 'shin_r', joint: { channel: 'joints', name: 'ankle_r', type: 'revolute', axis: [0, -1, 0], origin_mm: [0, -108, 72], home: 0, units: 'rad', dofs: [{ name: 'ankle_r_roll', axis: [-1, 0, 0] }] } },
+        ];
+        const jointsSpec = {};
+        for (const l of links) {
+          if (!l.joint) continue;
+          const allNames = [l.joint.name, ...(l.joint.dofs ?? []).map(d => d.name)].filter(Boolean);
+          for (const jn of allNames) {
+            const isLeg = /hip|knee|ankle/.test(jn);
+            const isSpine = /spine/.test(jn);
+            jointsSpec[jn] = {
+              kp: isLeg ? 240 : isSpine ? 220 : 120,
+              kv: isLeg ? 24 : isSpine ? 22 : 12,
+              max_torque_nm: isLeg ? 180 : isSpine ? 140 : 75,
+              range_rad: /knee/.test(jn) ? [-0.05, 2.35] : /elbow/.test(jn) ? [-0.05, 2.45] : [-1.8, 1.8],
+            };
+          }
+        }
         this.humanDev = {
           definition: {
             id: 'universal-human-avatar',
             name: 'Universal Physical Human Skeleton (17-segment)',
-            links: [
-              { node: 'pelvis' },
-              { node: 'abdomen', parent: 'pelvis', joint: { channel: 'joints', name: 'spine_lower', type: 'revolute', axis: [0, 1, 0], origin_mm: [0, 0, 1040], home: 0, units: 'rad', dofs: [{ name: 'spine_lower_lean', axis: [-1, 0, 0] }, { name: 'spine_lower_twist', axis: [0, 0, 1] }] } },
-              { node: 'chest', parent: 'abdomen', joint: { channel: 'joints', name: 'spine_upper', type: 'revolute', axis: [0, 1, 0], origin_mm: [0, 0, 1170], home: 0, units: 'rad', dofs: [{ name: 'spine_upper_lean', axis: [-1, 0, 0] }, { name: 'spine_upper_twist', axis: [0, 0, 1] }] } },
-              { node: 'neck', parent: 'chest', joint: { type: 'revolute', axis: [0, 0, 1], origin_mm: [0, 0, 1512], home: 0, units: 'rad' } },
-              { node: 'head', parent: 'neck', joint: { channel: 'joints', name: 'neck_turn', type: 'revolute', axis: [0, 0, 1], origin_mm: [0, 0, 1609], home: 0, units: 'rad', dofs: [{ name: 'neck_nod', axis: [0, 1, 0] }, { name: 'neck_lean', axis: [-1, 0, 0] }] } },
-              { node: 'upper_arm_l', parent: 'chest', joint: { channel: 'joints', name: 'shoulder_l', type: 'revolute', axis: [0, -1, 0], origin_mm: [0, 186, 1408], home: 0, units: 'rad', dofs: [{ name: 'shoulder_l_abduct', axis: [1, 0, 0] }, { name: 'shoulder_l_twist', axis: [0, 0, -1] }] } },
-              { node: 'forearm_l', parent: 'upper_arm_l', joint: { channel: 'joints', name: 'elbow_l', type: 'revolute', axis: [0, -1, 0], origin_mm: [0, 229, 1160], home: 0, units: 'rad' } },
-              { node: 'hand_l', parent: 'forearm_l', joint: { channel: 'joints', name: 'wrist_l', type: 'revolute', axis: [0, -1, 0], origin_mm: [0, 278, 902], home: 0, units: 'rad', dofs: [{ name: 'wrist_l_deviate', axis: [1, 0, 0] }] } },
-              { node: 'upper_arm_r', parent: 'chest', joint: { channel: 'joints', name: 'shoulder_r', type: 'revolute', axis: [0, -1, 0], origin_mm: [0, -186, 1408], home: 0, units: 'rad', dofs: [{ name: 'shoulder_r_abduct', axis: [-1, 0, 0] }, { name: 'shoulder_r_twist', axis: [0, 0, 1] }] } },
-              { node: 'forearm_r', parent: 'upper_arm_r', joint: { channel: 'joints', name: 'elbow_r', type: 'revolute', axis: [0, -1, 0], origin_mm: [0, -229, 1160], home: 0, units: 'rad' } },
-              { node: 'hand_r', parent: 'forearm_r', joint: { channel: 'joints', name: 'wrist_r', type: 'revolute', axis: [0, -1, 0], origin_mm: [0, -278, 902], home: 0, units: 'rad', dofs: [{ name: 'wrist_r_deviate', axis: [-1, 0, 0] }] } },
-              { node: 'thigh_l', parent: 'pelvis', joint: { channel: 'joints', name: 'hip_l', type: 'revolute', axis: [0, -1, 0], origin_mm: [0, 108, 948], home: 0, units: 'rad', dofs: [{ name: 'hip_l_abduct', axis: [1, 0, 0] }, { name: 'hip_l_twist', axis: [0, 0, -1] }] } },
-              { node: 'shin_l', parent: 'thigh_l', joint: { channel: 'joints', name: 'knee_l', type: 'revolute', axis: [0, 1, 0], origin_mm: [0, 108, 505], home: 0, units: 'rad' } },
-              { node: 'foot_l', parent: 'shin_l', joint: { channel: 'joints', name: 'ankle_l', type: 'revolute', axis: [0, -1, 0], origin_mm: [0, 108, 72], home: 0, units: 'rad', dofs: [{ name: 'ankle_l_roll', axis: [1, 0, 0] }] } },
-              { node: 'thigh_r', parent: 'pelvis', joint: { channel: 'joints', name: 'hip_r', type: 'revolute', axis: [0, -1, 0], origin_mm: [0, -108, 948], home: 0, units: 'rad', dofs: [{ name: 'hip_r_abduct', axis: [-1, 0, 0] }, { name: 'hip_r_twist', axis: [0, 0, 1] }] } },
-              { node: 'shin_r', parent: 'thigh_r', joint: { channel: 'joints', name: 'knee_r', type: 'revolute', axis: [0, 1, 0], origin_mm: [0, -108, 505], home: 0, units: 'rad' } },
-              { node: 'foot_r', parent: 'shin_r', joint: { channel: 'joints', name: 'ankle_r', type: 'revolute', axis: [0, -1, 0], origin_mm: [0, -108, 72], home: 0, units: 'rad', dofs: [{ name: 'ankle_r_roll', axis: [-1, 0, 0] }] } },
-            ],
+            links,
             channels: [{
               id: 'joints',
               dynamics: {
                 floating: 'pelvis',
                 mass_kg: 75,
+                assist: { node: 'pelvis', upright: { stiffness: 1200, damping: 120, max_nm: 350 }, heading: { stiffness: 400, damping: 50, max_nm: 140 } },
                 look: {
                   bodies: ['feminine', 'masculine'],
                   defaults: { body: 'feminine', height_m: 1.72, muscle: 0.5, weight: 0.5, proportions: 0.5 },
                 },
+                joints: jointsSpec,
                 bodies: [
                   boxBody('pelvis', 11.1, [0, 0, 960], 110, 160, 100),
                   boxBody('abdomen', 10.5, [0, 0, 1105], 100, 140, 80),
