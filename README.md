@@ -104,6 +104,31 @@ python examples/render_frontier_walkthrough.py --offline-preview
 
 See [IMPLEMENTATION.md](IMPLEMENTATION.md) for rollout details, measured numbers, and known limitations.
 
+## Universal Human & Character Backends
+
+WorldSim and `commandagi-core-public` retarget rigged human/character assets from **11 ecosystems** onto the same 17-segment Rapier physical skeleton, 74-muscle OpenSim MASS actuation, 6-layer soft-tissue solver, ARKit-52 facial morphs, and Digital Human Shaders v2 (10-zone skin SSS/roughness, cavity AO, 4-layer cornea/iris/occlusion/tearline eyes, Kajiya-Kay hair cards, live expression wrinkles):
+
+- **Open / Commercial-Safe Defaults & Generators**: `makehuman_cc0` (CC0-1.0 built-in), [`directed-games/charbaby`](https://github.com/directed-games/charbaby) (MIT local photo-to-3D + CC0 base meshes + Digital Human Shaders v2), [`facebookresearch/MHR`](https://github.com/facebookresearch/MHR) (Meta Momentum Human Rig, Apache-2.0), `anny` (Naver Labs, Apache-2.0), `vrm` (VRM 0.x / 1.0), `rigify` (Blender Rigify / MPFB2 / HumGen3D / MB-Lab).
+- **BYO User-Licensed / Research Imports** *(zero proprietary or non-commercial assets bundled)*: Reallusion `cc5` / CC4 (`CC_Base_*` + `Std_*` materials), Unreal `metahuman` (UE5 5-spine + >255-bone `Uint16` rigs), Adobe `mixamo` (`mixamorig:*`), `smplx` / SKEL (non-commercial research), and `generic_glb` (fuzzy + 3D spatial fallback).
+
+```bash
+worldsim characters list
+worldsim characters doctor
+worldsim characters inspect path/to/character.glb
+worldsim characters charbaby path/to/reference_photos out/my_char --name my_char
+```
+
+```python
+from worldsim import WorldSimEnv
+
+env = WorldSimEnv(
+    robot="unitree-g1",
+    env_preset="social_coworking",
+    include_humans=True,
+    human_character={"maya": "out/my_char/deliver/my_char.glb", "leo": "path/to/cc5_or_metahuman.glb"},
+)
+```
+
 ## License
 
 MIT — built on [CommandAGI Core](https://github.com/CommandAGI/commandagi-core-public).

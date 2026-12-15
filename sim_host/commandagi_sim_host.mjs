@@ -42,6 +42,8 @@ import { UPPER_MOTORS } from '../core/packages/domain/world/g1.js';
 import { createG1ComputerReach } from '../core/packages/domain/world/g1-computer-reach.js';
 import { robotModel, forward } from '../core/packages/domain/world/sim-robots.js';
 import { robotLook, skinnedLook } from '../core/packages/domain/world/sim-mesh.js';
+import { parseGLB } from '../core/packages/domain/world/geometry.js';
+import { detectCharacterBackend } from '../core/packages/domain/world/character-backends.js';
 import { buildWorkstationScene, buildGuardedHandContacts, deriveMonitorSpec } from './workstation_builder.mjs';
 import { renderWorkstationView, bindRealMeshBundle, boundCadToBodyLooks, resolveCamera } from './workstation_renderer.mjs';
 import {
@@ -262,8 +264,29 @@ export class CommandAGISimSession {
       useRealG1: cfg.use_real_g1 !== false,
       envPreset: cfg.env_preset || 'modern_office',
       includeHumans: Boolean(cfg.include_humans),
+      humanCharacter: cfg.human_character ?? null,
       multiphysicsConfig: cfg.multiphysics_config ?? cfg.multiphysics ?? null,
     };
+    this._customCharacterMeshes = new Map();
+    const loadCustomCharacterGLB = (filePath) => {
+      if (!filePath || typeof filePath !== 'string') return null;
+      const abs = path.resolve(filePath);
+      if (this._customCharacterMeshes.has(abs)) return this._customCharacterMeshes.get(abs);
+      if (!fs.existsSync(abs)) throw Error(`Custom human_character file not found: ${abs}`);
+      const buf = fs.readFileSync(abs);
+      const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+      const meshes = parseGLB(ab, { scenes: 'all', includeCharacterData: true });
+      const detected = detectCharacterBackend(meshes);
+      const entry = { path: abs, meshes, detected };
+      this._customCharacterMeshes.set(abs, entry);
+      return entry;
+    };
+    this._loadCustomCharacterGLB = loadCustomCharacterGLB;
+    if (typeof this.config.humanCharacter === 'string') {
+      loadCustomCharacterGLB(this.config.humanCharacter);
+    } else if (this.config.humanCharacter && typeof this.config.humanCharacter === 'object') {
+      for (const p of Object.values(this.config.humanCharacter)) loadCustomCharacterGLB(p);
+    }
     this.meshBundle = null;
     if (this.config.meshBundlePath && fs.existsSync(this.config.meshBundlePath)) {
       this.meshBundle = JSON.parse(fs.readFileSync(this.config.meshBundlePath, 'utf-8'));
@@ -309,11 +332,70 @@ export class CommandAGISimSession {
       return merged.size ? merged : null;
     };
 
-    // Load local MakeHuman CC0 human-avatar device once if humans are requested or robot is human-avatar
+    // Load local MakeHuman CC0 human-avatar device once if humans are requested or robot is human-avatar.
+    // When `humanCharacter` is supplied (charbaby, MHR, CC5, MetaHuman, VRM, Mixamo, Rigify, SMPL-X GLB/VRM)
+    // and local MakeHuman `human-avatar` is unavailable (e.g. standalone/CI installs), synthesize a canonical
+    // 17-segment physical human skeleton definition using de Leva anthropometry so full Rapier + MASS physics runs anywhere!
     const slug = String(this.config.robotSpec?.slug || '').toLowerCase();
-    const wantHumanAvatar = slug === 'human-avatar' || slug === 'human' || this.config.includeHumans;
+    const hasCustomChar = Boolean(this.config.humanCharacter);
+    const wantHumanAvatar = slug === 'human-avatar' || slug === 'human' || this.config.includeHumans || hasCustomChar;
     if (wantHumanAvatar && !this.humanDev) {
       this.humanDev = loadLocalCommandAGIDevice('human-avatar');
+      if (!this.humanDev && hasCustomChar) {
+        this.humanDev = {
+          definition: {
+            id: 'universal-human-avatar',
+            name: 'Universal Physical Human Skeleton (17-segment)',
+            links: [
+              { node: 'pelvis' },
+              { node: 'abdomen', parent: 'pelvis', joint: { channel: 'joints', name: 'spine_lower', type: 'revolute', axis: [0, 1, 0], origin_mm: [0, 0, 1040], home: 0, units: 'rad', dofs: [{ name: 'spine_lower_lean', axis: [-1, 0, 0] }, { name: 'spine_lower_twist', axis: [0, 0, 1] }] } },
+              { node: 'chest', parent: 'abdomen', joint: { channel: 'joints', name: 'spine_upper', type: 'revolute', axis: [0, 1, 0], origin_mm: [0, 0, 1170], home: 0, units: 'rad', dofs: [{ name: 'spine_upper_lean', axis: [-1, 0, 0] }, { name: 'spine_upper_twist', axis: [0, 0, 1] }] } },
+              { node: 'neck', parent: 'chest', joint: { type: 'revolute', axis: [0, 0, 1], origin_mm: [0, 0, 1512], home: 0, units: 'rad' } },
+              { node: 'head', parent: 'neck', joint: { channel: 'joints', name: 'neck_turn', type: 'revolute', axis: [0, 0, 1], origin_mm: [0, 0, 1609], home: 0, units: 'rad', dofs: [{ name: 'neck_nod', axis: [0, 1, 0] }, { name: 'neck_lean', axis: [-1, 0, 0] }] } },
+              { node: 'upper_arm_l', parent: 'chest', joint: { channel: 'joints', name: 'shoulder_l', type: 'revolute', axis: [0, -1, 0], origin_mm: [0, 186, 1408], home: 0, units: 'rad', dofs: [{ name: 'shoulder_l_abduct', axis: [1, 0, 0] }, { name: 'shoulder_l_twist', axis: [0, 0, -1] }] } },
+              { node: 'forearm_l', parent: 'upper_arm_l', joint: { channel: 'joints', name: 'elbow_l', type: 'revolute', axis: [0, -1, 0], origin_mm: [0, 229, 1160], home: 0, units: 'rad' } },
+              { node: 'hand_l', parent: 'forearm_l', joint: { channel: 'joints', name: 'wrist_l', type: 'revolute', axis: [0, -1, 0], origin_mm: [0, 278, 902], home: 0, units: 'rad', dofs: [{ name: 'wrist_l_deviate', axis: [1, 0, 0] }] } },
+              { node: 'upper_arm_r', parent: 'chest', joint: { channel: 'joints', name: 'shoulder_r', type: 'revolute', axis: [0, -1, 0], origin_mm: [0, -186, 1408], home: 0, units: 'rad', dofs: [{ name: 'shoulder_r_abduct', axis: [-1, 0, 0] }, { name: 'shoulder_r_twist', axis: [0, 0, 1] }] } },
+              { node: 'forearm_r', parent: 'upper_arm_r', joint: { channel: 'joints', name: 'elbow_r', type: 'revolute', axis: [0, -1, 0], origin_mm: [0, -229, 1160], home: 0, units: 'rad' } },
+              { node: 'hand_r', parent: 'forearm_r', joint: { channel: 'joints', name: 'wrist_r', type: 'revolute', axis: [0, -1, 0], origin_mm: [0, -278, 902], home: 0, units: 'rad', dofs: [{ name: 'wrist_r_deviate', axis: [-1, 0, 0] }] } },
+              { node: 'thigh_l', parent: 'pelvis', joint: { channel: 'joints', name: 'hip_l', type: 'revolute', axis: [0, -1, 0], origin_mm: [0, 108, 948], home: 0, units: 'rad', dofs: [{ name: 'hip_l_abduct', axis: [1, 0, 0] }, { name: 'hip_l_twist', axis: [0, 0, -1] }] } },
+              { node: 'shin_l', parent: 'thigh_l', joint: { channel: 'joints', name: 'knee_l', type: 'revolute', axis: [0, 1, 0], origin_mm: [0, 108, 505], home: 0, units: 'rad' } },
+              { node: 'foot_l', parent: 'shin_l', joint: { channel: 'joints', name: 'ankle_l', type: 'revolute', axis: [0, -1, 0], origin_mm: [0, 108, 72], home: 0, units: 'rad', dofs: [{ name: 'ankle_l_roll', axis: [1, 0, 0] }] } },
+              { node: 'thigh_r', parent: 'pelvis', joint: { channel: 'joints', name: 'hip_r', type: 'revolute', axis: [0, -1, 0], origin_mm: [0, -108, 948], home: 0, units: 'rad', dofs: [{ name: 'hip_r_abduct', axis: [-1, 0, 0] }, { name: 'hip_r_twist', axis: [0, 0, 1] }] } },
+              { node: 'shin_r', parent: 'thigh_r', joint: { channel: 'joints', name: 'knee_r', type: 'revolute', axis: [0, 1, 0], origin_mm: [0, -108, 505], home: 0, units: 'rad' } },
+              { node: 'foot_r', parent: 'shin_r', joint: { channel: 'joints', name: 'ankle_r', type: 'revolute', axis: [0, -1, 0], origin_mm: [0, -108, 72], home: 0, units: 'rad', dofs: [{ name: 'ankle_r_roll', axis: [-1, 0, 0] }] } },
+            ],
+            channels: [{
+              id: 'joints',
+              dynamics: {
+                floating: 'pelvis',
+                mass_kg: 75,
+                bodies: [
+                  { node: 'pelvis', mass_kg: 11.1, shape: { type: 'box', hx: 0.11, hy: 0.16, hz: 0.10 }, center_mm: [0, 0, 960] },
+                  { node: 'abdomen', mass_kg: 10.5, shape: { type: 'box', hx: 0.10, hy: 0.14, hz: 0.08 }, center_mm: [0, 0, 1105] },
+                  { node: 'chest', mass_kg: 16.5, shape: { type: 'box', hx: 0.11, hy: 0.17, hz: 0.16 }, center_mm: [0, 0, 1340] },
+                  { node: 'neck', mass_kg: 1.5, shape: { type: 'cylinder', r: 0.055, half: 0.05 }, center_mm: [0, 0, 1560] },
+                  { node: 'head', mass_kg: 5.0, shape: { type: 'sphere', r: 0.10 }, center_mm: [0, 0, 1680] },
+                  { node: 'upper_arm_l', mass_kg: 2.1, shape: { type: 'cylinder', r: 0.045, half: 0.125 }, center_mm: [0, 208, 1284] },
+                  { node: 'forearm_l', mass_kg: 1.2, shape: { type: 'cylinder', r: 0.038, half: 0.125 }, center_mm: [0, 253, 1031] },
+                  { node: 'hand_l', mass_kg: 0.45, shape: { type: 'box', hx: 0.04, hy: 0.02, hz: 0.08 }, center_mm: [0, 280, 822] },
+                  { node: 'upper_arm_r', mass_kg: 2.1, shape: { type: 'cylinder', r: 0.045, half: 0.125 }, center_mm: [0, -208, 1284] },
+                  { node: 'forearm_r', mass_kg: 1.2, shape: { type: 'cylinder', r: 0.038, half: 0.125 }, center_mm: [0, -253, 1031] },
+                  { node: 'hand_r', mass_kg: 0.45, shape: { type: 'box', hx: 0.04, hy: 0.02, hz: 0.08 }, center_mm: [0, -280, 822] },
+                  { node: 'thigh_l', mass_kg: 7.5, shape: { type: 'cylinder', r: 0.075, half: 0.21 }, center_mm: [0, 108, 726] },
+                  { node: 'shin_l', mass_kg: 3.4, shape: { type: 'cylinder', r: 0.052, half: 0.205 }, center_mm: [0, 108, 288] },
+                  { node: 'foot_l', mass_kg: 1.0, shape: { type: 'box', hx: 0.12, hy: 0.05, hz: 0.036 }, center_mm: [40, 108, 36] },
+                  { node: 'thigh_r', mass_kg: 7.5, shape: { type: 'cylinder', r: 0.075, half: 0.21 }, center_mm: [0, -108, 726] },
+                  { node: 'shin_r', mass_kg: 3.4, shape: { type: 'cylinder', r: 0.052, half: 0.205 }, center_mm: [0, -108, 288] },
+                  { node: 'foot_r', mass_kg: 1.0, shape: { type: 'box', hx: 0.12, hy: 0.05, hz: 0.036 }, center_mm: [40, -108, 36] },
+                ],
+                motors: { kp: 180, kd: 18, max_torque: 160 },
+              },
+            }],
+          },
+          glbMeshes: null,
+        };
+      }
     }
 
     // Detect local real CommandAGI GLB device (either floating Unitree G1-Dex3 OR native bolted GLB arm/dual-arm!)
@@ -364,6 +446,7 @@ export class CommandAGISimSession {
 
     const finishHumanSkins = (humanList) => {
       this.humanUnits = humanList || [];
+      this.characterBackends = {};
       if (!this.humanDev || !this.humanUnits.length) {
         this.skinnedLooks = null;
         return;
@@ -375,8 +458,26 @@ export class CommandAGISimSession {
           ? { ...fl, look: h.look }
           : { id: h.id, definition: this.humanDev.definition, at: h.at, yaw: h.yaw, look: h.look, carried: new Map() };
         person.look = { ...person.look, liveSoftTissue: true };
-        const sk = skinnedLook(person, this.humanDev.glbMeshes, this.engine.scene.bodies);
-        if (sk) out.push(sk);
+        // Resolve per-agent or global custom character GLB/VRM (charbaby, MHR, CC5, MetaHuman, VRM, Mixamo, Rigify, SMPL-X)
+        let customPath = null;
+        if (typeof h.characterPath === 'string') customPath = h.characterPath;
+        else if (typeof this.config.humanCharacter === 'string') customPath = this.config.humanCharacter;
+        else if (this.config.humanCharacter && typeof this.config.humanCharacter === 'object') {
+          customPath = this.config.humanCharacter[h.id] ?? this.config.humanCharacter.default ?? null;
+        }
+        const customEntry = customPath ? this._loadCustomCharacterGLB(customPath) : null;
+        const sourceMeshes = customEntry ? customEntry.meshes : this.humanDev.glbMeshes;
+        if (!sourceMeshes) continue;
+        if (customEntry) person.look = { ...person.look, backend: customEntry.detected.backend };
+        const sk = skinnedLook(person, sourceMeshes, this.engine.scene.bodies);
+        if (sk) {
+          out.push(sk);
+          this.characterBackends[h.id] = sk.characterBackend ?? {
+            backend: 'makehuman_cc0',
+            license: 'CC0-1.0',
+            commercialSafe: true,
+          };
+        }
       }
       this.skinnedLooks = out.length ? out : null;
     };
@@ -2180,6 +2281,7 @@ export class CommandAGISimSession {
       vibration: vibrationTelemetry,
       actuator_accounting: actuatorAccounting,
       humans_count: Math.max(this.humanUnits.length, this.organicRuntime?.agents?.size ?? 0),
+      character_backends: this.characterBackends ?? {},
       self_collision_count: this.selfCollisionCount,
       fat_finger_events: this.fatFingerEvents,
       ...sensed,

@@ -67,7 +67,8 @@ export class WebGLStudioRenderer {
       const filePath = path.resolve(REPO_ROOT, rel);
       if (!(filePath.startsWith(path.join(REPO_ROOT,'node_modules/three/')) ||
             filePath===path.join(HERE,'webgl_studio.html') ||
-            filePath===path.join(REPO_ROOT,'core/packages/domain/world/garment-drape.js')) || !fs.existsSync(filePath) || !fs.statSync(filePath).isFile()) {
+            filePath===path.join(REPO_ROOT,'core/packages/domain/world/garment-drape.js') ||
+            filePath===path.join(REPO_ROOT,'core/packages/domain/world/digital-human-materials.js')) || !fs.existsSync(filePath) || !fs.statSync(filePath).isFile()) {
         res.writeHead(404);
         res.end('not found');
         return;
@@ -233,11 +234,22 @@ export class WebGLStudioRenderer {
           yaw: sk.yaw || 0,
           anatomy: sk.anatomy || null,
           meshes: sk.meshes.map(m => {
-            const meshSkinPbr = m.pbr ? {
+            const gltfMaps = m.material?.pbrMaps && sk.pbr?.images ? {
+              baseColorUrl: imgToDataUrl(sk.pbr.images[m.material.pbrMaps.baseColor]),
+              normalUrl: imgToDataUrl(sk.pbr.images[m.material.pbrMaps.normal]),
+              roughnessUrl: imgToDataUrl(sk.pbr.images[m.material.pbrMaps.metallicRoughness]),
+              normalScale: m.material.pbrMaps.normalScale ?? 0.85,
+              auxUrls: m.material.pbrMaps.aux ? Object.fromEntries(
+                Object.entries(m.material.pbrMaps.aux)
+                  .map(([slot, imgIdx]) => [slot, imgToDataUrl(sk.pbr.images[imgIdx])])
+                  .filter(([, u]) => Boolean(u))
+              ) : null,
+            } : null;
+            const meshSkinPbr = gltfMaps ?? (m.pbr ? {
               set: m.pbr.set || null,
               normalUrl: imgToDataUrl(m.pbr.normal),
               roughnessUrl: imgToDataUrl(m.pbr.roughness),
-            } : (m.name === 'skin' ? topSkinPbr : String(m.name).startsWith('hair:') ? topHairPbr : null);
+            } : (m.name === 'skin' ? topSkinPbr : String(m.name).startsWith('hair:') ? topHairPbr : null));
             const weld = m.weld || null;
             let v2wB64 = null;
             let v2wBits = 16;

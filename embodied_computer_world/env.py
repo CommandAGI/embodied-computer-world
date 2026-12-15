@@ -18,6 +18,8 @@ from __future__ import annotations
 
 import base64
 from dataclasses import dataclass, replace
+import os
+from pathlib import Path
 from typing import Any
 
 import gymnasium as gym
@@ -133,6 +135,7 @@ class EmbodiedComputerEnv(gym.Env):
         allow_asset_download: bool = False,
         render_mode: str | None = "rgb_array",
         multiphysics_config: dict[str, Any] | None = None,
+        human_character: str | os.PathLike[str] | dict[str, str] | None = None,
     ) -> None:
         super().__init__()
         if lab_station not in ("balance", "lims"):
@@ -185,6 +188,14 @@ class EmbodiedComputerEnv(gym.Env):
         self.use_real_g1 = bool(use_real_g1)
         self.render_mode = render_mode
         self.multiphysics_config: dict[str, Any] | None = multiphysics_config
+        if isinstance(human_character, dict):
+            self.human_character: str | dict[str, str] | None = {
+                str(k): str(Path(v).expanduser().resolve()) for k, v in human_character.items()
+            }
+        elif human_character is not None:
+            self.human_character = str(Path(human_character).expanduser().resolve())
+        else:
+            self.human_character = None
 
         # Start offline CommandAGI SimEngine subprocess
         self._sim = CommandAGISimClient()
@@ -241,6 +252,8 @@ class EmbodiedComputerEnv(gym.Env):
             }
             if self.multiphysics_config is not None:
                 init_payload["multiphysics_config"] = self.multiphysics_config
+            if self.human_character is not None:
+                init_payload["human_character"] = self.human_character
             init_res = self._sim.init(init_payload)
         except BaseException:
             self.close()
@@ -269,6 +282,7 @@ class EmbodiedComputerEnv(gym.Env):
         self.real_body_robot: bool = bool(init_res.get("real_body_robot", False))
         self.grounding_ok: bool = bool(init_res.get("grounding_ok", True))
         self.humans_count: int = int(init_res.get("humans_count", 0))
+        self.character_backends: dict[str, Any] = dict(init_res.get("character_backends") or {})
         self.acoustic_profile: str = str(init_res.get("acoustic_profile", "office"))
         self.has_computer: bool = bool(init_res.get("has_computer", True))
         self.furniture_spec: dict[str, Any] | None = init_res.get("furniture_spec")

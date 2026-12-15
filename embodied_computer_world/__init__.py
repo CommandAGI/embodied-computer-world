@@ -27,6 +27,15 @@ from .catalog import (
     load_catalog,
     search_robots,
 )
+from .character_backends import (
+    CharacterAsset,
+    check_character_ecosystem,
+    convert_to_glb_with_blender,
+    generate_charbaby_character,
+    import_character,
+    inspect_character_file,
+    list_character_backends,
+)
 from .commandagi_export import export_workstation_tsx
 from .computer_backend import (
     BuiltInDesktopBackend,
@@ -144,6 +153,13 @@ __all__ = [
     "RealismConfig",
     "RobotCatalog",
     "RobotSpec",
+    "CharacterAsset",
+    "list_character_backends",
+    "check_character_ecosystem",
+    "inspect_character_file",
+    "import_character",
+    "convert_to_glb_with_blender",
+    "generate_charbaby_character",
     "ScientificExperimentEvaluator",
     "ShellCommandTask",
     "SoftwareEngineeringCollabEvaluator",

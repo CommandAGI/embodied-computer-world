@@ -20,6 +20,7 @@ import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { drapeGarments } from '/core/packages/domain/world/garment-drape.js';
+import { buildDigitalHumanMaterial } from '/core/packages/domain/world/digital-human-materials.js';
 import * as THREE from '/node_modules/three/build/three.module.js';
 
 // Z-up coordinate system matching CommandAGI SimEngine (metres, Z up, +Y forward toward monitor!)
@@ -1741,7 +1742,40 @@ window.initScene = async (payload) => {
       }
 
       let mat;
-      if (ms.name === 'skin') {
+      if (ms.material?.digitalHuman) {
+        const loadTex = async (url, srgb = false) => {
+          if (!skinTexLoader || !url) return null;
+          try {
+            const t = await skinTexLoader.loadAsync(url);
+            t.flipY = false;
+            t.wrapS = t.wrapT = THREE.RepeatWrapping;
+            t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+            t.anisotropy = 8;
+            return t;
+          } catch { return null; }
+        };
+        const baseTex = await loadTex(ms.pbr?.baseColorUrl, true);
+        const normTex = await loadTex(ms.pbr?.normalUrl, false);
+        const roughTex = await loadTex(ms.pbr?.roughnessUrl, false);
+        const auxTex = {};
+        if (ms.pbr?.auxUrls) {
+          for (const [slot, url] of Object.entries(ms.pbr.auxUrls)) {
+            auxTex[slot] = await loadTex(url, false);
+          }
+        }
+        const ns = ms.pbr?.normalScale ?? 0.85;
+        mat = buildDigitalHumanMaterial(THREE, {
+          name: ms.material.name ?? ms.name,
+          vertexColors: !baseTex,
+          map: baseTex,
+          normalMap: normTex,
+          normalScale: new THREE.Vector2(ns, ns),
+          roughnessMap: roughTex,
+          roughness: ms.material.roughness ?? 0.56,
+          metalness: ms.material.metalness ?? 0.0,
+          side: THREE.DoubleSide,
+        }, ms.material.digitalHuman, auxTex);
+      } else if (ms.name === 'skin') {
         let normalMap = skinMicroTex.normalTex;
         let roughnessMap = skinMicroTex.roughTex;
         let normalScaleVal = ms.pbr?.set?.normalScale ?? 0.48;

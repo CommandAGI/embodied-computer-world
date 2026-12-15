@@ -7,6 +7,13 @@ import json
 import sys
 
 from .catalog import RobotCatalog
+from .character_backends import (
+    check_character_ecosystem,
+    generate_charbaby_character,
+    import_character,
+    inspect_character_file,
+    list_character_backends,
+)
 from .demo_policy import HumanoidCoordinateFrameController
 from .env import EmbodiedComputerEnv
 from .tasks import TypeTextTask
@@ -32,8 +39,46 @@ def main(argv: list[str] | None = None) -> int:
     p_info = sub.add_parser("info", help="Inspect a robot and print environment metadata")
     p_info.add_argument("--robot", default="unitree-g1")
 
+    p_chars = sub.add_parser("characters", help="Manage universal human/character backends (charbaby, MHR, CC5, MetaHuman, VRM, Mixamo, Rigify, MakeHuman)")
+    chars_sub = p_chars.add_subparsers(dest="char_cmd", required=True)
+    p_c_list = chars_sub.add_parser("list", help="List all 11 supported character backends and their licenses")
+    p_c_list.add_argument("--commercial-only", action="store_true")
+    chars_sub.add_parser("doctor", help="Check installed character tools (charbaby, MHR, Anny, Blender, Node core)")
+    p_c_inspect = chars_sub.add_parser("inspect", help="Inspect a .glb or .vrm character file (backend, rig coverage, morphs, shaders)")
+    p_c_inspect.add_argument("path")
+    p_c_import = chars_sub.add_parser("import", help="Import/convert a .glb/.vrm/.fbx/.usd/.blend character for WorldSim")
+    p_c_import.add_argument("path")
+    p_c_import.add_argument("--out-dir", default=None)
+    p_c_cb = chars_sub.add_parser("charbaby", help="Generate a rigged photorealistic character from reference photos using directed-games/charbaby")
+    p_c_cb.add_argument("refs_dir", help="Folder of reference photos (front.png, profile_left.png, ...)")
+    p_c_cb.add_argument("out_dir", help="Output character directory")
+    p_c_cb.add_argument("--name", default="character")
+    p_c_cb.add_argument("--cpu-only", action="store_true")
+
     args = parser.parse_args(argv)
     catalog = RobotCatalog.load()
+
+    if args.cmd == "characters":
+        if args.char_cmd == "list":
+            rows = list_character_backends(commercial_safe_only=args.commercial_only)
+            print(json.dumps(rows, indent=2))
+            return 0
+        if args.char_cmd == "doctor":
+            print(json.dumps(check_character_ecosystem(), indent=2))
+            return 0
+        if args.char_cmd == "inspect":
+            asset = inspect_character_file(args.path)
+            print(json.dumps(asset.__dict__, indent=2))
+            return 0
+        if args.char_cmd == "import":
+            asset = import_character(args.path, out_dir=args.out_dir)
+            print(json.dumps(asset.__dict__, indent=2))
+            return 0
+        if args.char_cmd == "charbaby":
+            asset = generate_charbaby_character(args.refs_dir, args.out_dir, name=args.name, cpu_only=args.cpu_only)
+            print(json.dumps(asset.__dict__, indent=2))
+            return 0
+        return 1
 
     if args.cmd == "robots":
         rows = catalog.search(query=args.search, category=args.category)
