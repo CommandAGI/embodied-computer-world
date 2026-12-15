@@ -15,7 +15,7 @@ const context = { window: {}, atob, console, performance, ProgressEvent: Progres
 for (const [, symbol, name] of module.matchAll(/^import (.*?) from '(.+?)';/gm)) {
   const alias = Object.keys(imports).find(k => k === name || (k.endsWith('/') && name.startsWith(k)));
   const url = alias ? imports[alias] + name.slice(alias.length) : name;
-  assert.ok(url.startsWith('/node_modules/three/') || url==='/core/packages/domain/world/garment-drape.js');
+  assert.ok(url.startsWith('/node_modules/three/') || url==='/core/packages/domain/world/garment-drape.js' || url==='/core/packages/domain/world/digital-human-materials.js');
   const exports = await import(new URL('..'+url, import.meta.url));
   if (symbol === '* as THREE') context.THREE = { ...exports };
   else {

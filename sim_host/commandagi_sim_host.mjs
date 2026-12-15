@@ -370,6 +370,10 @@ export class CommandAGISimSession {
               dynamics: {
                 floating: 'pelvis',
                 mass_kg: 75,
+                look: {
+                  bodies: ['feminine', 'masculine'],
+                  defaults: { body: 'feminine', height_m: 1.72, muscle: 0.5, weight: 0.5, proportions: 0.5 },
+                },
                 bodies: [
                   { node: 'pelvis', mass_kg: 11.1, shape: { type: 'box', hx: 0.11, hy: 0.16, hz: 0.10 }, center_mm: [0, 0, 960] },
                   { node: 'abdomen', mass_kg: 10.5, shape: { type: 'box', hx: 0.10, hy: 0.14, hz: 0.08 }, center_mm: [0, 0, 1105] },
